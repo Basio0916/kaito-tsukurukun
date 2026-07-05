@@ -24,6 +24,108 @@ const colW = (s: Scale) => 2 * s.line + s.cell;
 const spanW = (s: Scale, n: number) => colW(s) + (n - 1) * (s.line + s.cell);
 const unitW = (u: Unit, s: Scale) => (u.kind === "col" ? colW(s) : spanW(s, u.chunks.length));
 
+// ---- F7 Step3: 内側矩形の単一ソース(interior 系ヘルパ) ----
+// 「線の内縁から線の内縁まで」の内寸を1か所で導出する。網掛け(ラベル網掛け・観点マス
+// 網掛け)・セル/テキスト矩形の水平内寸はすべてここから取る。融合で共有 v 線になった
+// 箇所でも網掛けが線に密着する(白帯根絶=欠陥④)。X=外形右辺(右 v 線の右外縁)、
+// outerW=両 v 線込みの外形幅。左右の v 線(各 line)を内側へ控除した内寸を返す。
+// 網掛けは上下 h 線の下へ潜り込む(縦は控除しない)ため、水平内寸のみを提供する。
+const innerX = (X: number, s: Scale) => X + s.line;
+const innerW = (outerW: number, s: Scale) => outerW - 2 * s.line;
+
+// ---- F7: ジャンクション解決パス(線分正規化層) ----
+// emitter が「近傍を知って端点を手調整」していた責務を吸収する純関数。
+// 原則6の再定義: 所有者1つ=「正規化後の出力に同一線分は1本」。emitter の重複・端点
+// 誤差はこの層が畳む(design-decisions §3)。決定的・整数座標維持・O(n log n)。
+//
+// 座標系: x は右端からの距離(左向きに増加)。h は [x, x+len](x=右端, x+len=左端)を
+// 占める。v は cross座標 x・y区間 [y, y+len]。v の外縁は 右外縁=v.x、左外縁=v.x+line。
+//
+// 手順:
+//   1. 同方向マージ: solid の同 kind・同クロス座標で区間が重複/隣接する線分を union で1本化。
+//   2. h端点スナップ: 各 solid h の右端(x)/左端(x+len)近傍(±line)に、その h の y を跨ぐ
+//      solid v があれば、端点を v の外縁へスナップ(右端→v.x、左端→v.x+line)。
+//   3. dashed はどちらの対象でもない(そのまま通す)。v は emit されたまま(全高所有維持)。
+export function normalizeSegments(segments: Seg[], line: number): Seg[] {
+  const solids = segments.filter((s) => s.style === "solid");
+  const dashed = segments.filter((s) => s.style !== "solid");
+  const solidV = solids.filter((s) => s.kind === "v");
+  const solidH = solids.filter((s) => s.kind === "h");
+
+  // --- 手順2: h端点スナップ(マージ前に行う。同じ v 外縁に揃えることで手順1の
+  //     union が効くようにする)。solid v のみをスナップ先に使う。 ---
+  const snappedH = solidH.map((h) => {
+    let rightEnd = h.x;          // 右端(小さい x)
+    let leftEnd = h.x + h.len;   // 左端(大きい x)
+    // このhの y を跨ぐ solid v(y区間が h.y を内包)。
+    const crossers = solidV.filter((v) => v.y <= h.y && v.y + v.len >= h.y);
+    // 右端近傍(±line)の v の右外縁 = v.x にスナップ。
+    let bestR: number | null = null;
+    for (const v of crossers) {
+      if (Math.abs(v.x - rightEnd) <= line) {
+        if (bestR === null || Math.abs(v.x - rightEnd) < Math.abs(bestR - rightEnd)) bestR = v.x;
+      }
+    }
+    if (bestR !== null) rightEnd = bestR;
+    // 左端近傍(±line)の v の左外縁 = v.x+line にスナップ。
+    let bestL: number | null = null;
+    for (const v of crossers) {
+      const outer = v.x + line;
+      if (Math.abs(outer - leftEnd) <= line) {
+        if (bestL === null || Math.abs(outer - leftEnd) < Math.abs(bestL - leftEnd)) bestL = outer;
+      }
+    }
+    if (bestL !== null) leftEnd = bestL;
+    return { ...h, x: rightEnd, len: leftEnd - rightEnd };
+  }).filter((h) => h.len > 0);
+
+  // --- 手順1: 同方向マージ(union)。
+  //     h は cross=y・区間=[x, x+len](x軸)。v は cross=x・区間=[y, y+len](y軸)。
+  //     どちらも「グループキー」「区間始点(along)」を抽出して同じロジックで畳む。 ---
+  const merge = (
+    segs: Seg[],
+    keyOf: (s: Seg) => number,      // グループキー(交差座標)
+    alongOf: (s: Seg) => number,    // 区間始点(伸びる方向の座標)
+    rebuild: (base: Seg, start: number, len: number) => Seg,
+  ): Seg[] => {
+    const byKey = new Map<number, Seg[]>();
+    for (const s of segs) {
+      const k = keyOf(s);
+      let arr = byKey.get(k);
+      if (!arr) { arr = []; byKey.set(k, arr); }
+      arr.push(s);
+    }
+    const out: Seg[] = [];
+    for (const group of byKey.values()) {
+      const ivals = group
+        .map((s) => ({ start: alongOf(s), end: alongOf(s) + s.len, s }))
+        .sort((a, b) => a.start - b.start);
+      let cur = { start: ivals[0].start, end: ivals[0].end, s: ivals[0].s };
+      for (let i = 1; i < ivals.length; i++) {
+        const nx = ivals[i];
+        if (nx.start <= cur.end) {
+          cur.end = Math.max(cur.end, nx.end);
+        } else {
+          out.push(rebuild(cur.s, cur.start, cur.end - cur.start));
+          cur = { start: nx.start, end: nx.end, s: nx.s };
+        }
+      }
+      out.push(rebuild(cur.s, cur.start, cur.end - cur.start));
+    }
+    return out;
+  };
+  const mergedH = merge(
+    snappedH, (s) => s.y, (s) => s.x,
+    (base, start, len) => ({ ...base, x: start, len }),
+  );
+  const mergedV = merge(
+    solidV, (s) => s.x, (s) => s.y,
+    (base, start, len) => ({ ...base, y: start, len }),
+  );
+
+  return [...mergedH, ...mergedV, ...dashed];
+}
+
 // ---- 解答欄の run 分解(layout_engine_v2.py answer_columns と同仕様) ----
 type Run =
   | { kind: "cells"; chars: (string | null)[] }
@@ -70,7 +172,7 @@ function emitRun(
   run: Run, b: Block, X: number, y: number, s: Scale, out: SheetLayout,
   isFirst = false, hLen = s.cell + s.line,
 ): void {
-  const xInner = X + s.line;
+  const xInner = innerX(X, s); // テキスト矩形の水平内寸(左右 v 線の内縁)
   if (run.kind === "marker") {
     out.texts.push({
       x: xInner, y, w: s.cell, h: s.label, content: run.text,
@@ -101,8 +203,9 @@ function emitRun(
     }
     cy += s.cell;
     // セル区切り(点線)。最後のセルの下は描かない(底線が受ける)。kanji は区切りなし。
+    // dashed は正規化対象外なので縦線間精度(innerX〜innerX+cell)を維持する。
     if (!isFree && i < n - 1) {
-      out.segments.push({ kind: "h", x: X + s.line, y: cy, len: s.cell, style: "dashed" });
+      out.segments.push({ kind: "h", x: xInner, y: cy, len: s.cell, style: "dashed" });
     }
   }
 }
@@ -117,19 +220,16 @@ function pieceInnerH(p: Piece, s: Scale): number {
 // col unit 1個を X(外形右辺), y0(外形上端)に配置。戻り値は融合後の外形高さ。
 // F6 Item B: 列内 piece を隙間なく融合する。上枠・縦線2本は col 全体で1組だけ所有し、
 // piece 境界は「上の piece の底線」1本を共有する(下の piece は上線を出さない)。
-// F6 Item A: 実線の横線は角重ね(len=cell+line)で右縦線と直交重ねする(継ぎ目消し)。
+// F7: 実線 h 線は「だいたいの端点」= 右辺 X から縦線間ぶん(len=cell+line)で出すだけ。
+// 右端は右縦線 X に、左端は左縦線の外縁に、正規化層が端点をスナップして角を閉じる
+// (F6 の最左 +line 延長・過伸長=欠陥②は正規化のクリップ/延長で吸収)。
 // Item C 対応: 左縦線(継ぎ目)は leftNeighborH まで、右縦線は最右 unit のときだけ出す。
 function emitCol(
   u: Extract<Unit, { kind: "col" }>, X: number, y0: number, s: Scale, out: SheetLayout,
-  leftNeighborH: number, isRightmost: boolean, isLeftmost: boolean,
+  leftNeighborH: number, isRightmost: boolean,
 ): number {
   const W = colW(s);
-  // Item A の角重ね: 実線の横線は右辺 X から左隣の縦線位置まで(len=cell+line)張り、
-  // 自分の右縦線と直交重ねする。左縦線は左隣 unit の横線が overlap して閉じるため
-  // ここでは overlap させない(同向き平行重ね=太りを避ける。原則6の再解釈)。
-  // ただし section 最左 unit は左隣が無く左角が突き合わせのまま残るため、
-  // 実線h線を line ぶん左へ延長して自分の左縦線も覆う(平行重ねは発生しない)。
-  const HW = s.cell + s.line + (isLeftmost ? s.line : 0);
+  const HW = s.cell + s.line;
   const innerHs = u.pieces.map((p) => pieceInnerH(p, s));
   // 融合外形高: 上枠 line + 各 piece(innerH + 下線 line)。
   const fusedH = s.line + innerHs.reduce((a, ih) => a + ih + s.line, 0);
@@ -150,15 +250,15 @@ function emitCol(
     const runs = cellRuns(b);
     const innerH = innerHs[pi];
 
-    // ラベル帯
+    // ラベル帯。テキスト矩形・網掛けは innerX/innerW(左右 v 線の内縁)から導出する。
     let cy = cyTop;
     labels.forEach((text, i) => {
       out.texts.push({
-        x: X + s.line, y: cy, w: s.cell, h: s.label, content: text,
+        x: innerX(X, s), y: cy, w: innerW(W, s), h: s.label, content: text,
         vertical: false, kind: "label", low: b.low, blockId: p.q.id,
       });
       if (b.kanten === "knowledge" && i === labels.length - 1) {
-        out.shades.push({ x: X + s.line, y: cy, w: s.cell, h: s.label });
+        out.shades.push({ x: innerX(X, s), y: cy, w: innerW(W, s), h: s.label });
       }
       cy += s.label;
       // ラベル下線(実線・角重ね)
@@ -184,9 +284,12 @@ function emitCol(
 }
 
 // span の外形高(帯 + 端列の本体)。edge=0 は右端列(k=0)、edge=1 は左端列(最終列)。
+// F7 Step1: 帯底線と本体 top 枠を1本に融合したため、帯高(2line+label)と本体高
+// (c*cell + 2line)が境界 line を共有し、外形高は従来より line ぶん低い。
+// = 上枠line + label + 共有境界line + c*cell + 底枠line = 3line + label + c*cell。
 function spanEdgeH(u: Extract<Unit, { kind: "span" }>, s: Scale, edge: 0 | 1): number {
   const c = edge === 0 ? u.chunks[0] : u.chunks[u.chunks.length - 1];
-  return 2 * s.line + s.label + c * s.cell + 2 * s.line;
+  return 3 * s.line + s.label + c * s.cell;
 }
 
 // span unit(カラムまたぎ)。editor-mock.jsx:236-268 の式を線分化する。
@@ -194,7 +297,7 @@ function spanEdgeH(u: Extract<Unit, { kind: "span" }>, s: Scale, edge: 0 | 1): n
 // 帯〜端列本体を貫く全高1本に融合し、右縦線は最右 unit のみ、左縦線は leftNeighborH まで伸ばす。
 function emitSpan(
   u: Extract<Unit, { kind: "span" }>, X: number, y: number, s: Scale, out: SheetLayout,
-  leftNeighborH: number, isRightmost: boolean, isLeftmost: boolean,
+  leftNeighborH: number, isRightmost: boolean,
 ): void {
   const { leaf, chunks } = u;
   const b = leaf.q.block!;
@@ -213,7 +316,10 @@ function emitSpan(
   out.segments.push({ kind: "h", x: X, y: bandBottom, len: w, style: "solid" });
 
   // 本体縦線 k=0..n。外側(k=0 右端 / k=n 左端)は帯を貫く全高に融合、内側は本体のみ。
-  const bodyY = y + 2 * s.line + s.label; // 帯の下から
+  // F7 Step1: またぎ帯の底線と本体 top 線を1本に融合する。bodyY を帯底線に一致させ、
+  // 本体の top 枠を境界線と共有する(帯↔本体の平行二重線=欠陥③の解消)。本体内容の
+  // 開始は bodyY+line = y+2line+label で従来と同じ。境界 h 線は正規化層で1本に畳まれる。
+  const bodyY = bandBottom; // = y + line + label(帯底線と共有)
   const hOf = (k: number) =>
     k === 0 ? chunks[0] : k === chunks.length ? chunks[k - 1] : Math.max(chunks[k - 1], chunks[k]);
   for (let k = 0; k <= chunks.length; k++) {
@@ -235,9 +341,9 @@ function emitSpan(
   const rects: Rect[] = [{ x: X, y, w, h: 2 * s.line + s.label }];
   chunks.forEach((nCells, ci) => {
     const colX = X + ci * step; // この列の右辺
-    // section 最左 unit の最終列(=最左列)は左隣が無く左角が突き合わせのまま残るため、
-    // 実線h線を line ぶん左へ延長して外側左縦線も覆う(emitCol の最左延長と同ルール)。
-    const hw = HW + (isLeftmost && ci === chunks.length - 1 ? s.line : 0);
+    // F7: 実線 h 線は縦線間ぶん(len=cell+line)で出すだけ。左端の外側左縦線への
+    // スナップ(最左延長)・過伸長クリップ(欠陥②)は正規化層が吸収する。
+    const hw = HW;
     // 上枠(帯とは別に本体側の上枠。角重ね)
     out.segments.push({ kind: "h", x: colX, y: bodyY, len: hw, style: "solid" });
     // セル run(点線区切り・印字)。最終列だけ suffix を含める。
@@ -332,7 +438,8 @@ function emitSectionHead(X: number, y: number, w: number, label: string, s: Scal
 //   Item D(横の融合): unit 間 gap=0 で隣接マスは境界 v を共有する。共有 v の所有者は
 //   右側マス。各マスは自分の左 v(継ぎ目 or 左端)を出し、右 v は「右隣 unit が同 row の
 //   マスを持たない」ときだけ出す(持つ場合は右隣がその v を左 v として所有済み)。
-//   横線は角重ね(x=右辺、len=p.w-line)で右角を直交重ねし、左隣マスと隙間なく連結する。
+//   F7: 横線は「だいたいの端点」= 右辺 X から全幅(len=p.w)で出すだけ。右端は右 v に、
+//   左端は左 v の左外縁に正規化層がスナップし、左下角の白抜け(欠陥①)も閉じる。
 //   全座標は整数。
 function emitRubric(projs: UnitProj[], rubricY: number, s: Scale, out: SheetLayout): void {
   const rh = s.rubricH;
@@ -340,9 +447,7 @@ function emitRubric(projs: UnitProj[], rubricY: number, s: Scale, out: SheetLayo
   projs.forEach((p, j) => {
     const hasK = p.kanten.has("knowledge");
     const hasT = p.kanten.has("thinking");
-    const bodyX = p.x + s.line;
-    const bodyW = p.w - 2 * s.line;
-    const hLen = p.w - s.line;         // 角重ね横線長(右 v を含み左 v 直前まで)
+    const hLen = p.w;                  // 全幅(右 v 外縁〜左 v 左外縁)。端点は正規化で揃う
     const vRight = p.x;                // マス右辺(unit の右辺)
     const vLeft = p.x + p.w - s.line;  // マス左辺(継ぎ目)
     const emitCell = (row: 0 | 1, kanten: Kanten, shade: boolean) => {
@@ -361,7 +466,9 @@ function emitRubric(projs: UnitProj[], rubricY: number, s: Scale, out: SheetLayo
       }
       // 左 v(継ぎ目 or 左端): 常に自分で所有。
       out.segments.push({ kind: "v", x: vLeft, y: top, len: rh, style: "solid" });
-      if (shade) out.shades.push({ x: bodyX, y: top, w: bodyW, h: rh });
+      // 網掛けは innerX/innerW(左右 v 線の内縁)から導出。融合で共有 v になっても線に
+      // 密着する(白帯根絶=欠陥④)。縦は cell 全高 rh(上下 h 線の下へ潜り込むのは可)。
+      if (shade) out.shades.push({ x: innerX(p.x, s), y: top, w: innerW(p.w, s), h: rh });
     };
     if (hasK) emitCell(0, "knowledge", true);
     if (hasT) emitCell(1, "thinking", false);
@@ -428,10 +535,15 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
   // 座標系: 原点はシート内側の右上。x は右端からの距離(左向きに増加)。
   // 右端に title/name 帯を確保し、その下(y0)から各 section を配置する。
   const sectionHeadH = 2 * scale.line + scale.label;
-  // sectionHead 帯下端〜列域・観点表の間の呼吸(旧 pieceGap 相当)。piece 間・unit 間の
-  // 隙間は F6 で 0 に融合したが、帯・観点表との境だけは視認性のため僅かに空ける。
+  // 観点表との間の呼吸(旧 pieceGap 相当)。piece 間・unit 間の隙間は F6 で 0 に融合したが、
+  // 観点表との境だけは視認性のため僅かに空ける。
   const gap = Math.round(scale.cell * 0.15);
-  const y0 = sectionHeadH;
+  // F7 Step1: sectionHead 帯の底線と列群の top 線を1本に融合する。帯の底線は
+  // [sectionHeadH-line, sectionHeadH] にある。列群の top 枠をこの底線に一致させる
+  // ため y0 = sectionHeadH - line とし、境界 h 線は正規化層で1本に畳まれる
+  // (帯↔列群の平行二重線=欠陥③の解消)。列内容の開始は y0+line = sectionHeadH で
+  // 従来と同じだが、列スタック全体が line ぶん上へ詰まり呼吸ギャップは消える。
+  const y0 = sectionHeadH - scale.line;
   let x = scale.titleW + scale.nameW; // 右端からの内側オフセット
 
   // 観点表射影(section ごとに units の {x,w,n,kanten} を溜める)。
@@ -455,11 +567,10 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
       // 左隣 unit(= 配置順で次)の右端 edge 高さ。継ぎ目縦線をここまで伸ばす。
       const leftNeighborH = ui < units.length - 1 ? rightEdgeH(units[ui + 1]) : 0;
       const isRightmost = ui === 0;
-      const isLeftmost = ui === units.length - 1;
       if (u.kind === "col") {
-        emitCol(u, x, y0, scale, out, leftNeighborH, isRightmost, isLeftmost);
+        emitCol(u, x, y0, scale, out, leftNeighborH, isRightmost);
       } else {
-        emitSpan(u, x, y0, scale, out, leftNeighborH, isRightmost, isLeftmost);
+        emitSpan(u, x, y0, scale, out, leftNeighborH, isRightmost);
       }
       secProjs.push({ x, w, kanten: unitKanten(u) });
       // 次 unit の右辺 = この unit の左縦線位置(継ぎ目共有)。最後の unit は
@@ -473,8 +584,11 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
     projections.push(secProjs);
   });
 
-  // 解答列域の縦の高さ(ヘッダ帯下端〜列域下端)。タイトルはこの高さを1行で占める。
-  const contentH = sectionHeadH + gap + H * scale.cell + 2 * scale.line;
+  // 解答列域の縦の高さ(シート上端〜列域下端の実インク位置)。タイトルはこの高さを
+  // 1行で占める。F7 Step1 で列スタックが line ぶん上へ詰まったため、列底の実位置は
+  // y0(=sectionHeadH-line) + 上枠 line + H*cell + 底枠 line = sectionHeadH + line + H*cell。
+  // 従来の spurious な gap 加算(列ジオメトリに存在しない呼吸)も除去して実位置に一致させる。
+  const contentH = sectionHeadH + scale.line + H * scale.cell;
 
   // 観点表(config.showRubricBoxes 時)。y は全 section 共通。
   if (config.showRubricBoxes) {
@@ -503,6 +617,11 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
   const usedW = Math.round(x);
   const overUnits = usedW > innerW ? Math.ceil((usedW - innerW) / (scale.cell + scale.line)) : 0;
   out.meta.overflow = { exceeded: usedW > innerW, byUnits: overUnits };
+
+  // F7: ジャンクション解決パス。全 emitter が「だいたいの端点」で出した segments を
+  // 最終段で正規化する(重複の畳み込み・h端点の v外縁スナップ)。原則6の所有者1つは
+  // ここで保証される(design-decisions §3)。
+  out.segments = normalizeSegments(out.segments, scale.line);
 
   return out;
 }

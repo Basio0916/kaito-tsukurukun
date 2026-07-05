@@ -21,17 +21,19 @@ describe("Item A: 実線の横線は外形全幅(W)を張り、角で縦線と�
   };
   const L = layoutSheet(doc, config, S);
   const reg = L.regions.find((r) => r.blockId === "q1")!.rects[0];
-  // 角重ね: 実線横線は右辺 X から len=cell+line(HW)。右角で右縦線と直交重ねし、
-  // 左角は左隣 unit の横線が覆う。この doc は単一 unit(最右かつ最左)なので
-  // 最左延長 +line が付き len=W(12)= 左右両角を自分で覆う。
-  const HW = S.cell + 2 * S.line; // 12(最左延長込み)
-  it("上枠の実線横線は x=外形右辺・len=W(12)で張られ、左右の角で縦線と直交重ねする", () => {
+  // F7: emitter は len=cell+line で出すが、正規化層が左端を左 v の左外縁へスナップし
+  // len=W(12)へ揃える(単一 unit なので右角も左角も自分で閉じる)。
+  const HW = S.cell + 2 * S.line; // 12(正規化スナップ後)
+  it("上枠の実線横線は x=外形右辺・len=W(12)へ正規化され、左右の角で縦線と直交重ねする", () => {
     const top = L.segments.filter(
       (s) => s.kind === "h" && s.style === "solid" && s.y === reg.y && s.x === reg.x && s.len === HW,
     );
     expect(top.length).toBe(1);
-    // 右縦線(x=reg.x)が同じ y を跨ぐ = 角で直交重ね
-    const rightV = L.segments.find((s) => s.kind === "v" && s.x === reg.x && s.y === reg.y);
+    // 右縦線(x=reg.x)が reg.y を跨ぐ = 角で直交重ね。F7 で v は sectionHead 枠と融合し
+    // y=0 から始まるため、開始一致ではなく「reg.y を y 区間が跨ぐ」で判定する。
+    const rightV = L.segments.find(
+      (s) => s.kind === "v" && s.x === reg.x && s.y <= reg.y && s.y + s.len >= reg.y,
+    );
     expect(rightV).toBeTruthy();
   });
   it("点線区切りは縦線間(x=X+line・len=cell)のまま", () => {
@@ -59,7 +61,7 @@ describe("Item B: col unit の隣接 piece は境界 h 線を1本共有し、縦
   it("2 piece は隙間なく連結する(下の piece の上端 = 上の piece の下端)", () => {
     expect(r2.y).toBe(r1.y + r1.h);
   });
-  // 単一 unit(最右かつ最左)なので h 線は最左延長込みの len=W(12)。
+  // 正規化スナップ後の h 線長 = W(12)。
   const HW = S.cell + 2 * S.line;
   it("境界 y(=r1 下端)に実線の横線はちょうど1本(上の piece が所有・下は上線を出さない)", () => {
     const boundaryY = r1.y + r1.h;
@@ -68,14 +70,14 @@ describe("Item B: col unit の隣接 piece は境界 h 線を1本共有し、縦
     );
     expect(at.length).toBe(1);
   });
-  it("縦線は融合全高を張る1対のみ(短い piece 単体高の縦線は残らない)", () => {
-    // 融合外形高 = 上枠 line + 各 piece(innerH + 下線 line)。region.h = innerH + line。
-    const fusedH = S.line + (r1.h) + (r2.h); // = line + (innerH1+line) + (innerH2+line)
-    // x は右端からの距離。右縦線=r1.x、左縦線=r1.x+w-line。両縦線は [r1.x, r1.x+w] に入る。
+  it("縦線は両 piece を貫く連続1対のみ(短い piece 単体高の縦線は残らない)", () => {
+    // F7: 縦線は sectionHead 枠とも融合し y=0 から col 底まで1本になる。右縦線=r1.x、
+    // 左縦線=r1.x+w-line。両縦線とも [r1.y, r2.y+r2.h] 全域を跨ぐ連続線であることを検証する。
     const inRange = (s: { x: number }) => s.x >= r1.x && s.x <= r1.x + r1.w;
-    const v = L.segments.filter((s) => s.kind === "v" && s.len === fusedH && inRange(s));
-    expect(v.length).toBe(2);
-    // 短い縦線(piece 単体外形高)が残っていない
+    const spansBoth = (s: { y: number; len: number }) => s.y <= r1.y && s.y + s.len >= r2.y + r2.h;
+    const v = L.segments.filter((s) => s.kind === "v" && inRange(s) && spansBoth(s));
+    expect(v.length).toBe(2); // 右縦線・左縦線の1対
+    // 短い縦線(piece 単体外形高 = r.h+line)が境界内に残っていない
     const strayLens = [r1.h + S.line, r2.h + S.line];
     const stray = L.segments.filter(
       (s) => s.kind === "v" && strayLens.includes(s.len) && inRange(s) &&
@@ -136,9 +138,10 @@ describe("Item C: col と span の継ぎ目 v 線も1本共有(span の右端 ed
   });
   it("継ぎ目 x の実線縦線は1本だけ、高さ=max(col 融合全高, span 右端 edge 全高)", () => {
     const seamX = rbBand.x;
-    // col 融合全高 = region.h + 上枠 line。span 右端 edge 全高 = 帯(2*line+label) + 先頭列(20*cell+2*line)。
+    // col 融合全高 = region.h + 上枠 line。span 右端 edge 全高 = F7 で帯底線と本体 top を
+    // 融合したため 3*line + label + 20*cell(境界 line を共有し従来より line ぶん低い)。
     const colH = ra.h + S.line;
-    const spanEdge0H = 2 * S.line + S.label + 20 * S.cell + 2 * S.line;
+    const spanEdge0H = 3 * S.line + S.label + 20 * S.cell;
     const maxH = Math.max(colH, spanEdge0H);
     const seam = L.segments.filter(
       (s) => s.kind === "v" && s.style === "solid" && s.x === seamX && s.y === ra.y,

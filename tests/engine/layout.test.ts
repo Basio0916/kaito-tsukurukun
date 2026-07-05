@@ -23,20 +23,25 @@ const miniDoc: EditorDoc = {
 
 describe("layoutSheet 最小ケース(choice 2マス)の手計算検証", () => {
   const L = layoutSheet(miniDoc, config, S);
-  // piece 内部高 = label(6) + 2セル(20) = 26。外形高 = 26 + 2*line = 28
-  it("piece の縦線2本は外形全高(28)を所有する", () => {
-    const v = L.segments.filter((s) => s.kind === "v" && s.len === 28);
+  // piece 内部高 = label(6) + 2セル(20) = 26。col 融合外形高 = 26 + 2*line = 28。
+  // F7: 縦線は sectionHead 枠(高さ 8)と融合し y=0 から始まる連続1本(len=35)になる。
+  const reg = L.regions.find((r) => r.blockId === "q1")!.rects[0];
+  it("piece の縦線2本は sectionHead 枠と融合した連続線として piece 全高を跨ぐ", () => {
+    const spans = (s: { y: number; len: number }) => s.y <= reg.y && s.y + s.len >= reg.y + reg.h;
+    const v = L.segments.filter(
+      (s) => s.kind === "v" && s.x >= reg.x && s.x <= reg.x + reg.w && spans(s),
+    );
     expect(v.length).toBe(2);
     // 右縦線と左縦線の x 差 = line + cell = 11
     expect(Math.abs(v[0].x - v[1].x)).toBe(11);
   });
-  it("上枠・ラベル下線・底線の横線は角重ね長で右辺 X から張られる(単一unit=最左延長込み len=12)", () => {
-    // F6 Item A: 実線横線は右辺 X から角重ね(len=cell+line)。単一 unit の section は
-    // 最右かつ最左なので最左延長 +line が付き len=W(12)。piece 外形範囲
-    // (y ∈ [8, 36])に絞って上枠・ラベル下線・底線の3本を数える。
+  it("上枠・ラベル下線・底線の横線は正規化スナップ後 len=W(12)で右辺 X から張られる", () => {
+    // F7: emitter は len=cell+line で出すが、正規化層が左端を左 v 外縁へスナップし len=W(12)。
+    // piece 外形範囲(y ∈ [reg.y, reg.y+reg.h])に絞って上枠・ラベル下線・底線の3本を数える。
     const HW = S.cell + 2 * S.line;
     const h = L.segments.filter(
-      (s) => s.kind === "h" && s.style === "solid" && s.len === HW && s.y >= 8 && s.y <= 36,
+      (s) => s.kind === "h" && s.style === "solid" && s.len === HW &&
+        s.y >= reg.y && s.y <= reg.y + reg.h,
     );
     expect(h.length).toBe(3);
   });
@@ -174,6 +179,37 @@ describe("layoutSheet 不変条件(case01)", () => {
   it("同一の線分が2本存在しない(所有者は1つ)", () => {
     const keys = L.segments.map((s) => `${s.kind}:${s.x}:${s.y}:${s.len}:${s.style}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+  // --- F7 不変条件: 正規化後の端点整合(欠陥①②の再発防止ピン) ---
+  it("全 solid h の各端点は、交差する solid v の外縁と一致する(不足も過剰もない)", () => {
+    const solidV = L.segments.filter((s) => s.kind === "v" && s.style === "solid");
+    const solidH = L.segments.filter((s) => s.kind === "h" && s.style === "solid");
+    const bad: string[] = [];
+    for (const h of solidH) {
+      const crossers = solidV.filter((v) => v.y <= h.y && v.y + v.len >= h.y);
+      const rE = h.x;
+      const lE = h.x + h.len;
+      // 右端近傍(±line)に交差 v があるなら、その右外縁(v.x)にちょうど一致すること。
+      const rNear = crossers.filter((v) => Math.abs(v.x - rE) <= S.line);
+      if (rNear.length && !rNear.some((v) => v.x === rE)) bad.push(`右端 x=${rE} y=${h.y}`);
+      // 左端近傍(±line)に交差 v があるなら、その左外縁(v.x+line)にちょうど一致すること。
+      const lNear = crossers.filter((v) => Math.abs(v.x + S.line - lE) <= S.line);
+      if (lNear.length && !lNear.some((v) => v.x + S.line === lE)) bad.push(`左端 x=${lE} y=${h.y}`);
+    }
+    expect(bad, `v 外縁に一致しない h 端点:\n${bad.join("\n")}`).toEqual([]);
+  });
+  // --- F7 不変条件: 網掛けが線に接する(欠陥④の再発防止ピン) ---
+  it("全ラベル/観点 shade 矩形の左右辺が solid v 線に接する(はみ出しなし)", () => {
+    const solidV = L.segments.filter((s) => s.kind === "v" && s.style === "solid");
+    const bad: string[] = [];
+    for (const r of L.shades) {
+      // shade 右辺 r.x の外側 line(右 v の右外縁=r.x-line)に、y 区間を覆う solid v がある。
+      const rV = solidV.some((v) => v.x === r.x - S.line && v.y <= r.y && v.y + v.len >= r.y + r.h);
+      // shade 左辺 r.x+r.w(左 v の右外縁=左 v.x)に、y 区間を覆う solid v がある。
+      const lV = solidV.some((v) => v.x === r.x + r.w && v.y <= r.y && v.y + v.len >= r.y + r.h);
+      if (!rV || !lV) bad.push(`shade x=${r.x} y=${r.y} w=${r.w} h=${r.h} (rV=${rV} lV=${lV})`);
+    }
+    expect(bad, `線に接していない shade:\n${bad.join("\n")}`).toEqual([]);
   });
   it("全リーフブロックに HitRegion がある", () => {
     const leafIds: string[] = [];
