@@ -24,21 +24,28 @@
 - `docs/extraction-prompt.md` — Sonnet 4.6 用の2フェーズ抽出プロンプトと後処理。
 - `prototype/layout_engine_v2.py` — パッキングアルゴリズムのプロトタイプ(Python)。TS移植のベース。
 - `prototype/editor-mock.jsx` — **作成画面のUI目標イメージ(React)**。3ペイン構成・親子ツリー編集・実寸固定容量可変・観点(知技/思表)の設定と網掛け・観点表・またぎ描画・AI自動入力の流れをここで確認済み。データモデルとUI挙動はこれを正とする。ただし罫線描画はCSS border依存の箇所が残っており、本実装では線分リスト方式(requirements §7.5)に全面置換すること。
-- **既知の未解決バグ**: マス目ブロックの下枠線がたまに描画されない(整数pxスナップ後も再現)。border依存箇所の残りが原因とみられる。**スクショループ整備後の最初の修正対象**。線分リスト方式への全面置換で消える見込み。
+- **既知バグ(下枠線消失)は解消済み**: マス目ブロックの下枠線がたまに描画されなかった問題は、線分リスト方式で構造的に解消。`e2e/ink-check.spec.ts` が常時監視。
 - `eval/case01/` — 検証データ。`teacher-made.pdf`(妻が手作りしたお手本) / `extraction-raw.json`(Sonnet生出力) / `extraction.json`(ラベル補正後)。
+- `src/model/` — データモデル(types/tree/schema/importExtraction/persist)。schema-v0.4 準拠の型と親子ツリー操作。
+- `src/engine/` — レイアウトエンジン(scale/blocks/pack/layout)。実寸導出→ブロック化→パッキング→線分リスト出力。
+- `src/render/` — 描画層(SheetView/PrintSheet/print.css)。線分リストを置くだけの縦書き・マス目・またぎ描画。
+- `src/editor/` — 作成画面(App/Toolbar/TreePane/DetailPane/reducer)。3ペイン構成の手動エディタ。
+- `e2e/` — Playwright 検証(ink-check=全実線のインク照合 / compare=お手本との並置画像生成)。
 
 ## 実装順序(推奨)
 
-1. **データモデルを TS で定義**(schema-v0.4 準拠の型 + Block 型)。
-2. **レイアウトエンジンを TS 移植**(`layout_engine_v2.py` の build_blocks → pack → render を React コンポーネント化)。まず case01 の見た目をプロトタイプと一致させる。
-3. **スクリーンショット検証ループの整備**(Playwright)。以降のプレビュー実装はすべて「レンダリング→スクショ→目視/比較」で確認する。罫線バグはこれ無しでは検出できない(モック開発で実証済み)。
-4. **プレビュー描画**(縦書き / マス目 / カラムまたぎ / 氏名欄 / 観点欄)。罫線は線分リスト方式。`eval/case01/teacher-made.pdf` と `prototype/editor-mock.jsx` を目標にする。
-5. **手動エディタ**(親子ツリーの編集: 追加・分割(親化)・子追加・削除・並べ替え)。editor-mock の操作体系を踏襲。
-6. **JSON読込**(エディタ初期状態への流し込み)。
-7. **LayoutConfig UI**(A3/B4/A4・マス寸8〜12mm・観点欄トグル)。
-8. **観点別点数記入欄**の描画(解答列のレイアウト結果から導出する=unitsの射影として実装)。
-9. **AI抽出**(オプトイン。`docs/extraction-prompt.md`)。
-10. **PDF出力**(CSS print)。
+1〜8 と 10 は **実装済み(Phase 0)**。未着手は 9(AI抽出のAPI接続)のみ。
+
+1. **データモデルを TS で定義**(schema-v0.4 準拠の型 + Block 型)。**実装済み(Phase 0)**
+2. **レイアウトエンジンを TS 移植**(`layout_engine_v2.py` の build_blocks → pack → render を React コンポーネント化)。まず case01 の見た目をプロトタイプと一致させる。**実装済み(Phase 0)**
+3. **スクリーンショット検証ループの整備**(Playwright)。以降のプレビュー実装はすべて「レンダリング→スクショ→目視/比較」で確認する。罫線バグはこれ無しでは検出できない(モック開発で実証済み)。**実装済み(Phase 0)**
+4. **プレビュー描画**(縦書き / マス目 / カラムまたぎ / 氏名欄 / 観点欄)。罫線は線分リスト方式。`eval/case01/teacher-made.pdf` と `prototype/editor-mock.jsx` を目標にする。**実装済み(Phase 0)**
+5. **手動エディタ**(親子ツリーの編集: 追加・分割(親化)・子追加・削除・並べ替え)。editor-mock の操作体系を踏襲。**実装済み(Phase 0)**
+6. **JSON読込**(エディタ初期状態への流し込み)。**実装済み(Phase 0)**
+7. **LayoutConfig UI**(A3/B4/A4・マス寸8〜12mm・観点欄トグル)。**実装済み(Phase 0)**
+8. **観点別点数記入欄**の描画(解答列のレイアウト結果から導出する=unitsの射影として実装)。**実装済み(Phase 0)**
+9. **AI抽出**(オプトイン。`docs/extraction-prompt.md`)。**未着手**
+10. **PDF出力**(CSS print)。一次方式=ブラウザ印刷は **実装済み(Phase 0)**。
 
 ## レイアウトエンジンの要点(プロトタイプから引き継ぐ仕様)
 
