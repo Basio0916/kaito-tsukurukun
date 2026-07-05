@@ -14,6 +14,9 @@ import { TreePane } from "./TreePane";
 import { DetailPane } from "./DetailPane";
 import case01 from "../../eval/case01/extraction.json";
 
+// 表示ズームのクランプ(0.5〜2.0、0.1刻み)。ズームのロジックは App に集約する。
+const clampZoom = (z: number) => Math.min(2, Math.max(0.5, Math.round(z * 10) / 10));
+
 // mock の INITIAL 相当。schema-v0.3 準拠の Block を作る。
 const initialDoc = (): EditorDoc => ({
   version: 1,
@@ -73,10 +76,7 @@ export default function App() {
     const onWheel = (e: WheelEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
-      setZoom((z) => {
-        const next = z + (e.deltaY < 0 ? 0.1 : -0.1);
-        return Math.min(2, Math.max(0.5, Math.round(next * 10) / 10));
-      });
+      setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -149,7 +149,8 @@ export default function App() {
         onLoadDoc={(d) => dispatch({ type: "loadDoc", doc: d })}
         onPrint={() => window.print()}
         zoom={zoom}
-        onZoom={setZoom}
+        onZoomStep={(d) => setZoom((z) => clampZoom(z + d))}
+        onZoomReset={() => setZoom(1)}
       />
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
@@ -193,23 +194,29 @@ export default function App() {
           <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>
             {config.paperSize}・{paper.w}×{paper.h}mm ・ 1マス{config.cellSizeMm}mm ・ 列高{layout.meta.H}マス ・ 網掛け=知識・技能
           </div>
+          {/* 外側: scale後の見た目サイズをレイアウト上も確保する(スクロール領域の補償。レイアウト計算ではなく表示補償)。
+              marginInline auto で「収まる時だけ中央、溢れたらスクロールで左端まで到達可能」にする。 */}
           <div
             style={{
-              transform: `scale(${zoom})`,
-              transformOrigin: "top center",
+              width: (layout.meta.sheetW + (overflow ? 4 : 2)) * zoom,
+              height: (layout.meta.sheetH + (overflow ? 4 : 2)) * zoom,
+              marginInline: "auto",
               flexShrink: 0,
             }}
           >
-            <div
-              style={{
-                background: "#fff",
-                boxShadow: "0 2px 14px rgba(0,0,0,.14)",
-                border: overflow ? "2px dashed #c43c3c" : "1px solid #d5d0c4",
-                boxSizing: "border-box",
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <SheetView layout={layout} line={scale.line} selectedId={sel} onSelect={setSel} />
+            <div style={{ transform: `scale(${zoom})`, transformOrigin: "top left", width: "fit-content" }}>
+              <div
+                style={{
+                  background: "#fff",
+                  boxShadow: "0 2px 14px rgba(0,0,0,.14)",
+                  border: overflow ? "2px dashed #c43c3c" : "1px solid #d5d0c4",
+                  boxSizing: "border-box",
+                  width: "fit-content",
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <SheetView layout={layout} line={scale.line} selectedId={sel} onSelect={setSel} />
+              </div>
             </div>
           </div>
         </div>

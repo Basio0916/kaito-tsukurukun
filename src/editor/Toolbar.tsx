@@ -23,7 +23,8 @@ type Props = {
   onLoadDoc: (doc: EditorDoc) => void;
   onPrint: () => void;
   zoom: number;
-  onZoom: (z: number) => void;
+  onZoomStep: (delta: number) => void;
+  onZoomReset: () => void;
 };
 
 const zoomBtn = {
@@ -47,10 +48,8 @@ const ioBtn = {
   cursor: "pointer",
 } as const;
 
-export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, doc, onLoadDoc, onPrint, zoom, onZoom }: Props) {
+export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, doc, onLoadDoc, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
-
-  const clampZoom = (z: number) => Math.min(2, Math.max(0.5, Math.round(z * 10) / 10));
 
   const onExport = () => {
     const blob = new Blob([exportJson(doc)], { type: "application/json" });
@@ -142,11 +141,11 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
         観点欄
       </label>
       <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-        <button style={zoomBtn} onClick={() => onZoom(clampZoom(zoom - 0.1))} aria-label="縮小">
+        <button style={zoomBtn} onClick={() => onZoomStep(-0.1)} aria-label="縮小">
           −
         </button>
         <button
-          onClick={() => onZoom(1)}
+          onClick={onZoomReset}
           title="100%にリセット"
           style={{
             border: "1px solid #ccc6b8",
@@ -161,7 +160,7 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
         >
           {Math.round(zoom * 100)}%
         </button>
-        <button style={zoomBtn} onClick={() => onZoom(clampZoom(zoom + 0.1))} aria-label="拡大">
+        <button style={zoomBtn} onClick={() => onZoomStep(0.1)} aria-label="拡大">
           ＋
         </button>
       </div>
