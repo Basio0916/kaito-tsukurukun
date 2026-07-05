@@ -62,6 +62,25 @@ export default function App() {
     rubricCategories: ["知・技", "思・表"],
   });
   const [aiState, setAiState] = useState<"idle" | "running" | "done">("idle");
+  const [zoom, setZoom] = useState(1);
+
+  // 表示専用ズーム(要件§5.1)。ctrl/cmd+ホイールで±0.1。
+  // React の onWheel は passive で preventDefault が効かないため、ネイティブに非passiveで張る。
+  const centerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = centerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      setZoom((z) => {
+        const next = z + (e.deltaY < 0 ? 0.1 : -0.1);
+        return Math.min(2, Math.max(0.5, Math.round(next * 10) / 10));
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   const scale = useMemo(() => screenScale(config.cellSizeMm), [config.cellSizeMm]);
   const layout = useMemo(() => layoutSheet(doc, config, scale), [doc, config, scale]);
@@ -129,6 +148,8 @@ export default function App() {
         doc={doc}
         onLoadDoc={(d) => dispatch({ type: "loadDoc", doc: d })}
         onPrint={() => window.print()}
+        zoom={zoom}
+        onZoom={setZoom}
       />
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
@@ -143,6 +164,7 @@ export default function App() {
 
         {/* 中央: 紙 */}
         <div
+          ref={centerRef}
           style={{
             flex: 1,
             overflow: "auto",
@@ -173,15 +195,22 @@ export default function App() {
           </div>
           <div
             style={{
-              background: "#fff",
-              boxShadow: "0 2px 14px rgba(0,0,0,.14)",
-              border: overflow ? "2px dashed #c43c3c" : "1px solid #d5d0c4",
-              boxSizing: "border-box",
+              transform: `scale(${zoom})`,
+              transformOrigin: "top center",
               flexShrink: 0,
             }}
-            onClick={(e) => e.stopPropagation()}
           >
-            <SheetView layout={layout} line={scale.line} selectedId={sel} onSelect={setSel} />
+            <div
+              style={{
+                background: "#fff",
+                boxShadow: "0 2px 14px rgba(0,0,0,.14)",
+                border: overflow ? "2px dashed #c43c3c" : "1px solid #d5d0c4",
+                boxSizing: "border-box",
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <SheetView layout={layout} line={scale.line} selectedId={sel} onSelect={setSel} />
+            </div>
           </div>
         </div>
 

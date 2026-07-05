@@ -22,7 +22,21 @@ type Props = {
   doc: EditorDoc;
   onLoadDoc: (doc: EditorDoc) => void;
   onPrint: () => void;
+  zoom: number;
+  onZoom: (z: number) => void;
 };
+
+const zoomBtn = {
+  background: "#fff",
+  border: "1px solid #ccc6b8",
+  borderRadius: 5,
+  width: 26,
+  height: 26,
+  fontSize: 15,
+  lineHeight: 1,
+  cursor: "pointer",
+  color: "#555",
+} as const;
 
 const ioBtn = {
   background: "#fff",
@@ -33,8 +47,10 @@ const ioBtn = {
   cursor: "pointer",
 } as const;
 
-export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, doc, onLoadDoc, onPrint }: Props) {
+export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, doc, onLoadDoc, onPrint, zoom, onZoom }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const clampZoom = (z: number) => Math.min(2, Math.max(0.5, Math.round(z * 10) / 10));
 
   const onExport = () => {
     const blob = new Blob([exportJson(doc)], { type: "application/json" });
@@ -125,6 +141,30 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
         />
         観点欄
       </label>
+      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+        <button style={zoomBtn} onClick={() => onZoom(clampZoom(zoom - 0.1))} aria-label="縮小">
+          −
+        </button>
+        <button
+          onClick={() => onZoom(1)}
+          title="100%にリセット"
+          style={{
+            border: "1px solid #ccc6b8",
+            background: "#fff",
+            borderRadius: 5,
+            padding: "4px 6px",
+            fontSize: 12,
+            color: "#666",
+            cursor: "pointer",
+            minWidth: 48,
+          }}
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button style={zoomBtn} onClick={() => onZoom(clampZoom(zoom + 0.1))} aria-label="拡大">
+          ＋
+        </button>
+      </div>
       <button
         onClick={onRunAI}
         disabled={aiState === "running"}
