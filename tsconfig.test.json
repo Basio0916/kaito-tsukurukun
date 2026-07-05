@@ -4,5 +4,5 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
     "types": ["vitest", "node"]
   },
-  "include": ["tests", "e2e"]
+  "include": ["tests", "e2e", "api", "vite.config.ts"]
 }

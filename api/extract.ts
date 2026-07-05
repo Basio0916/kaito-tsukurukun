@@ -1,0 +1,31 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { extractHandler, type AnthropicLike } from "../src/server/extractHandler";
+import { handleExtractRequest } from "../src/server/vercelAdapter";
+
+// Vercel Node 関数(@vercel/node)。型パッケージを持ち込まず、使う分だけ構造的に受ける。
+// req.body は Vercel が Content-Type: application/json のとき自動でパース済み。
+// リクエストボディ上限は約4.5MB。3MB PDF の base64(約4MB)+JSON は上限内(extractHandler が3MBで413)。
+interface VercelRequestLike {
+  method?: string;
+  body?: unknown;
+}
+interface VercelResponseLike {
+  status(code: number): VercelResponseLike;
+  json(body: object): void;
+}
+
+export default async function handler(
+  req: VercelRequestLike,
+  res: VercelResponseLike,
+): Promise<void> {
+  const result = await handleExtractRequest({
+    method: req.method,
+    body: req.body,
+    apiKey: process.env.ANTHROPIC_API_KEY,
+    // 実SDKの messages.create は AnthropicLike に構造的適合するが、SDK側の content 型が
+    // CreateParams(content:unknown)より狭くTSが反変で弾くため、注入境界でキャストする。
+    makeClient: (apiKey): AnthropicLike => new Anthropic({ apiKey }) as unknown as AnthropicLike,
+    extractHandler,
+  });
+  res.status(result.status).json(result.json);
+}
