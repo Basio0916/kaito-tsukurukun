@@ -1,0 +1,48 @@
+# トアン(toan) — 持ち込みパッケージ
+
+このディレクトリは、設計セッションの成果物一式。Claude Code でリポジトリを起こす際の初期コンテキスト。
+
+## 最初に読む
+
+1. `CLAUDE.md` — 作業の起点。設計原則と実装順序。
+2. `docs/requirements-v1.md` — 要件定義。
+3. `docs/schema-v0.3.md` — データモデルの正本。
+
+## 中身
+
+```
+CLAUDE.md                       作業起点
+docs/
+  requirements-v1.md            要件定義 v1
+  schema-v0.3.md                抽出スキーマ(2層)
+  extraction-prompt.md          Sonnet 4.6 2フェーズ抽出プロンプト
+prototype/
+  layout_engine_v2.py           パッキング試作(TS移植元)
+  editor-mock.jsx               作成画面のUI目標イメージ(React・動作確認済み)
+eval/
+  case01/
+    teacher-made.pdf            妻が手作りしたお手本解答用紙(目標画像)
+    extraction-raw.json         Sonnet 生出力
+    extraction.json             ラベル補正後(エンジン入力)
+```
+
+## このセッションで検証できたこと
+
+- Claude Sonnet 4.6 で実問題用紙から構造抽出が実用水準で可能(2フェーズ方式)。
+- 2層分離アーキテクチャでお手本に近い解答用紙が決定的に生成できる。
+- ブロック不可分 + カラムまたぎでレイアウトの破綻を防げる。
+- 作成画面(3ペイン・親子ツリー・実寸固定容量可変・観点欄)のUXがモックで成立する。
+- 罫線はCSS borderでなく線分リストで描くべき(モックで4種の描画バグ: 方向依存の欠け/重ね塗りの太り/線分無所有/サブピクセル消失 を踏んで確定)。
+- 未解決バグが1件残存(マス目下枠線が稀に消える)。スクショループ整備後の最初の修正対象。
+
+## 次の一歩
+
+`CLAUDE.md` の実装順序に従い、まず TS でデータモデルとレイアウトエンジンを起こし、
+`eval/case01/teacher-made.pdf` を目標にプレビューを一致させるところから。
+
+## プロトタイプの再現方法(参考)
+
+```bash
+python3 prototype/layout_engine_v2.py eval/case01/extraction.json /tmp/out.html
+# /tmp/out.html をブラウザで開く
+```

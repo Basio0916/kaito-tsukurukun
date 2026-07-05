@@ -1,0 +1,1134 @@
+{
+  "meta": {
+    "title": "令和八年度前期中間テスト（三年国語）",
+    "grade": "中学三年",
+    "overallConfidence": null
+  },
+  "sections": [
+    {
+      "label": "一",
+      "passageType": "言語知識",
+      "questions": [
+        {
+          "label": "問一",
+          "children": [
+            {
+              "label": "①",
+              "children": [],
+              "answerField": {
+                "type": "kanji_reading",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 1
+              },
+              "confidence": 1
+            },
+            {
+              "label": "②",
+              "children": [],
+              "answerField": {
+                "type": "kanji_reading",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 1
+              },
+              "confidence": 1
+            },
+            {
+              "label": "③",
+              "children": [],
+              "answerField": {
+                "type": "kanji_reading",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 1
+              },
+              "confidence": 1
+            },
+            {
+              "label": "④",
+              "children": [],
+              "answerField": {
+                "type": "kanji_reading",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 1
+              },
+              "confidence": 1
+            },
+            {
+              "label": "⑤",
+              "children": [],
+              "answerField": {
+                "type": "kanji_writing",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 1
+              },
+              "confidence": 1
+            },
+            {
+              "label": "⑥",
+              "children": [],
+              "answerField": {
+                "type": "kanji_writing",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 1
+              },
+              "confidence": 1
+            },
+            {
+              "label": "⑦",
+              "children": [],
+              "answerField": {
+                "type": "kanji_writing",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 1
+              },
+              "confidence": 1
+            },
+            {
+              "label": "⑧",
+              "children": [],
+              "answerField": {
+                "type": "kanji_writing",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 1
+              },
+              "confidence": 1
+            },
+            {
+              "label": "⑨",
+              "children": [],
+              "answerField": {
+                "type": "kanji_writing",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": "問題用紙で⑨の問題文が欠落している可能性あり",
+                "confidence": 0.7
+              },
+              "confidence": 0.7
+            }
+          ],
+          "answerField": null,
+          "confidence": 1
+        }
+      ]
+    },
+    {
+      "label": "二",
+      "passageType": "言語知識",
+      "questions": [
+        {
+          "label": "問一",
+          "children": [
+            {
+              "label": "①",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "②",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        },
+        {
+          "label": "問二",
+          "children": [
+            {
+              "label": "①",
+              "children": [
+                {
+                  "label": "A",
+                  "children": [],
+                  "answerField": {
+                    "type": "choice",
+                    "charLimit": null,
+                    "extractionFormat": null,
+                    "fixedParts": null,
+                    "answerCount": 1,
+                    "points": null,
+                    "note": null,
+                    "confidence": 0.95
+                  },
+                  "confidence": 0.95
+                },
+                {
+                  "label": "B",
+                  "children": [],
+                  "answerField": {
+                    "type": "choice",
+                    "charLimit": null,
+                    "extractionFormat": null,
+                    "fixedParts": null,
+                    "answerCount": 1,
+                    "points": null,
+                    "note": null,
+                    "confidence": 0.95
+                  },
+                  "confidence": 0.95
+                }
+              ],
+              "answerField": null,
+              "confidence": 0.95
+            },
+            {
+              "label": "②",
+              "children": [
+                {
+                  "label": "A",
+                  "children": [],
+                  "answerField": {
+                    "type": "choice",
+                    "charLimit": null,
+                    "extractionFormat": null,
+                    "fixedParts": null,
+                    "answerCount": 1,
+                    "points": null,
+                    "note": null,
+                    "confidence": 0.95
+                  },
+                  "confidence": 0.95
+                },
+                {
+                  "label": "B",
+                  "children": [],
+                  "answerField": {
+                    "type": "choice",
+                    "charLimit": null,
+                    "extractionFormat": null,
+                    "fixedParts": null,
+                    "answerCount": 1,
+                    "points": null,
+                    "note": null,
+                    "confidence": 0.95
+                  },
+                  "confidence": 0.95
+                }
+              ],
+              "answerField": null,
+              "confidence": 0.95
+            },
+            {
+              "label": "③",
+              "children": [
+                {
+                  "label": "A",
+                  "children": [],
+                  "answerField": {
+                    "type": "choice",
+                    "charLimit": null,
+                    "extractionFormat": null,
+                    "fixedParts": null,
+                    "answerCount": 1,
+                    "points": null,
+                    "note": null,
+                    "confidence": 0.95
+                  },
+                  "confidence": 0.95
+                },
+                {
+                  "label": "B",
+                  "children": [],
+                  "answerField": {
+                    "type": "choice",
+                    "charLimit": null,
+                    "extractionFormat": null,
+                    "fixedParts": null,
+                    "answerCount": 1,
+                    "points": null,
+                    "note": null,
+                    "confidence": 0.95
+                  },
+                  "confidence": 0.95
+                }
+              ],
+              "answerField": null,
+              "confidence": 0.95
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        },
+        {
+          "label": "問三",
+          "children": [
+            {
+              "label": "①",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "②",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "③",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "④",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "⑤",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "⑥",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "label": "三",
+      "passageType": "詩歌",
+      "questions": [
+        {
+          "label": "問一",
+          "children": [],
+          "answerField": {
+            "type": "extraction",
+            "charLimit": null,
+            "extractionFormat": {
+              "style": "endpoints",
+              "endpointCharCount": {
+                "start": 5,
+                "end": 5
+              }
+            },
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": "二行で探す",
+            "confidence": 0.9
+          },
+          "confidence": 0.9
+        },
+        {
+          "label": "問二",
+          "children": [
+            {
+              "label": "(1)",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "(2)",
+              "children": [],
+              "answerField": {
+                "type": "extraction",
+                "charLimit": {
+                  "min": 7,
+                  "max": 7,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        },
+        {
+          "label": "問三",
+          "children": [],
+          "answerField": {
+            "type": "choice",
+            "charLimit": null,
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": "当てはまらないものを選ぶ",
+            "confidence": 0.95
+          },
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "label": "四",
+      "passageType": "漢文",
+      "questions": [
+        {
+          "label": "問一",
+          "children": [
+            {
+              "label": "【Ⅰ】",
+              "children": [],
+              "answerField": {
+                "type": "term",
+                "charLimit": {
+                  "min": 2,
+                  "max": 2,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "【Ⅱ】",
+              "children": [],
+              "answerField": {
+                "type": "term",
+                "charLimit": {
+                  "min": 1,
+                  "max": 1,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        },
+        {
+          "label": "問二",
+          "children": [],
+          "answerField": {
+            "type": "term",
+            "charLimit": {
+              "min": 3,
+              "max": 3,
+              "approximate": false,
+              "includesPunctuation": null
+            },
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": null,
+            "confidence": 0.95
+          },
+          "confidence": 0.95
+        },
+        {
+          "label": "問三",
+          "children": [
+            {
+              "label": "①",
+              "children": [],
+              "answerField": {
+                "type": "description",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": "「子曰はく」を現代語訳",
+                "confidence": 0.9
+              },
+              "confidence": 0.9
+            },
+            {
+              "label": "②",
+              "children": [],
+              "answerField": {
+                "type": "description",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": "「亦説ばしからずや」を現代語訳",
+                "confidence": 0.9
+              },
+              "confidence": 0.9
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.9
+        },
+        {
+          "label": "問四",
+          "children": [],
+          "answerField": {
+            "type": "ordering",
+            "charLimit": null,
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 6,
+            "points": null,
+            "note": "有朋自遠方来の読む順番をア～カで答える",
+            "confidence": 0.85
+          },
+          "confidence": 0.85
+        },
+        {
+          "label": "問五",
+          "children": [
+            {
+              "label": "(1)",
+              "children": [],
+              "answerField": {
+                "type": "description",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": "「温故而知新」を書き下し文に直す",
+                "confidence": 0.9
+              },
+              "confidence": 0.9
+            },
+            {
+              "label": "(2)",
+              "children": [
+                {
+                  "label": "Ⅰ",
+                  "children": [],
+                  "answerField": {
+                    "type": "term",
+                    "charLimit": {
+                      "min": 4,
+                      "max": 4,
+                      "approximate": false,
+                      "includesPunctuation": null
+                    },
+                    "extractionFormat": null,
+                    "fixedParts": null,
+                    "answerCount": 1,
+                    "points": null,
+                    "note": "四字熟語",
+                    "confidence": 0.95
+                  },
+                  "confidence": 0.95
+                },
+                {
+                  "label": "Ⅱ",
+                  "children": [],
+                  "answerField": {
+                    "type": "kanji_reading",
+                    "charLimit": null,
+                    "extractionFormat": null,
+                    "fixedParts": null,
+                    "answerCount": 1,
+                    "points": null,
+                    "note": "四字熟語の読みをひらがなで",
+                    "confidence": 0.95
+                  },
+                  "confidence": 0.95
+                }
+              ],
+              "answerField": null,
+              "confidence": 0.95
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        },
+        {
+          "label": "問六",
+          "children": [
+            {
+              "label": "⑤",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "⑥",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        },
+        {
+          "label": "問七",
+          "children": [],
+          "answerField": {
+            "type": "ordering",
+            "charLimit": null,
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 3,
+            "points": null,
+            "note": "⑦知る者⑧好む者⑨楽しむ者を孔子がよいとする順に並べる、一番上に最良のものを書く",
+            "confidence": 0.9
+          },
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "label": "五",
+      "passageType": "評論・説明文",
+      "questions": [
+        {
+          "label": "問一",
+          "children": [],
+          "answerField": {
+            "type": "choice",
+            "charLimit": null,
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": null,
+            "confidence": 0.95
+          },
+          "confidence": 0.95
+        },
+        {
+          "label": "問二",
+          "children": [
+            {
+              "label": "Ⅰ",
+              "children": [],
+              "answerField": {
+                "type": "extraction",
+                "charLimit": {
+                  "min": 3,
+                  "max": 3,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "Ⅱ",
+              "children": [],
+              "answerField": {
+                "type": "extraction",
+                "charLimit": {
+                  "min": 2,
+                  "max": 2,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "Ⅲ",
+              "children": [],
+              "answerField": {
+                "type": "extraction",
+                "charLimit": {
+                  "min": 5,
+                  "max": 5,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        },
+        {
+          "label": "問三",
+          "children": [],
+          "answerField": {
+            "type": "extraction",
+            "charLimit": {
+              "min": 13,
+              "max": 13,
+              "approximate": false,
+              "includesPunctuation": null
+            },
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": null,
+            "confidence": 0.95
+          },
+          "confidence": 0.95
+        },
+        {
+          "label": "問四",
+          "children": [
+            {
+              "label": "(1)",
+              "children": [],
+              "answerField": {
+                "type": "extraction",
+                "charLimit": {
+                  "min": 22,
+                  "max": 22,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": {
+                  "prefix": null,
+                  "suffix": "行動。"
+                },
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.9
+              },
+              "confidence": 0.9
+            },
+            {
+              "label": "(2)",
+              "children": [],
+              "answerField": {
+                "type": "description",
+                "charLimit": {
+                  "min": null,
+                  "max": 10,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": {
+                  "prefix": "ドラミングをしたゴリラが",
+                  "suffix": "こと。"
+                },
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.9
+              },
+              "confidence": 0.9
+            },
+            {
+              "label": "(3)",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 7,
+                "points": null,
+                "note": "全て選ぶ。選択肢ア～キから複数選択",
+                "confidence": 0.85
+              },
+              "confidence": 0.85
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        },
+        {
+          "label": "問五",
+          "children": [],
+          "answerField": {
+            "type": "description",
+            "charLimit": {
+              "min": null,
+              "max": 50,
+              "approximate": false,
+              "includesPunctuation": null
+            },
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": "「イメージ」という言葉を使って書く",
+            "confidence": 0.95
+          },
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "label": "五",
+      "passageType": "小説・随筆",
+      "questions": [
+        {
+          "label": "問一",
+          "children": [
+            {
+              "label": "A",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            },
+            {
+              "label": "B",
+              "children": [],
+              "answerField": {
+                "type": "choice",
+                "charLimit": null,
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.95
+              },
+              "confidence": 0.95
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.95
+        },
+        {
+          "label": "問二",
+          "children": [],
+          "answerField": {
+            "type": "extraction",
+            "charLimit": null,
+            "extractionFormat": null,
+            "fixedParts": {
+              "prefix": null,
+              "suffix": "べからず。"
+            },
+            "answerCount": 1,
+            "points": null,
+            "note": null,
+            "confidence": 0.9
+          },
+          "confidence": 0.9
+        },
+        {
+          "label": "問三",
+          "children": [],
+          "answerField": {
+            "type": "choice",
+            "charLimit": null,
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": null,
+            "confidence": 0.95
+          },
+          "confidence": 0.95
+        },
+        {
+          "label": "問四",
+          "children": [
+            {
+              "label": "Ⅰ",
+              "children": [],
+              "answerField": {
+                "type": "extraction",
+                "charLimit": {
+                  "min": 1,
+                  "max": 1,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.9
+              },
+              "confidence": 0.9
+            },
+            {
+              "label": "Ⅱ",
+              "children": [],
+              "answerField": {
+                "type": "extraction",
+                "charLimit": {
+                  "min": 6,
+                  "max": 6,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.9
+              },
+              "confidence": 0.9
+            },
+            {
+              "label": "Ⅲ",
+              "children": [],
+              "answerField": {
+                "type": "extraction",
+                "charLimit": {
+                  "min": 2,
+                  "max": 2,
+                  "approximate": false,
+                  "includesPunctuation": null
+                },
+                "extractionFormat": null,
+                "fixedParts": null,
+                "answerCount": 1,
+                "points": null,
+                "note": null,
+                "confidence": 0.9
+              },
+              "confidence": 0.9
+            }
+          ],
+          "answerField": null,
+          "confidence": 0.9
+        },
+        {
+          "label": "問五",
+          "children": [],
+          "answerField": {
+            "type": "description",
+            "charLimit": {
+              "min": 24,
+              "max": 30,
+              "approximate": false,
+              "includesPunctuation": null
+            },
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": "ルロイ修道士の言動から考えて書く",
+            "confidence": 0.9
+          },
+          "confidence": 0.9
+        },
+        {
+          "label": "問六",
+          "children": [],
+          "answerField": {
+            "type": "choice",
+            "charLimit": null,
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": null,
+            "confidence": 0.95
+          },
+          "confidence": 0.95
+        },
+        {
+          "label": "問七",
+          "children": [],
+          "answerField": {
+            "type": "composition",
+            "charLimit": {
+              "min": 70,
+              "max": 100,
+              "approximate": false,
+              "includesPunctuation": null
+            },
+            "extractionFormat": null,
+            "fixedParts": null,
+            "answerCount": 1,
+            "points": null,
+            "note": "第一文で立場明確化、二文目以降に理由二つ。原稿用紙の書き方に従う",
+            "confidence": 0.95
+          },
+          "confidence": 0.95
+        }
+      ]
+    }
+  ]
+}
