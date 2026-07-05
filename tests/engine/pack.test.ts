@@ -54,4 +54,23 @@ describe("packSection", () => {
     const units = packSection(tree, H);
     expect((units[0] as Col).pieces[1].pre).toEqual([]);
   });
+  it("中間祖先ラベルは部分木の開始リーフで再掲される(問二>{①(A,B),②(A,B)})", () => {
+    // ユーザー報告ケース。1マスずつの小ブロックで H を十分大きくとり1列に収める。
+    const tree = [
+      parent("問二", [
+        parent("①", [leaf("A", { n: 1 }), leaf("B", { n: 1 })]),
+        parent("②", [leaf("A", { n: 1 }), leaf("B", { n: 1 })]),
+      ]),
+    ];
+    // 各ピース高: pre.length + 1(自ラベル) + cells。①A=2+1+1=4, ①B=1, ②A=1+1+1=3, ②B=1 → 計9 < H
+    const units = packSection(tree, 20);
+    expect(units.length).toBe(1);
+    const col = units[0] as Col;
+    expect(col.pieces.map((p) => p.pre)).toEqual([
+      ["問二", "①"], // ①A: 問二と①の部分木がここで始まる
+      [],            // ①B
+      ["②"],         // ②A: ②の部分木がここで始まる ← 現状は落ちる(②が出ない)
+      [],            // ②B
+    ]);
+  });
 });

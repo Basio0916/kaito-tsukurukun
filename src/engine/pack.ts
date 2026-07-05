@@ -15,17 +15,22 @@ export function packSection(questions: QNode[], H: number): Unit[] {
   const flush = () => {
     if (cur.length) { units.push({ kind: "col", pieces: cur }); cur = []; used = 0; }
   };
+  // 列頭(改列時)は祖先チェーン全体を再掲(原則5)。列途中は「部分木がこのリーフで
+  // 始まる祖先」だけを再掲する = starts=true の接尾。
+  const fullChain = (leaf: (typeof leaves)[number]) => leaf.ancestors.map((a) => a.label);
+  const startingSuffix = (leaf: (typeof leaves)[number]) =>
+    leaf.ancestors.filter((a) => a.starts).map((a) => a.label);
   for (const leaf of leaves) {
     const b = leaf.q.block!;
     const cells = blockCells(b);
     const isComp = b.type === "composition";
-    let pre = used === 0 ? leaf.ancestors : leaf.isGroupStart ? leaf.ancestors : [];
+    let pre = used === 0 ? fullChain(leaf) : startingSuffix(leaf);
     let total = pre.length + 1 + cells;
     if (!isComp && total <= H - used) {
       cur.push({ q: leaf.q, pre });
       used += total;
     } else {
-      pre = leaf.ancestors;
+      pre = fullChain(leaf);
       total = pre.length + 1 + cells;
       if (!isComp && total <= H) {
         flush();

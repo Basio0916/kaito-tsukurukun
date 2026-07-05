@@ -18,17 +18,28 @@ export const findQ = (qs: QNode[], id: string): QNode | null => {
   return null;
 };
 
-export interface Leaf { q: QNode; ancestors: string[]; isGroupStart: boolean; }
+// 祖先ラベル1件。starts=true は「この祖先の部分木がこのリーフで始まる」=
+// このリーフでラベルを再掲すべき、を表す。starts フラグは祖先チェーンの接尾
+// (末尾に向かって連続する true の並び)になる。
+export interface Ancestor { label: string; starts: boolean; }
+export interface Leaf { q: QNode; ancestors: Ancestor[]; }
 
 export function flattenLeaves(questions: QNode[]): Leaf[] {
   const out: Leaf[] = [];
-  const walk = (node: QNode, ancestors: string[], isFirst: boolean) => {
+  // labels: 祖先ラベル列(浅→深)。idx: 各祖先が親の子として何番目か。
+  // 祖先 k の starts は「祖先 k の部分木がこのリーフで始まる」= このリーフが
+  // 祖先 k の先頭(最左)リーフ = 祖先 k からリーフまで全レベルで idx===0。
+  // これは idx 列の末尾(最深)から連続して 0 が続く接尾で true になる。
+  const walk = (node: QNode, labels: string[], idx: number[]) => {
     if (node.children.length) {
-      node.children.forEach((c, i) => walk(c, [...ancestors, node.label], isFirst && i === 0));
+      node.children.forEach((c, i) => walk(c, [...labels, node.label], [...idx, i]));
     } else if (node.block) {
-      out.push({ q: node, ancestors, isGroupStart: isFirst });
+      // 最深から遡って idx===0 が続く間だけ starts=true(先頭リーフの接尾)。
+      const ancestors: Ancestor[] = labels.map((label) => ({ label, starts: false }));
+      for (let k = labels.length - 1; k >= 0 && idx[k] === 0; k--) ancestors[k].starts = true;
+      out.push({ q: node, ancestors });
     }
   };
-  questions.forEach((n) => walk(n, [], true));
+  questions.forEach((n) => walk(n, [], []));
   return out;
 }

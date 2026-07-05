@@ -12,17 +12,50 @@ const tree = [
   leaf("c", "問二"),
 ];
 
+// ラベル文字列だけを取り出す補助(祖先チェーンの内容確認用)
+const labels = (l: { ancestors: { label: string; starts: boolean }[] }) =>
+  l.ancestors.map((a) => a.label);
+// 部分木開始フラグ(pre として再掲される接尾)だけを取り出す補助
+const starts = (l: { ancestors: { label: string; starts: boolean }[] }) =>
+  l.ancestors.filter((a) => a.starts).map((a) => a.label);
+
 describe("flattenLeaves", () => {
   it("末端リーフを文書順に返し、祖先ラベルを付ける", () => {
     const out = flattenLeaves(tree);
     expect(out.map((l) => l.q.id)).toEqual(["a", "b", "c"]);
-    expect(out[0].ancestors).toEqual(["問一"]);
-    expect(out[1].ancestors).toEqual(["問一"]);
-    expect(out[2].ancestors).toEqual([]);
+    expect(labels(out[0])).toEqual(["問一"]);
+    expect(labels(out[1])).toEqual(["問一"]);
+    expect(labels(out[2])).toEqual([]);
   });
-  it("グループ先頭のリーフだけ isGroupStart=true", () => {
+  it("各祖先の starts は「自分の部分木がこのリーフで始まる」ときだけ true", () => {
     const out = flattenLeaves(tree);
-    expect(out.map((l) => l.isGroupStart)).toEqual([true, false, true]);
+    // a=①: 問一の部分木の先頭 → 問一 starts
+    expect(starts(out[0])).toEqual(["問一"]);
+    // b=②: どの部分木の先頭でもない
+    expect(starts(out[1])).toEqual([]);
+    // c=問二: 祖先なし
+    expect(starts(out[2])).toEqual([]);
+  });
+  it("多段(問二>{①(A,B),②(A,B)})で starts は開始する部分木の接尾になる", () => {
+    const t2 = [
+      parent("p", "問二", [
+        parent("m1", "①", [leaf("1a", "A"), leaf("1b", "B")]),
+        parent("m2", "②", [leaf("2a", "A"), leaf("2b", "B")]),
+      ]),
+    ];
+    const out = flattenLeaves(t2);
+    expect(out.map((l) => l.q.id)).toEqual(["1a", "1b", "2a", "2b"]);
+    // 全リーフの祖先チェーンは [問二, ①/②]
+    expect(labels(out[0])).toEqual(["問二", "①"]);
+    expect(labels(out[2])).toEqual(["問二", "②"]);
+    // ①A: 問二と①の両方の部分木がここで始まる
+    expect(starts(out[0])).toEqual(["問二", "①"]);
+    // ①B: どの部分木の先頭でもない
+    expect(starts(out[1])).toEqual([]);
+    // ②A: ②の部分木がここで始まる(問二はここで始まらない) ← バグ修正対象
+    expect(starts(out[2])).toEqual(["②"]);
+    // ②B: どの部分木の先頭でもない
+    expect(starts(out[3])).toEqual([]);
   });
 });
 
