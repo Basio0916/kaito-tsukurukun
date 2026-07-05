@@ -276,12 +276,15 @@ function emitRubric(projs: UnitProj[], rubricY: number, s: Scale, out: SheetLayo
 
 // 右端の什器: タイトル(縦書き)・氏名欄(枠付き縦書き)・計ボックス・観点ラベル。
 // rubricY は観点表の上端 y(showRubricBoxes 時のみ >0)。ボックス類はここに揃える。
-function emitFurnitureRight(title: string, config: LayoutConfig, rubricY: number, s: Scale, out: SheetLayout): void {
+function emitFurnitureRight(
+  title: string, config: LayoutConfig, rubricY: number, contentH: number, s: Scale, out: SheetLayout,
+): void {
   // タイトル: 最右の titleW 幅、枠なしの縦書きテキスト(mock:431)。
   const titleX = 0;
   const nameX = s.titleW;
-  // タイトルはヘッダ帯下から観点表上端までを占める(枠なし)。
-  emitVBox(titleX, 0, s.titleW, s.cell * 6, title, "title", s, out, false);
+  // タイトルは解答列域と同じ縦の高さ(ヘッダ帯下端〜列域下端)を1行で占める。
+  // s.cell*6 では実タイトル(十数文字)が縦書きで2列目に折り返してクリップしていた。
+  emitVBox(titleX, 0, s.titleW, contentH, title, "title", s, out, false);
 
   // 氏名欄: 枠付き縦書き「三年 組 号 氏名」(全角空白区切り)。高さは H*cell の62%(mock:440)。
   const nameH = Math.round(deriveH(config) * s.cell * 0.62);
@@ -360,15 +363,18 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
     projections.push(secProjs);
   });
 
+  // 解答列域の縦の高さ(ヘッダ帯下端〜列域下端)。タイトルはこの高さを1行で占める。
+  const contentH = sectionHeadH + scale.pieceGap + H * scale.cell + 2 * scale.line;
+
   // 観点表(config.showRubricBoxes 時)。y は全 section 共通。
   if (config.showRubricBoxes) {
-    const rubricY = sectionHeadH + scale.pieceGap + H * scale.cell + 2 * scale.line + scale.pieceGap;
+    const rubricY = contentH + scale.pieceGap;
     projections.forEach((secProjs) => emitRubric(secProjs, rubricY, scale, out));
 
     // 右端: title / nameBox / 計ボックス / 観点ラベル
-    emitFurnitureRight(doc.title, config, rubricY, scale, out);
+    emitFurnitureRight(doc.title, config, rubricY, contentH, scale, out);
   } else {
-    emitFurnitureRight(doc.title, config, 0, scale, out);
+    emitFurnitureRight(doc.title, config, 0, contentH, scale, out);
   }
 
   out.meta.totalColumns = totalColumns;
