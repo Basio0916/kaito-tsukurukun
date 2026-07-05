@@ -6,6 +6,13 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    files: ["tests/**", "e2e/**"],
+    rules: {
+      // スナップショット比較で不要プロパティを rest 構文で除外するため
+      "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
+    },
+  },
+  {
     files: ["src/engine/**", "src/model/**"],
     rules: {
       "no-restricted-imports": ["error", {

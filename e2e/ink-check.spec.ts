@@ -3,8 +3,8 @@ import { PNG } from "pngjs";
 
 test("case01: エンジンが出した全実線の位置にインクがある", async ({ page }) => {
   await page.goto("/?fixture=case01");
-  const layout = await page.evaluate(() => (window as any).__sheetLayout);
-  const scale = await page.evaluate(() => (window as any).__scale);
+  const layout = (await page.evaluate(() => window.__sheetLayout))!;
+  const scale = (await page.evaluate(() => window.__scale))!;
   const sheet = page.locator("#sheet");
   const box = (await sheet.boundingBox())!;
   // 適応: case01 は B4 を横にはみ出す(列が #sheet の左端外へ伸びる)ため、

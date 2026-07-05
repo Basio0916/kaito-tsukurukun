@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { docReducer } from "../../src/editor/reducer";
-import { defaultBlock, EditorDoc } from "../../src/model/types";
+import { defaultBlock } from "../../src/model/types";
+import type { EditorDoc } from "../../src/model/types";
 import { findQ } from "../../src/model/tree";
 
 const doc = (): EditorDoc => ({

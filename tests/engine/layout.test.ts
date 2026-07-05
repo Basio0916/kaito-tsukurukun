@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { layoutSheet, Seg } from "../../src/engine/layout";
+import { layoutSheet } from "../../src/engine/layout";
 import { importExtraction } from "../../src/model/importExtraction";
-import { defaultBlock, EditorDoc, LayoutConfig } from "../../src/model/types";
+import { defaultBlock } from "../../src/model/types";
+import type { EditorDoc, LayoutConfig, QNode } from "../../src/model/types";
+import type { ExtractionResult } from "../../src/model/schema";
 import case01 from "../../eval/case01/extraction.json";
 
 const config: LayoutConfig = {
@@ -49,7 +51,7 @@ describe("layoutSheet 最小ケース(choice 2マス)の手計算検証", () => 
 });
 
 describe("layoutSheet 不変条件(case01)", () => {
-  const doc = importExtraction(case01 as any);
+  const doc = importExtraction(case01 as unknown as ExtractionResult);
   const L = layoutSheet(doc, config, S);
   it("全座標・全長さが整数", () => {
     for (const s of L.segments) {
@@ -62,7 +64,7 @@ describe("layoutSheet 不変条件(case01)", () => {
   });
   it("全リーフブロックに HitRegion がある", () => {
     const leafIds: string[] = [];
-    const walk = (qs: any[]) => qs.forEach((q) => { if (q.block) leafIds.push(q.id); walk(q.children); });
+    const walk = (qs: QNode[]) => qs.forEach((q) => { if (q.block) leafIds.push(q.id); walk(q.children); });
     doc.sections.forEach((s) => walk(s.questions));
     expect(new Set(L.regions.map((r) => r.blockId))).toEqual(new Set(leafIds));
   });

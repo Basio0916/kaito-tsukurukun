@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { packSection } from "../../src/engine/pack";
+import type { Unit } from "../../src/engine/pack";
 import { blockCells } from "../../src/engine/blocks";
-import { defaultBlock, QNode } from "../../src/model/types";
+import { defaultBlock } from "../../src/model/types";
+import type { QNode } from "../../src/model/types";
+
+type Span = Extract<Unit, { kind: "span" }>;
+type Col = Extract<Unit, { kind: "col" }>;
 
 let n = 0;
 const leaf = (label: string, over: object = {}): QNode =>
@@ -26,13 +31,13 @@ describe("packSection", () => {
     const q = leaf("問一", { n: 25 });
     const units = packSection([q], H);
     expect(units[0].kind).toBe("span");
-    const span = units[0] as any;
+    const span = units[0] as Span;
     expect(span.chunks.reduce((a: number, c: number) => a + c, 0)).toBe(blockCells(q.block!));
     expect(Math.max(...span.chunks)).toBeLessThanOrEqual(H - 1); // ラベル1個ぶん引く
   });
   it("composition は colLen 単位で分割される", () => {
     const units = packSection([leaf("問二", { type: "composition", n: 100, colLen: 20 })], 23);
-    const span = units[0] as any;
+    const span = units[0] as Span;
     expect(span.kind).toBe("span");
     expect(span.chunks).toEqual([20, 20, 20, 20, 20]);
   });
@@ -41,12 +46,12 @@ describe("packSection", () => {
     const units = packSection(tree, H);
     // ① = 祖先1+自1+6 = 8 → 列0。② は残り2に入らず改列 → 祖先再掲
     expect(units.length).toBe(2);
-    expect((units[0] as any).pieces[0].pre).toEqual(["問一"]);
-    expect((units[1] as any).pieces[0].pre).toEqual(["問一"]);
+    expect((units[0] as Col).pieces[0].pre).toEqual(["問一"]);
+    expect((units[1] as Col).pieces[0].pre).toEqual(["問一"]);
   });
   it("同一列のグループ2番目以降は祖先を表示しない", () => {
     const tree = [parent("問一", [leaf("①", { n: 2 }), leaf("②", { n: 2 })])];
     const units = packSection(tree, H);
-    expect((units[0] as any).pieces[1].pre).toEqual([]);
+    expect((units[0] as Col).pieces[1].pre).toEqual([]);
   });
 });

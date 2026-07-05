@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { exportJson, parseJson } from "../../src/model/persist";
-import { defaultBlock, EditorDoc } from "../../src/model/types";
+import { defaultBlock } from "../../src/model/types";
+import type { EditorDoc } from "../../src/model/types";
 
 const doc: EditorDoc = { version: 1, title: "T", sections: [
   { id: "s1", label: "一", questions: [
