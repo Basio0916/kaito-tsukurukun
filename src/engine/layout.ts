@@ -57,7 +57,9 @@ export function normalizeSegments(segments: Seg[], line: number): Seg[] {
   const snappedH = solidH.map((h) => {
     let rightEnd = h.x;          // 右端(小さい x)
     let leftEnd = h.x + h.len;   // 左端(大きい x)
-    // このhの y を跨ぐ solid v(y区間が h.y を内包)。
+    // このhの y を跨ぐ solid v(y区間が h.y を内包)。端一致(v.y+v.len === h.y 等)も
+    // crosser 扱いにするのは角(h と v が端で突き合う箇所)を閉じるための意図的仕様。
+    // 将来「同一 x で縦に分離した枠が並ぶ」レイアウトが来た場合は過剰スナップに注意。
     const crossers = solidV.filter((v) => v.y <= h.y && v.y + v.len >= h.y);
     // 右端近傍(±line)の v の右外縁 = v.x にスナップ。
     let bestR: number | null = null;
@@ -309,7 +311,7 @@ function emitSpan(
   // ラベル帯(横結合): 上枠+帯下線(全幅・角重ね)。左右の帯縦線は本体外側縦線に融合する。
   out.segments.push({ kind: "h", x: X, y, len: w, style: "solid" });
   out.texts.push({
-    x: X + s.line, y: y + s.line, w: w - 2 * s.line, h: s.label, content: bandText,
+    x: innerX(X, s), y: y + s.line, w: innerW(w, s), h: s.label, content: bandText,
     vertical: false, kind: "label", low: b.low, blockId: leaf.q.id,
   });
   const bandBottom = y + s.line + s.label;
@@ -407,8 +409,8 @@ function emitVBox(
     out.segments.push({ kind: "h", x: X, y: y + h - s.line, len: w, style: "solid" });
   }
   out.texts.push({
-    x: X + (framed ? s.line : 0), y: y + (framed ? s.line : 0),
-    w: framed ? w - 2 * s.line : w, h: framed ? h - 2 * s.line : h,
+    x: framed ? innerX(X, s) : X, y: y + (framed ? s.line : 0),
+    w: framed ? innerW(w, s) : w, h: framed ? h - 2 * s.line : h,
     content, vertical: true, kind,
   });
 }
@@ -422,7 +424,7 @@ function emitSectionHead(X: number, y: number, w: number, label: string, s: Scal
   out.segments.push({ kind: "h", x: X, y, len: w, style: "solid" });
   out.segments.push({ kind: "h", x: X, y: y + h - s.line, len: w, style: "solid" });
   out.texts.push({
-    x: X + s.line, y: y + s.line, w: w - 2 * s.line, h: s.label,
+    x: innerX(X, s), y: y + s.line, w: innerW(w, s), h: s.label,
     content: label, vertical: false, kind: "sectionHead",
   });
   return h;
@@ -508,17 +510,17 @@ function emitFurnitureRight(
     // 「計」はボックス中央だと採点者が数字を書き込めない。枠内の左上角に小さく置く
     // (レンダラは rect 中央にテキストを描くので、小 rect を左上に置けば視覚的に左上へ寄る)。
     // x は「矩形右辺のシート右端からの距離」(左向きに増加)なので、視覚的な左上に
-    // 置くには右辺を箱の左枠線の内側 totX + totW - line - totLabel まで送る。
+    // 置くには右辺を箱の内寸左端(innerX + innerW)から totLabel 手前まで送る。
     const totLabel = Math.round(s.cell * 0.55);
     out.texts.push({
-      x: totX + totW - s.line - totLabel, y: totY + s.line, w: totLabel, h: totLabel,
+      x: innerX(totX, s) + innerW(totW, s) - totLabel, y: totY + s.line, w: totLabel, h: totLabel,
       content: "計", vertical: false, kind: "total",
     });
 
     // 観点ラベル: 右端に1回だけ(氏名欄の下、観点表の各行に対応)。
     config.rubricCategories.forEach((cat, i) => {
       out.texts.push({
-        x: nameX + s.line, y: rubricY + i * s.rubricH, w: s.nameW - 2 * s.line, h: s.rubricH,
+        x: innerX(nameX, s), y: rubricY + i * s.rubricH, w: innerW(s.nameW, s), h: s.rubricH,
         content: cat, vertical: false, kind: "rubricLabel",
       });
     });
