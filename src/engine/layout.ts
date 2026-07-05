@@ -490,10 +490,9 @@ function emitFurnitureRight(
   emitVBox(titleX, 0, s.titleW, contentH, title, "title", s, out, false);
 
   // 氏名欄: 枠付き縦書き。各記入スペースは文字数換算の固定幅(1文字分 = cell):
-  //   三年 → [組:1文字] → 組 → [号:2文字] → 号 → 氏名 → [氏名:5文字(固定)]
-  // 号を2文字ぶん取るのは「三十三」等2桁を書く生徒がいるため。氏名は5文字で固定
-  // (以前は残り全部を充てていたが、記入欄のサイズは他と同様に固定でよいとのフィードバックで変更)。
-  // 高さは各パーツの合計から自然に決まる(72%等の目標値は使わない)。
+  //   三年 → [組:1文字] → 組 → [号:2文字] → 号 → 氏名 → [氏名:8文字(固定)]
+  // 号を2文字ぶん取るのは「三十三」等2桁を書く生徒がいるため。氏名はフルネームが
+  // 収まるよう8文字で固定。高さは各パーツの合計から自然に決まる(72%等の目標値は使わない)。
   const c = s.cell;
   const TOP_PAD = 0.2;
   const LABEL_2CHAR = 2.0; // ラベル高さはフォント実寸(w*0.38+字間0.4em)から: 2文字=2.0c/1文字=1.0c
@@ -501,7 +500,7 @@ function emitFurnitureRight(
   const GAP_KUMI = 1.0;    // 組: 記入1文字分
   const GAP_GOU = 2.0;     // 号: 記入2文字分
   const GAP_BEFORE_NAME = 0.5;
-  const NAME_ENTRY = 5.0;  // 氏名: 記入5文字分(固定)
+  const NAME_ENTRY = 8.0;  // 氏名: 記入8文字分(固定)
   const yThreeYear = TOP_PAD;
   const yKumi = yThreeYear + LABEL_2CHAR + GAP_KUMI;
   const yGou = yKumi + LABEL_1CHAR + GAP_GOU;
