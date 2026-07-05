@@ -31,11 +31,12 @@ describe("layoutSheet 最小ケース(choice 2マス)の手計算検証", () => 
     // 右縦線と左縦線の x 差 = line + cell = 11
     expect(Math.abs(v[0].x - v[1].x)).toBe(11);
   });
-  it("上枠・ラベル下線・底線の横線はセル幅(10)で縦線間に張られる", () => {
-    // Task 9 で section head/観点表も len=10 の横線を出すため、piece の外形範囲
+  it("上枠・ラベル下線・底線の横線は角重ね長(HW=cell+line=11)で右辺 X から張られる", () => {
+    // F6 Item A: 実線横線は右辺 X から左隣縦線位置まで(len=cell+line)。piece 外形範囲
     // (y ∈ [8, 36])に絞って上枠・ラベル下線・底線の3本を数える。
+    const HW = S.cell + S.line;
     const h = L.segments.filter(
-      (s) => s.kind === "h" && s.style === "solid" && s.len === 10 && s.y >= 8 && s.y <= 36,
+      (s) => s.kind === "h" && s.style === "solid" && s.len === HW && s.y >= 8 && s.y <= 36,
     );
     expect(h.length).toBe(3);
   });
@@ -141,19 +142,21 @@ describe("端点抜き出しの 終 マーカー上線(要件§5.3: 境界線は
   const bodyTop = frameTop + S.line + labels * S.label; // セル run 開始 y
   // run 順: 始marker(label) → 始cells(3*cell) → 終marker …
   const owariMarkerY = bodyTop + S.label + 3 * S.cell;
-  const bodyX = /* この列の右辺+line */ L.regions.find((r) => r.blockId === "qe")!.rects[0].x + S.line;
+  // F6 Item A: 実線横線は右辺 X から角重ね(len=cell+line)。regionX = 列の右辺。
+  const regionX = L.regions.find((r) => r.blockId === "qe")!.rects[0].x;
+  const HW = S.cell + S.line;
 
   it("終 マーカー帯の上端に実線の横線がある(始セル群との境界)", () => {
     const seg = L.segments.find(
       (s) => s.kind === "h" && s.style === "solid" && s.y === owariMarkerY &&
-        s.x === bodyX && s.len === S.cell,
+        s.x === regionX && s.len === HW,
     );
-    expect(seg, `終マーカー上線 y=${owariMarkerY} x=${bodyX} が無い`).toBeTruthy();
+    expect(seg, `終マーカー上線 y=${owariMarkerY} x=${regionX} が無い`).toBeTruthy();
   });
-  it("始 マーカーは piece 先頭なので上線を重複して出さない(枠上線が受ける)", () => {
-    // 始マーカー帯の上端 = bodyTop。ここに来る solid 横線は emitPiece の上枠(len=cell)1本のみ。
+  it("始 マーカーは piece 先頭なので上線を重複して出さない(ラベル下線が受ける)", () => {
+    // 始マーカー帯の上端 = bodyTop。ここに来る solid 横線はラベル下線(len=HW)1本のみ。
     const at = L.segments.filter(
-      (s) => s.kind === "h" && s.style === "solid" && s.y === bodyTop && s.x === bodyX && s.len === S.cell,
+      (s) => s.kind === "h" && s.style === "solid" && s.y === bodyTop && s.x === regionX && s.len === HW,
     );
     expect(at.length).toBe(1);
   });
