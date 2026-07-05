@@ -13,10 +13,11 @@ const doc = importExtraction(case01 as unknown as ExtractionResult);
 
 describe("周辺部", () => {
   const L = layoutSheet(doc, cfg(true), S);
-  it("タイトル・氏名欄・計・観点ラベルが1回ずつ出る", () => {
+  it("タイトル・氏名欄・計・観点ラベルが所定数出る", () => {
     const kinds = L.texts.map((t) => t.kind);
     expect(kinds.filter((k) => k === "title").length).toBe(1);
-    expect(kinds.filter((k) => k === "nameBox").length).toBe(1);
+    // 氏名欄はラベル4つ(三年/組/号/氏名)を高さ比例の位置に分散配置(記入スペース確保)
+    expect(kinds.filter((k) => k === "nameBox").length).toBe(4);
     expect(kinds.filter((k) => k === "total").length).toBe(1);
     expect(kinds.filter((k) => k === "rubricLabel").length).toBe(2);
   });

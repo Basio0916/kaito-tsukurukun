@@ -489,10 +489,34 @@ function emitFurnitureRight(
   // s.cell*6 では実タイトル(十数文字)が縦書きで2列目に折り返してクリップしていた。
   emitVBox(titleX, 0, s.titleW, contentH, title, "title", s, out, false);
 
-  // 氏名欄: 枠付き縦書き「三年 組 号 氏名」(全角空白区切り)。高さは H*cell の62%(mock:440)。
-  const nameH = Math.round(deriveH(config) * s.cell * 0.62);
-  const nameText = "三年　組　号　氏名";
-  emitVBox(nameX, 0, s.nameW, nameH, nameText, "nameBox", s, out, true);
+  // 氏名欄: 枠付き縦書き。高さは従来の H*cell の62% から下方へ拡大:
+  // 観点欄オン時は計ボックスの上枠線と下端を共有(重なり回避+線1本に融合)、
+  // オフ時は列域下端(contentH)まで。
+  // 号を「三十三」のように漢字で書く生徒がいるため、ラベルを1本の文字列でなく
+  // 高さに比例した位置へ分散配置し、ラベル間の記入スペースが枠の高さとともに広がるようにする。
+  // 配置比率: 三年=2% / 組=30% / 号=52% / 氏名=70%(氏名の下は名前の記入域)。
+  // 計ボックス(幅 cell*2.4)は x=0 起点で氏名欄列(x=titleW〜)と横に重なるため、
+  // 上下に住み分ける: totTop = rubricY − totH + line(計ボックスの上端 y)。
+  const totHForName = Math.round(s.cell * 1.8);
+  const nameH = config.showRubricBoxes
+    ? rubricY - totHForName + 2 * s.line // 底線 [totTop, totTop+line] が計ボックス上枠と同座標→正規化で1本に融合
+    : contentH;
+  out.segments.push({ kind: "v", x: nameX, y: 0, len: nameH, style: "solid" });
+  out.segments.push({ kind: "v", x: nameX + s.nameW - s.line, y: 0, len: nameH, style: "solid" });
+  out.segments.push({ kind: "h", x: nameX, y: 0, len: s.nameW, style: "solid" });
+  out.segments.push({ kind: "h", x: nameX, y: nameH - s.line, len: s.nameW, style: "solid" });
+  const nameLabels: Array<[string, number, number]> = [
+    ["三年", 0.02, 0.16],
+    ["組", 0.3, 0.1],
+    ["号", 0.52, 0.1],
+    ["氏名", 0.7, 0.16],
+  ];
+  for (const [text, at, span] of nameLabels) {
+    out.texts.push({
+      x: innerX(nameX, s), y: Math.round(nameH * at), w: innerW(s.nameW, s),
+      h: Math.round(nameH * span), content: text, vertical: true, kind: "nameBox",
+    });
+  }
 
   if (config.showRubricBoxes) {
     // 計ボックス: タイトル列の下端(観点表上端に接する)、幅 cell*2.4・高さ cell*1.8
