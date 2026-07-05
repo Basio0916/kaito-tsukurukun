@@ -1,13 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { importExtraction } from "../../src/model/importExtraction";
 import case01 from "../../eval/case01/extraction.json";
-import { ExtractionResult } from "../../src/model/schema";
+import type { ExAnswerField, ExtractionResult } from "../../src/model/schema";
+import type { QNode } from "../../src/model/types";
 
-const doc = importExtraction(case01 as unknown as ExtractionResult);
+const case01Ex = case01 as unknown as ExtractionResult;
+const doc = importExtraction(case01Ex);
 
 describe("importExtraction(case01)", () => {
   it("大問数・タイトルを引き継ぐ", () => {
-    expect(doc.sections.length).toBe((case01 as any).sections.length);
+    expect(doc.sections.length).toBe(case01Ex.sections.length);
     expect(doc.title).toBe("令和八年度前期中間テスト（三年国語）");
     expect(doc.version).toBe(1);
   });
@@ -27,23 +29,23 @@ describe("importExtraction(case01)", () => {
   });
   it("全リーフに一意な id が振られる", () => {
     const ids: string[] = [];
-    const walk = (qs: any[]) => qs.forEach((q) => { ids.push(q.id); walk(q.children); });
+    const walk = (qs: QNode[]) => qs.forEach((q) => { ids.push(q.id); walk(q.children); });
     doc.sections.forEach((s) => walk(s.questions));
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
 
 describe("importExtraction(合成データ)", () => {
-  const af = (over: object) => ({
+  const af = (over: object): ExAnswerField => ({
     type: "description", kanten: null, charLimit: null, extractionFormat: null,
     fixedParts: null, answerCount: 1, points: null, note: null, confidence: 1, ...over,
-  });
-  const wrap = (answerField: any): ExtractionResult => ({
+  } as unknown as ExAnswerField);
+  const wrap = (answerField: ExAnswerField): ExtractionResult => ({
     meta: { title: null, grade: null, overallConfidence: null },
     sections: [{ label: "一", passageType: null, questions: [
       { label: "問一", children: [], answerField, confidence: 1 }] }],
-  } as any);
-  const blockOf = (answerField: any) =>
+  });
+  const blockOf = (answerField: ExAnswerField) =>
     importExtraction(wrap(answerField)).sections[0].questions[0].block!;
 
   it("endpoints は nStart/nEnd に昇格(null は 3)", () => {
@@ -61,5 +63,8 @@ describe("importExtraction(合成データ)", () => {
   });
   it("charLimit なし description は n=8", () => {
     expect(blockOf(af({})).n).toBe(8);
+  });
+  it("未対応の解答欄タイプは例外を投げる", () => {
+    expect(() => blockOf(af({ type: "unknown_type" }))).toThrow("未対応の解答欄タイプ: unknown_type");
   });
 });

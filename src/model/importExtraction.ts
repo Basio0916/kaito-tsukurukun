@@ -24,6 +24,8 @@ function toBlock(af: ExAnswerField, qConf: number): Block {
     case "composition": type = "composition"; out.n = n ?? 100; out.colLen = 20; break;
     case "term": case "fill_in": type = "term"; out.n = n ?? 4; break;
     case "choice": case "ordering": type = "choice"; break;
+    default:
+      throw new Error(`未対応の解答欄タイプ: ${af.type}`);
   }
   return {
     type, n: out.n ?? 0, nStart: out.nStart, nEnd: out.nEnd, colLen: out.colLen,
