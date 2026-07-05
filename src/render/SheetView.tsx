@@ -87,7 +87,18 @@ export function SheetView({
             writingMode: t.vertical ? "vertical-rl" : undefined,
             fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
             outline: showLow && t.low ? `2px solid #c43c3c` : undefined,
-            fontSize: u(Math.round((t.vertical ? t.w * 0.6 : t.h * 0.55))),
+            // 縦書きの字サイズは幅基準。ただし氏名欄は w=cell*1.6 と広く、w*0.6 だと
+            // ~19px で大きすぎる(mock は 11px 相当)。氏名欄だけ w*0.38(≈12px@cell20)に落とす。
+            // タイトルは従来どおり w*0.6、横書きは h*0.55。
+            fontSize: u(
+              Math.round(
+                t.vertical
+                  ? t.w * (t.kind === "nameBox" ? 0.38 : 0.6)
+                  : t.h * 0.55,
+              ),
+            ),
+            // 氏名欄は mock 同様に字間(letterSpacing)を開けて読みやすくする。
+            letterSpacing: t.kind === "nameBox" ? "0.4em" : undefined,
           } as CSSProperties}
         >
           {t.content}
