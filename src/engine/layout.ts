@@ -1,4 +1,4 @@
-import type { EditorDoc, LayoutConfig, Block } from "../model/types";
+import type { EditorDoc, LayoutConfig, Block, Kanten } from "../model/types";
 import { PAPERS } from "../model/types";
 import { packSection } from "./pack";
 import type { Unit, Piece } from "./pack";
@@ -204,6 +204,117 @@ function chunkChars(b: Block, chunks: number[], ci: number, nCells: number): (st
   return full.slice(start, start + nCells);
 }
 
+// 観点表用に記録する各 unit の射影(解答列レイアウト結果を観点マスへ投影する)。
+interface UnitProj { x: number; w: number; n: number; kanten: Kanten; }
+
+// unit の代表観点: col は先頭 piece のブロック、span は leaf のブロックから取る。
+function unitKanten(u: Unit): Kanten {
+  const b = u.kind === "col" ? u.pieces[0]?.q.block : u.leaf.q.block;
+  return b?.kanten ?? "knowledge";
+}
+
+// 枠付き縦書きテキストボックス(タイトル・氏名欄で共用)。X は右辺、幅 w、高さ h。
+// 縦線2本が角含む全高を所有、上枠・底線は縦線間のみ。
+function emitVBox(
+  X: number, y: number, w: number, h: number, content: string,
+  kind: "title" | "nameBox", s: Scale, out: SheetLayout, framed: boolean,
+): void {
+  if (framed) {
+    out.segments.push({ kind: "v", x: X, y, len: h, style: "solid" });
+    out.segments.push({ kind: "v", x: X + w - s.line, y, len: h, style: "solid" });
+    out.segments.push({ kind: "h", x: X + s.line, y, len: w - 2 * s.line, style: "solid" });
+    out.segments.push({ kind: "h", x: X + s.line, y: y + h - s.line, len: w - 2 * s.line, style: "solid" });
+  }
+  out.texts.push({
+    x: X + (framed ? s.line : 0), y: y + (framed ? s.line : 0),
+    w: framed ? w - 2 * s.line : w, h: framed ? h - 2 * s.line : h,
+    content, vertical: true, kind,
+  });
+}
+
+// section の全 units 幅ぶんの大問ヘッダ(枠付き横書きラベル)。X は帯の右辺。
+function emitSectionHead(X: number, y: number, w: number, label: string, s: Scale, out: SheetLayout): number {
+  const h = 2 * s.line + s.label;
+  out.segments.push({ kind: "v", x: X, y, len: h, style: "solid" });
+  out.segments.push({ kind: "v", x: X + w - s.line, y, len: h, style: "solid" });
+  out.segments.push({ kind: "h", x: X + s.line, y, len: w - 2 * s.line, style: "solid" });
+  out.segments.push({ kind: "h", x: X + s.line, y: y + h - s.line, len: w - 2 * s.line, style: "solid" });
+  out.texts.push({
+    x: X + s.line, y: y + s.line, w: w - 2 * s.line, h: s.label,
+    content: label, vertical: false, kind: "sectionHead",
+  });
+  return h;
+}
+
+// 観点表: 各 unit の射影から2行のマスを描く。y は全 section 共通(rubricY)。
+// 1行目のみ上線を描き、2行目は1行目の下線を共有する(所有者1つ)。
+// 代表観点が knowledge の unit は1行目のマスを網掛け。
+function emitRubric(projs: UnitProj[], rubricY: number, s: Scale, out: SheetLayout): void {
+  const rh = s.rubricH;
+  const step = s.line + s.cell;
+  for (const p of projs) {
+    // 縦線 k=0..n(角含む2行全高を所有)
+    for (let k = 0; k <= p.n; k++) {
+      out.segments.push({ kind: "v", x: p.x + k * step, y: rubricY, len: 2 * rh, style: "solid" });
+    }
+    // 網掛け(1行目、knowledge のみ)
+    if (p.kanten === "knowledge") {
+      for (let k = 0; k < p.n; k++) {
+        out.shades.push({ x: p.x + s.line + k * step, y: rubricY, w: s.cell, h: rh });
+      }
+    }
+  }
+  // 横線: 上線(1行目上)・共有線(1・2行目境界)・下線(2行目下)を各 unit 幅で
+  for (const p of projs) {
+    const bodyX = p.x + s.line;
+    const bodyW = p.w - 2 * s.line;
+    out.segments.push({ kind: "h", x: bodyX, y: rubricY, len: bodyW, style: "solid" });
+    out.segments.push({ kind: "h", x: bodyX, y: rubricY + rh, len: bodyW, style: "solid" });
+    out.segments.push({ kind: "h", x: bodyX, y: rubricY + 2 * rh, len: bodyW, style: "solid" });
+  }
+}
+
+// 右端の什器: タイトル(縦書き)・氏名欄(枠付き縦書き)・計ボックス・観点ラベル。
+// rubricY は観点表の上端 y(showRubricBoxes 時のみ >0)。ボックス類はここに揃える。
+function emitFurnitureRight(title: string, config: LayoutConfig, rubricY: number, s: Scale, out: SheetLayout): void {
+  // タイトル: 最右の titleW 幅、枠なしの縦書きテキスト(mock:431)。
+  const titleX = 0;
+  const nameX = s.titleW;
+  // タイトルはヘッダ帯下から観点表上端までを占める(枠なし)。
+  emitVBox(titleX, 0, s.titleW, s.cell * 6, title, "title", s, out, false);
+
+  // 氏名欄: 枠付き縦書き「三年 組 号 氏名」(全角空白区切り)。高さは H*cell の62%(mock:440)。
+  const nameH = Math.round(deriveH(config) * s.cell * 0.62);
+  const nameText = "三年　組　号　氏名";
+  emitVBox(nameX, 0, s.nameW, nameH, nameText, "nameBox", s, out, true);
+
+  if (config.showRubricBoxes) {
+    // 計ボックス: タイトル列の下端(観点表上端に接する)、幅 cell*2.4・高さ cell*1.8
+    // (整数丸め)、枠付き。底枠線を rubricY に一致させ、観点表の上線と y を共有する
+    // (観点表の band に余計な y 水準を持ち込まない = 所有者1つの精神)。
+    const totW = Math.round(s.cell * 2.4);
+    const totH = Math.round(s.cell * 1.8);
+    const totX = titleX;
+    const totY = rubricY - totH + s.line;
+    out.segments.push({ kind: "v", x: totX, y: totY, len: totH, style: "solid" });
+    out.segments.push({ kind: "v", x: totX + totW - s.line, y: totY, len: totH, style: "solid" });
+    out.segments.push({ kind: "h", x: totX + s.line, y: totY, len: totW - 2 * s.line, style: "solid" });
+    out.segments.push({ kind: "h", x: totX + s.line, y: totY + totH - s.line, len: totW - 2 * s.line, style: "solid" });
+    out.texts.push({
+      x: totX + s.line, y: totY + s.line, w: totW - 2 * s.line, h: totH - 2 * s.line,
+      content: "計", vertical: false, kind: "total",
+    });
+
+    // 観点ラベル: 右端に1回だけ(氏名欄の下、観点表の各行に対応)。
+    config.rubricCategories.forEach((cat, i) => {
+      out.texts.push({
+        x: nameX + s.line, y: rubricY + i * s.rubricH, w: s.nameW - 2 * s.line, h: s.rubricH,
+        content: cat, vertical: false, kind: "rubricLabel",
+      });
+    });
+  }
+}
+
 export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale): SheetLayout {
   const H = deriveH(config);
   const out: SheetLayout = {
@@ -212,16 +323,23 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
   };
 
   // 座標系: 原点はシート内側の右上。x は右端からの距離(左向きに増加)。
-  // Task 9 が担当する title/name 帯の幅は右端に確保する(ここでは描画しない)。
-  const y0 = 0;
+  // 右端に title/name 帯を確保し、その下(y0)から各 section を配置する。
+  const sectionHeadH = 2 * scale.line + scale.label;
+  const y0 = sectionHeadH;
   let x = scale.titleW + scale.nameW; // 右端からの内側オフセット
+
+  // 観点表射影(section ごとに units の {x,w,n,kanten} を溜める)。
+  const projections: UnitProj[][] = [];
 
   let totalColumns = 0;
   doc.sections.forEach((sec, si) => {
     if (si > 0) x += scale.sectionGap;
     const units = packSection(sec.questions, H);
+    const secStartX = x; // この section の右辺(ヘッダ幅計算用)
+    const secProjs: UnitProj[] = [];
     units.forEach((u, ui) => {
       if (ui > 0) x += scale.unitGap;
+      const w = unitW(u, scale);
       if (u.kind === "col") {
         let cy = y0;
         u.pieces.forEach((p, pi) => {
@@ -232,10 +350,26 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
       } else {
         emitSpan(u, x, y0, scale, out);
       }
-      x += unitW(u, scale);
+      secProjs.push({ x, w, n: u.kind === "col" ? 1 : u.chunks.length, kanten: unitKanten(u) });
+      x += w;
       totalColumns += u.kind === "col" ? 1 : u.chunks.length;
     });
+    // 大問ヘッダ(section の全 units 幅ぶん)。x は最後の unit の左辺 = 帯の左辺。
+    const secW = x > secStartX ? x - secStartX : scale.cell + 2 * scale.line;
+    emitSectionHead(secStartX, 0, secW, sec.label, scale, out);
+    projections.push(secProjs);
   });
+
+  // 観点表(config.showRubricBoxes 時)。y は全 section 共通。
+  if (config.showRubricBoxes) {
+    const rubricY = sectionHeadH + scale.pieceGap + H * scale.cell + 2 * scale.line + scale.pieceGap;
+    projections.forEach((secProjs) => emitRubric(secProjs, rubricY, scale, out));
+
+    // 右端: title / nameBox / 計ボックス / 観点ラベル
+    emitFurnitureRight(doc.title, config, rubricY, scale, out);
+  } else {
+    emitFurnitureRight(doc.title, config, 0, scale, out);
+  }
 
   out.meta.totalColumns = totalColumns;
 

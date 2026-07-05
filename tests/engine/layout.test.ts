@@ -30,7 +30,11 @@ describe("layoutSheet 最小ケース(choice 2マス)の手計算検証", () => 
     expect(Math.abs(v[0].x - v[1].x)).toBe(11);
   });
   it("上枠・ラベル下線・底線の横線はセル幅(10)で縦線間に張られる", () => {
-    const h = L.segments.filter((s) => s.kind === "h" && s.style === "solid" && s.len === 10);
+    // Task 9 で section head/観点表も len=10 の横線を出すため、piece の外形範囲
+    // (y ∈ [8, 36])に絞って上枠・ラベル下線・底線の3本を数える。
+    const h = L.segments.filter(
+      (s) => s.kind === "h" && s.style === "solid" && s.len === 10 && s.y >= 8 && s.y <= 36,
+    );
     expect(h.length).toBe(3);
   });
   it("セル区切りの点線は1本(2マスの間)", () => {
