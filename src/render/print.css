@@ -15,6 +15,14 @@
   body {
     background: #fff !important;
   }
+  /* 網掛け(shades)は border 化できず background 塗りのまま。ブラウザ印刷は
+     既定で背景色を落とすため、印刷シート配下は色をそのまま出すよう指示する。
+     ユーザーが「背景のグラフィック」を有効にした場合に網掛けが出る。 */
+  .print-sheet,
+  .print-sheet * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
 }
 
 @page {

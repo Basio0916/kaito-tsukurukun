@@ -45,23 +45,33 @@ export function SheetView({
           }}
         />
       ))}
-      {layout.segments.map((s, i) => (
-        <div
-          key={"sg" + i}
-          style={{
-            position: "absolute",
-            right: u(s.x),
-            top: u(s.y),
-            width: u(s.kind === "h" ? s.len : line),
-            height: u(s.kind === "v" ? s.len : line),
-            background: s.style === "solid" ? INK : "transparent",
-            borderTop:
-              s.style === "dashed" && s.kind === "h"
-                ? `${u(line)} dashed #999`
-                : undefined,
-          }}
-        />
-      ))}
+      {layout.segments.map((s, i) => {
+        // 実線は background 塗りではなく border で描く。ブラウザ印刷は既定で
+        // 背景色を落とすため、background 依存だと実線が印刷で消える(このバグの原因)。
+        // border はインク扱いされ印刷で残る。box-model 上、太さ line の bar と
+        // 同じ矩形を占めるよう h は height:0+borderTop、v は width:0+borderLeft にする。
+        const solid = s.style === "solid";
+        const style: CSSProperties = {
+          position: "absolute",
+          right: u(s.x),
+          top: u(s.y),
+          width: u(s.kind === "h" ? s.len : line),
+          height: u(s.kind === "v" ? s.len : line),
+        };
+        if (s.kind === "h") {
+          style.height = u(0);
+          style.borderTop = solid
+            ? `${u(line)} solid ${INK}`
+            : `${u(line)} dashed #999`;
+        } else {
+          // 縦の実線: width:0 + borderLeft。破線縦は現状未使用だが実線同様に扱う。
+          style.width = u(0);
+          style.borderLeft = `${u(line)} ${solid ? "solid" : "dashed"} ${
+            solid ? INK : "#999"
+          }`;
+        }
+        return <div key={"sg" + i} style={style} />;
+      })}
       {layout.texts.map((t, i) => (
         <div
           key={"tx" + i}
