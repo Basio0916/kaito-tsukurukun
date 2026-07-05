@@ -23,14 +23,19 @@ if (fixture === 'case01' && print) {
     </StrictMode>,
   )
 } else if (fixture === 'case01') {
-  const { scale, layout } = buildCase01()
+  const { scale, layout, pxPerMm } = buildCase01()
+  // F10: 画面も printScale(0.05mm 単位)でレイアウトし、SVGインクを unit→px 変換して
+  // 描く(px = unit × 0.05 × pxPerMm、zoom=1 固定)。ink-check は __pxPerMm で同じ変換をする。
   // case01 は B4 を左へはみ出す(縦書き右→左詰め)。fullPage 撮影で左のはみ出し列が
   // クリップされないよう、#sheet を左から余白ぶん右へ寄せる(ink-check はページ座標を
   // #sheet の右端基準で解決するため、右寄せしても座標整合は保たれる)。
+  const toPx = (v: number) => `${v * 0.05 * pxPerMm}px`
+  // 紙内(x < sheetW)の列だけを右端基準で撮る。はみ出し列は SVG(viewBox=sheetW)が
+  // クリップするため、ink-check も off-paper として除外する(印刷と同じ扱い)。
   root.render(
     <StrictMode>
       <div style={{ paddingLeft: 200 }}>
-        <SheetView layout={layout} line={scale.line} />
+        <SheetView layout={layout} line={scale.line} toUnit={toPx} />
       </div>
     </StrictMode>,
   )

@@ -5,6 +5,7 @@ declare global {
   interface Window {
     __sheetLayout?: SheetLayout;
     __scale?: Scale;
+    __pxPerMm?: number;
   }
 }
 
