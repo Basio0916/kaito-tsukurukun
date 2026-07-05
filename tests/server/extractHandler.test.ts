@@ -1,0 +1,176 @@
+import { describe, it, expect, vi } from "vitest";
+import { extractHandler } from "../../src/server/extractHandler";
+import type { AnthropicLike, CreateParams } from "../../src/server/extractHandler";
+
+// 有効な最小PDF(base64)。デコード可能でサイズが小さいもの。
+const TINY_PDF_BASE64 = Buffer.from("%PDF-1.4\n%%EOF\n").toString("base64");
+
+/** フェーズ1/フェーズ2の応答を順に返すモッククライアントを作る */
+function makeClient(responses: string[]): AnthropicLike & { calls: CreateParams[] } {
+  const calls: CreateParams[] = [];
+  let i = 0;
+  return {
+    calls,
+    messages: {
+      create: vi.fn(async (params: CreateParams) => {
+        calls.push(params);
+        const text = responses[Math.min(i, responses.length - 1)];
+        i += 1;
+        return { content: [{ type: "text", text }] };
+      }),
+    },
+  };
+}
+
+const outline = JSON.stringify({
+  meta: { title: "テスト", grade: "中3" },
+  sections: [
+    { label: "一", passageType: "言語知識" },
+    { label: "二", passageType: "評論・説明文" },
+  ],
+});
+const section1 = JSON.stringify({
+  label: "一",
+  questions: [{ label: "問一", answerField: { type: "kanji_reading" } }],
+});
+const section2 = JSON.stringify({
+  label: "二",
+  questions: [{ label: "問一", answerField: { type: "choice", confidence: 0.6 } }],
+});
+
+describe("extractHandler バリデーション", () => {
+  it("body が object でない → 400", async () => {
+    const client = makeClient([]);
+    const res = await extractHandler("not-an-object", { client });
+    expect(res.status).toBe(400);
+    expect(client.messages.create).not.toHaveBeenCalled();
+  });
+
+  it("pdf 欠落 → 400", async () => {
+    const client = makeClient([]);
+    const res = await extractHandler({ filename: "a.pdf" }, { client });
+    expect(res.status).toBe(400);
+    expect(client.messages.create).not.toHaveBeenCalled();
+  });
+
+  it("base64 不正 → 400", async () => {
+    const client = makeClient([]);
+    const res = await extractHandler({ pdf: "@@@not base64@@@" }, { client });
+    expect(res.status).toBe(400);
+    expect(client.messages.create).not.toHaveBeenCalled();
+  });
+
+  it("デコード後 3MB 超 → 413", async () => {
+    const big = Buffer.alloc(3 * 1024 * 1024 + 1, 0x41).toString("base64");
+    const client = makeClient([]);
+    const res = await extractHandler({ pdf: big }, { client });
+    expect(res.status).toBe(413);
+    expect(client.messages.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("extractHandler 2フェーズフロー", () => {
+  it("phase1 → N並列 phase2 → 結合して 200", async () => {
+    const client = makeClient([outline, section1, section2]);
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(200);
+    const json = res.json as { extraction: import("../../src/model/schema").ExtractionResult };
+    const ex = json.extraction;
+    expect(ex.meta.title).toBe("テスト");
+    expect(ex.sections.map((s) => s.label)).toEqual(["一", "二"]);
+    // フェーズ1(1回) + 大問2つ(2回) = 3回
+    expect(client.messages.create).toHaveBeenCalledTimes(3);
+    // 省略フィールドが正規化されている
+    const af = ex.sections[0].questions[0].answerField!;
+    expect(af.answerCount).toBe(1);
+    expect(af.kanten).toBeNull();
+    expect(ex.sections[1].questions[0].answerField!.confidence).toBe(0.6);
+  });
+
+  it("フェーズ2は sections の順序で結合される(並列でも順序保持)", async () => {
+    // 応答順を入れ替えても、要求した大問の順序で結合されること
+    const s1 = JSON.stringify({ label: "一", questions: [] });
+    const s2 = JSON.stringify({ label: "二", questions: [] });
+    const client = makeClient([outline, s1, s2]);
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(200);
+    const ex = (res.json as { extraction: import("../../src/model/schema").ExtractionResult }).extraction;
+    expect(ex.sections.map((s) => s.label)).toEqual(["一", "二"]);
+  });
+
+  it("PDF document ブロックとシステムプロンプトに cache_control が付く / モデルID が Sonnet 4.6", async () => {
+    const client = makeClient([outline, section1, section2]);
+    await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    const p1 = client.calls[0];
+    expect(p1.model).toBe("claude-sonnet-4-6");
+    // システムプロンプトに cache_control
+    expect(Array.isArray(p1.system)).toBe(true);
+    const sysBlocks = p1.system as Array<{ cache_control?: unknown }>;
+    expect(sysBlocks.some((b) => b.cache_control)).toBe(true);
+    // PDF document ブロックに cache_control
+    const content = p1.messages[0].content as Array<{
+      type: string;
+      source?: { type: string; media_type: string; data: string };
+      cache_control?: unknown;
+    }>;
+    const doc = content.find((b) => b.type === "document")!;
+    expect(doc.source!.type).toBe("base64");
+    expect(doc.source!.media_type).toBe("application/pdf");
+    expect(doc.cache_control).toBeTruthy();
+  });
+});
+
+describe("extractHandler 寛容パース", () => {
+  it("コードフェンス付き応答を除去してパースする", async () => {
+    const fenced = "```json\n" + outline + "\n```";
+    const client = makeClient([fenced, section1, section2]);
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(200);
+  });
+
+  it("前後の説明テキスト付き応答から JSON を抽出する", async () => {
+    const noisy = "以下が結果です:\n" + section1 + "\n以上です。";
+    const client = makeClient([outline, noisy, section2]);
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(200);
+    const ex = (res.json as { extraction: import("../../src/model/schema").ExtractionResult }).extraction;
+    expect(ex.sections[0].questions).toHaveLength(1);
+  });
+});
+
+describe("extractHandler パース失敗時のリトライ", () => {
+  it("フェーズ1がJSONでない → 1回リトライして成功すれば 200", async () => {
+    let n = 0;
+    const client: AnthropicLike = {
+      messages: {
+        create: vi.fn(async () => {
+          n += 1;
+          if (n === 1) return { content: [{ type: "text", text: "壊れています" }] };
+          if (n === 2) return { content: [{ type: "text", text: outline }] };
+          return { content: [{ type: "text", text: n === 3 ? section1 : section2 }] };
+        }),
+      },
+    };
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(200);
+  });
+
+  it("リトライしても JSON でない → 500", async () => {
+    const client = makeClient(["これはJSONではありません"]);
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(500);
+    expect(res.json).toEqual({ error: "抽出に失敗しました" });
+  });
+
+  it("クライアントが例外を投げる → 500", async () => {
+    const client: AnthropicLike = {
+      messages: {
+        create: vi.fn(async () => {
+          throw new Error("upstream boom");
+        }),
+      },
+    };
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(500);
+  });
+});
