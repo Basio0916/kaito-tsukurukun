@@ -8,8 +8,8 @@ exports[`layoutSheet 不変条件(case01) > スナップショット(全線分�
       "byUnits": 15,
       "exceeded": true,
     },
-    "sheetH": 257,
-    "sheetW": 364,
+    "sheetH": 241,
+    "sheetW": 348,
     "totalColumns": 31,
   },
   "segments": [

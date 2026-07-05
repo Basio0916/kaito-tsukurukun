@@ -10,6 +10,10 @@
   }
   .print-sheet {
     display: block !important;
+    /* 内容が印刷可能域を超える場合(例: case01 を B4 に載せると横にはみ出す)でも、
+       あふれた列は紙端でクリップし、ページ2を生やさない。sheetW は内側寸法なので
+       通常はここに達しないが、設計上のオーバーフローで改ページさせない保険。 */
+    overflow: hidden;
   }
   html,
   body {

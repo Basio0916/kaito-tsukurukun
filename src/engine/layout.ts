@@ -3,7 +3,7 @@ import { PAPERS } from "../model/types";
 import { packSection } from "./pack";
 import type { Unit, Piece } from "./pack";
 import type { Scale } from "./scale";
-import { deriveH } from "./scale";
+import { deriveH, DIMS } from "./scale";
 
 export interface Seg { kind: "h" | "v"; x: number; y: number; len: number; style: "solid" | "dashed"; }
 export interface TextItem {
@@ -385,14 +385,16 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
   out.meta.totalColumns = totalColumns;
 
   // 紙面サイズ(mm→unit)。unit/mm 係数は scale.cell / config.cellSizeMm から導出。
+  // 座標系の原点はシート内側の右上(上下左右 marginMm を控除した印刷可能域)なので、
+  // sheetW/H も内側寸法にする。@page margin と二重に余白を持たせるとシート div が
+  // 印刷可能域より広くなり、必ず横/縦にはみ出して2ページに割れる(Item A の根本原因)。
   const paper = PAPERS[config.paperSize];
   const perMm = scale.cell / config.cellSizeMm;
-  out.meta.sheetW = Math.round(paper.w * perMm);
-  out.meta.sheetH = Math.round(paper.h * perMm);
+  out.meta.sheetW = Math.round((paper.w - 2 * DIMS.marginMm) * perMm);
+  out.meta.sheetH = Math.round((paper.h - 2 * DIMS.marginMm) * perMm);
 
-  // overflow: 使用幅 x が紙内側幅(左右余白 8mm ずつ控除)を超えたか
-  const marginPx = Math.round(8 * perMm);
-  const innerW = out.meta.sheetW - 2 * marginPx;
+  // overflow: 使用幅 x が紙内側幅を超えたか。sheetW は既に内側寸法なので二重控除しない。
+  const innerW = out.meta.sheetW;
   const usedW = Math.round(x);
   const overUnits = usedW > innerW ? Math.ceil((usedW - innerW) / (scale.cell + scale.line)) : 0;
   out.meta.overflow = { exceeded: usedW > innerW, byUnits: overUnits };
