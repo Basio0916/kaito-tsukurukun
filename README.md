@@ -46,3 +46,8 @@ eval/
 python3 prototype/layout_engine_v2.py eval/case01/extraction.json /tmp/out.html
 # /tmp/out.html をブラウザで開く
 ```
+
+## 印刷
+
+紙面の 8mm 余白はアプリ側(CSS)が持っています。ブラウザの印刷ダイアログでは
+「余白: なし」「倍率: 100%」を選択してください(既定の余白や自動縮小を選ぶと紙面が崩れます)。

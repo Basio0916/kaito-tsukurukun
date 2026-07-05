@@ -27,8 +27,9 @@ export function PrintSheet({ doc, config, forceVisible = false }: Props) {
   return (
     <div className="print-sheet" style={forceVisible ? { display: "block" } : undefined}>
       {/* @page margin:0 で紙全面をキャンバスにし、8mm 余白は print.css の
-          .print-sheet padding で確保する(Item A 根本原因: @page margin だと
-          page.pdf() が印刷ボックスを余白域まで引き伸ばし最下段がクリップされる)。 */}
+          .print-sheet padding で確保する(Item A: @page margin 指定時に内容が
+          余白帯へ溢れて紙端でクリップされる症状を実測。機序は未特定だが
+          padding 方式で解消することを実測確認済み。詳細は print.css を参照)。 */}
       <style>{`@page { size: ${pageSizeMm(config.paperSize)}; margin: 0; }`}</style>
       <SheetView
         layout={layout}

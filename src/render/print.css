@@ -22,11 +22,11 @@
   .print-sheet {
     display: block !important;
     /* 上下左右 8mm の余白は @page margin ではなく、この padding で確保する。
-       Item A の根本原因: @page{margin:8mm} だと Chromium の page.pdf() が印刷ボックスを
-       余白域まで引き伸ばして描画し、最下段(観点表の下辺)がページ境界でクリップされていた
-       (紙面いっぱいに 0→紙端まで塗られる)。@page は margin:0 にして紙全面をキャンバスとし、
-       余白は通常の box-model の padding にすることで Chromium が引き伸ばせない実体の余白になる。
-       これにより内容box = 紙 − 16mm = エンジンの sheetW/H(内側寸法)と一致し、座標も整合する。 */
+       Item A: @page{margin:8mm} 指定時、Chromium の page.pdf() で内容が余白帯へ溢れて
+       紙端でクリップされる症状を実測(インクが四辺 0mm〜紙端まで達し、最下段=観点表の
+       下辺が切れる)。正確な機序は未特定だが、余白を @page ではなくこの padding に
+       移すことで解消することを実測で確認済み(e2e/print-ink-check.spec.ts が常設で監視)。
+       内容box = 紙 − 16mm = エンジンの sheetW/H(内側寸法)と一致し、座標も整合する。 */
     padding: 8mm !important;
     box-sizing: border-box !important;
     /* 内容が印刷可能域を超える場合(例: case01 を B4 に載せると横にはみ出す)でも、
@@ -49,7 +49,7 @@
 }
 
 /* @page は紙全面をキャンバスにする(margin:0)。実際の 8mm 余白は .print-sheet の
-   padding が持つ。理由は .print-sheet の padding コメント(Item A 根本原因)を参照。 */
+   padding が持つ。経緯は .print-sheet の padding コメント(Item A)を参照。 */
 @page {
   margin: 0;
 }

@@ -193,7 +193,13 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
         onChange={onImport}
         style={{ display: "none" }}
       />
-      <button style={ioBtn} onClick={onPrint}>印刷</button>
+      <button
+        style={ioBtn}
+        onClick={onPrint}
+        title="印刷ダイアログでは 余白:なし・倍率:100% を選択してください"
+      >
+        印刷
+      </button>
     </div>
   );
 }
