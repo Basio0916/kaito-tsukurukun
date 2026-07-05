@@ -38,6 +38,26 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
         <div style={{ fontSize: 12, color: "#999", lineHeight: 1.7 }}>
           紙面または左の一覧からブロックを選ぶと、ここで編集できます。
         </div>
+      ) : block?.type === "break" ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12 }}>
+          <div style={{ fontSize: 12, color: "#666", lineHeight: 1.7 }}>
+            改行(改列): この位置で次の列に送ります。
+          </div>
+          <button
+            onClick={() => onRemove(node.id)}
+            style={{
+              background: "none",
+              border: "1px solid #d8b1b1",
+              color: "#9b1c1c",
+              borderRadius: 5,
+              padding: "6px",
+              cursor: "pointer",
+              fontSize: 12,
+            }}
+          >
+            このブロックを削除
+          </button>
+        </div>
       ) : !block ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12 }}>
           <div style={{ fontSize: 11, color: "#999" }}>親の問(子ブロックをまとめる)</div>

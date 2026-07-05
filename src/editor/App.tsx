@@ -127,6 +127,10 @@ export default function App() {
     pendingSelectSection.current = si;
     dispatch({ type: "addBlock", sectionIndex: si });
   };
+  const addBreak = (si: number) => {
+    pendingSelectSection.current = si;
+    dispatch({ type: "addBreak", sectionIndex: si });
+  };
 
   // 「PDFから自動作成」: AI 未接続のため case01 を importExtraction → loadDoc。mock の 1.2s running 演出を踏襲。
   const runAI = () => {
@@ -172,6 +176,7 @@ export default function App() {
           onSelect={setSel}
           onMove={(id, dir) => dispatch({ type: "moveNode", id, dir })}
           onAddBlock={addBlock}
+          onAddBreak={addBreak}
           onAddSection={() => dispatch({ type: "addSection" })}
         />
 

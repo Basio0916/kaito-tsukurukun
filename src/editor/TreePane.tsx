@@ -1,7 +1,8 @@
 import type { BlockType, QNode, SectionNode } from "../model/types";
 
 // mock の TYPES マップ(表示名)。詳細ペインと共有する。
-export const TYPES: Record<BlockType, string> = {
+// break は種類 select に出さない(TreeNode/DetailPane で特別扱い)ため除外する。
+export const TYPES: Record<Exclude<BlockType, "break">, string> = {
   choice: "記号",
   kanji: "漢字(自由枠)",
   term: "語句",
@@ -86,6 +87,30 @@ function TreeNode({ node, depth, sel, onSelect, onMove }: NodeProps) {
     );
   }
   const b = node.block!;
+  // 改行(改列)は種類テキストを持たず、破線区切りの淡色行として描く(選択・↑↓は可能)。
+  if (b.type === "break") {
+    return (
+      <div
+        onClick={() => onSelect(node.id)}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "4px 6px",
+          paddingLeft: 6 + depth * 12,
+          fontSize: 11,
+          cursor: "pointer",
+          color: "#aaa",
+          background: sel === node.id ? "#f1e2e2" : "transparent",
+          borderRadius: 4,
+          borderLeft: "3px solid transparent",
+        }}
+      >
+        <span style={{ letterSpacing: 1 }}>── 改行 ──</span>
+        {moveCtl}
+      </div>
+    );
+  }
   return (
     <div
       onClick={() => onSelect(node.id)}
@@ -122,10 +147,11 @@ type Props = {
   onSelect: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
   onAddBlock: (sectionIndex: number) => void;
+  onAddBreak: (sectionIndex: number) => void;
   onAddSection: () => void;
 };
 
-export function TreePane({ sections, sel, onSelect, onMove, onAddBlock, onAddSection }: Props) {
+export function TreePane({ sections, sel, onSelect, onMove, onAddBlock, onAddBreak, onAddSection }: Props) {
   return (
     <div
       style={{
@@ -153,22 +179,38 @@ export function TreePane({ sections, sel, onSelect, onMove, onAddBlock, onAddSec
           {s.questions.map((n) => (
             <TreeNode key={n.id} node={n} depth={0} sel={sel} onSelect={onSelect} onMove={onMove} />
           ))}
-          <button
-            onClick={() => onAddBlock(si)}
-            style={{
-              marginTop: 3,
-              fontSize: 11,
-              background: "none",
-              border: "1px dashed #bbb4a2",
-              borderRadius: 4,
-              padding: "3px 8px",
-              cursor: "pointer",
-              color: "#777",
-              width: "100%",
-            }}
-          >
-            ＋ ブロックを追加
-          </button>
+          <div style={{ display: "flex", gap: 4, marginTop: 3 }}>
+            <button
+              onClick={() => onAddBlock(si)}
+              style={{
+                fontSize: 11,
+                background: "none",
+                border: "1px dashed #bbb4a2",
+                borderRadius: 4,
+                padding: "3px 8px",
+                cursor: "pointer",
+                color: "#777",
+                flex: 1,
+              }}
+            >
+              ＋ ブロックを追加
+            </button>
+            <button
+              onClick={() => onAddBreak(si)}
+              style={{
+                fontSize: 11,
+                background: "none",
+                border: "1px dashed #bbb4a2",
+                borderRadius: 4,
+                padding: "3px 8px",
+                cursor: "pointer",
+                color: "#777",
+                whiteSpace: "nowrap",
+              }}
+            >
+              ＋ 改行を追加
+            </button>
+          </div>
         </div>
       ))}
       <button
