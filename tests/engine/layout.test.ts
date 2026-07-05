@@ -125,6 +125,40 @@ describe("観点表(rubric)の疎なマス描画と網掛け", () => {
   });
 });
 
+describe("端点抜き出しの 終 マーカー上線(要件§5.3: 境界線はマーカー側が所有)", () => {
+  const epDoc: EditorDoc = {
+    version: 1, title: "E",
+    sections: [{ id: "s1", label: "一", questions: [
+      { id: "qe", label: "問一", children: [],
+        block: { ...defaultBlock(), type: "endpoints", nStart: 3, nEnd: 2, kanten: "thinking" } },
+    ]}],
+  };
+  const L = layoutSheet(epDoc, config, S);
+  // piece の frameTop は HitRegion の外形 rect の y。
+  const frameTop = L.regions.find((r) => r.blockId === "qe")!.rects[0].y;
+  // labels は [問一] の1つ(section 直下・祖先なし)。
+  const labels = 1;
+  const bodyTop = frameTop + S.line + labels * S.label; // セル run 開始 y
+  // run 順: 始marker(label) → 始cells(3*cell) → 終marker …
+  const owariMarkerY = bodyTop + S.label + 3 * S.cell;
+  const bodyX = /* この列の右辺+line */ L.regions.find((r) => r.blockId === "qe")!.rects[0].x + S.line;
+
+  it("終 マーカー帯の上端に実線の横線がある(始セル群との境界)", () => {
+    const seg = L.segments.find(
+      (s) => s.kind === "h" && s.style === "solid" && s.y === owariMarkerY &&
+        s.x === bodyX && s.len === S.cell,
+    );
+    expect(seg, `終マーカー上線 y=${owariMarkerY} x=${bodyX} が無い`).toBeTruthy();
+  });
+  it("始 マーカーは piece 先頭なので上線を重複して出さない(枠上線が受ける)", () => {
+    // 始マーカー帯の上端 = bodyTop。ここに来る solid 横線は emitPiece の上枠(len=cell)1本のみ。
+    const at = L.segments.filter(
+      (s) => s.kind === "h" && s.style === "solid" && s.y === bodyTop && s.x === bodyX && s.len === S.cell,
+    );
+    expect(at.length).toBe(1);
+  });
+});
+
 describe("layoutSheet 不変条件(case01)", () => {
   const doc = importExtraction(case01 as unknown as ExtractionResult);
   const L = layoutSheet(doc, config, S);

@@ -1005,6 +1005,13 @@ exports[`layoutSheet 不変条件(case01) > スナップショット(全線分�
       "len": 10,
       "style": "solid",
       "x": 121,
+      "y": 71,
+    },
+    {
+      "kind": "h",
+      "len": 10,
+      "style": "solid",
+      "x": 121,
       "y": 77,
     },
     {

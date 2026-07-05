@@ -64,15 +64,21 @@ function runH(run: Run, s: Scale): number {
 // 1本の縦列(右辺 X)に run を上から y に配置する。
 // 縦線・上枠・底線は emitPiece 側が所有するので、ここでは内部の点線区切り・
 // マーカーテキスト/実線下線・印字文字のみを出す。kanji は内部区切りを描かない。
-function emitRun(run: Run, b: Block, X: number, y: number, s: Scale, out: SheetLayout): void {
+function emitRun(run: Run, b: Block, X: number, y: number, s: Scale, out: SheetLayout, isFirst = false): void {
   const xInner = X + s.line;
   if (run.kind === "marker") {
     out.texts.push({
       x: xInner, y, w: s.cell, h: s.label, content: run.text,
       vertical: false, kind: "marker",
     });
-    // マーカー帯の下は実線(始/終 の境界を明示)。最終 run でない前提だが、
-    // marker は必ず後続 run を持つため常に下線を出す。
+    // マーカー帯の上線(要件§5.3: 始・終マーカーの境界線は上線をマーカー側が所有)。
+    // 終 は始セル群に続くので上線を自分で出す。始 は piece 先頭で、上枠が上線を
+    // 受けるため重複させない(isFirst のとき描かない)。cell run は run 端で線を
+    // 描かないので、マーカー上線の所有者はマーカー1つに保たれる。
+    if (!isFirst) {
+      out.segments.push({ kind: "h", x: X + s.line, y, len: s.cell, style: "solid" });
+    }
+    // マーカー帯の下は実線(始/終 の境界を明示)。marker は必ず後続 run を持つため常に下線を出す。
     out.segments.push({ kind: "h", x: X + s.line, y: y + s.label, len: s.cell, style: "solid" });
     return;
   }
@@ -125,10 +131,10 @@ function emitPiece(p: Piece, X: number, y: number, s: Scale, out: SheetLayout): 
   });
 
   // セル run(点線区切り・マーカー・印字)
-  for (const run of runs) {
-    emitRun(run, b, X, cy, s, out);
+  runs.forEach((run, i) => {
+    emitRun(run, b, X, cy, s, out, i === 0);
     cy += runH(run, s);
-  }
+  });
 
   // 底線
   out.segments.push({ kind: "h", x: X + s.line, y: y + s.line + innerH, len: s.cell, style: "solid" });
