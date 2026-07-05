@@ -1,0 +1,52 @@
+import { describe, it, expect } from "vitest";
+import { packSection } from "../../src/engine/pack";
+import { blockCells } from "../../src/engine/blocks";
+import { defaultBlock, QNode } from "../../src/model/types";
+
+let n = 0;
+const leaf = (label: string, over: object = {}): QNode =>
+  ({ id: `t${n++}`, label, children: [], block: { ...defaultBlock(), ...over } });
+const parent = (label: string, children: QNode[]): QNode =>
+  ({ id: `t${n++}`, label, children });
+const H = 10;
+
+describe("packSection", () => {
+  it("収まるブロックは同一列に縦積み", () => {
+    const units = packSection([leaf("問一", { n: 3 }), leaf("問二", { n: 3 })], H);
+    expect(units.length).toBe(1);
+    expect(units[0].kind).toBe("col");
+  });
+  it("入らないブロックは分割せず次列へ(ブロック不可分)", () => {
+    const units = packSection([leaf("問一", { n: 5 }), leaf("問二", { n: 5 })], H);
+    // 問一=1+5=6, 問二=6 → 合計12>H → 2列
+    expect(units.length).toBe(2);
+    expect(units.every((u) => u.kind === "col")).toBe(true);
+  });
+  it("列高を超えるブロックは span になり、chunk 合計 = セル数", () => {
+    const q = leaf("問一", { n: 25 });
+    const units = packSection([q], H);
+    expect(units[0].kind).toBe("span");
+    const span = units[0] as any;
+    expect(span.chunks.reduce((a: number, c: number) => a + c, 0)).toBe(blockCells(q.block!));
+    expect(Math.max(...span.chunks)).toBeLessThanOrEqual(H - 1); // ラベル1個ぶん引く
+  });
+  it("composition は colLen 単位で分割される", () => {
+    const units = packSection([leaf("問二", { type: "composition", n: 100, colLen: 20 })], 23);
+    const span = units[0] as any;
+    expect(span.kind).toBe("span");
+    expect(span.chunks).toEqual([20, 20, 20, 20, 20]);
+  });
+  it("祖先ラベルはグループ先頭に付き、改列時に再掲される", () => {
+    const tree = [parent("問一", [leaf("①", { n: 6 }), leaf("②", { n: 6 })])];
+    const units = packSection(tree, H);
+    // ① = 祖先1+自1+6 = 8 → 列0。② は残り2に入らず改列 → 祖先再掲
+    expect(units.length).toBe(2);
+    expect((units[0] as any).pieces[0].pre).toEqual(["問一"]);
+    expect((units[1] as any).pieces[0].pre).toEqual(["問一"]);
+  });
+  it("同一列のグループ2番目以降は祖先を表示しない", () => {
+    const tree = [parent("問一", [leaf("①", { n: 2 }), leaf("②", { n: 2 })])];
+    const units = packSection(tree, H);
+    expect((units[0] as any).pieces[1].pre).toEqual([]);
+  });
+});
