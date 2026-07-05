@@ -71,11 +71,11 @@ export function SheetView({
             height: u(t.h),
             display: "flex",
             alignItems: "center",
-            justifyContent: "center",
+            justifyContent: t.vertical ? "flex-start" : "center",
             writingMode: t.vertical ? "vertical-rl" : undefined,
             fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
             outline: t.low ? `2px solid #c43c3c` : undefined,
-            fontSize: u(Math.round(t.h * 0.55)),
+            fontSize: u(Math.round((t.vertical ? t.w * 0.6 : t.h * 0.55))),
           } as CSSProperties}
         >
           {t.content}
