@@ -489,32 +489,33 @@ function emitFurnitureRight(
   // s.cell*6 では実タイトル(十数文字)が縦書きで2列目に折り返してクリップしていた。
   emitVBox(titleX, 0, s.titleW, contentH, title, "title", s, out, false);
 
-  // 氏名欄: 枠付き縦書き。高さは従来の H*cell の62% から下方へ拡大:
-  // 観点欄オン時は計ボックスの上枠線と下端を共有(重なり回避+線1本に融合)、
-  // オフ時は列域下端(contentH)まで。
-  // 号を「三十三」のように漢字で書く生徒がいるため、ラベルを1本の文字列でなく
-  // 高さに比例した位置へ分散配置し、ラベル間の記入スペースが枠の高さとともに広がるようにする。
-  // 配置比率: 三年=2% / 組=30% / 号=52% / 氏名=70%(氏名の下は名前の記入域)。
-  // 計ボックス(幅 cell*2.4)は x=0 起点で氏名欄列(x=titleW〜)と横に重なるため、
-  // 上下に住み分ける: totTop = rubricY − totH + line(計ボックスの上端 y)。
-  const totHForName = Math.round(s.cell * 1.8);
+  // 氏名欄: 枠付き縦書き。高さは列高の約72%(視覚的に大問一の④の下端あたり)。
+  // ラベル間の記入スペースは固定幅で確保し、余りはすべて氏名の下(名前の記入域)に回す:
+  //   三年 → [1.5文字分] → 組 → [3文字分] → 号 → 氏名 → [残り全部=名前]
+  // 号を「三十三」のように漢字で書く生徒がいるため号の前は3文字分。1文字分 = cell(マス寸)。
+  // 計ボックス上端(rubricY − cell*1.8 + line)は超えない(横に重なる領域があるため)。
+  const c = s.cell;
+  const totTop = rubricY - Math.round(c * 1.8) + s.line;
   const nameH = config.showRubricBoxes
-    ? rubricY - totHForName + 2 * s.line // 底線 [totTop, totTop+line] が計ボックス上枠と同座標→正規化で1本に融合
-    : contentH;
+    ? Math.min(Math.round(deriveH(config) * c * 0.72), totTop + s.line)
+    : Math.round(deriveH(config) * c * 0.72);
   out.segments.push({ kind: "v", x: nameX, y: 0, len: nameH, style: "solid" });
   out.segments.push({ kind: "v", x: nameX + s.nameW - s.line, y: 0, len: nameH, style: "solid" });
   out.segments.push({ kind: "h", x: nameX, y: 0, len: s.nameW, style: "solid" });
   out.segments.push({ kind: "h", x: nameX, y: nameH - s.line, len: s.nameW, style: "solid" });
+  // 上からの絶対配置(単位: cell)。[ラベル文字列, 開始y, ラベル高さ]
+  // ラベル高さはフォント実寸(w*0.38 + 字間0.4em ≈ 0.85c/字)から: 2文字=2.0c / 1文字=1.0c
+  // (不足すると縦書きが2列に折り返す)。
   const nameLabels: Array<[string, number, number]> = [
-    ["三年", 0.02, 0.16],
-    ["組", 0.3, 0.1],
-    ["号", 0.52, 0.1],
-    ["氏名", 0.7, 0.16],
+    ["三年", 0.2, 2.0],
+    ["組", 0.2 + 2.0 + 1.5, 1.0],           // 三年の下に1.5文字分の記入スペース
+    ["号", 0.2 + 2.0 + 1.5 + 1.0 + 3, 1.0], // 組の下に3文字分の記入スペース
+    ["氏名", 0.2 + 2.0 + 1.5 + 1.0 + 3 + 1.0 + 0.5, 2.0], // 号の直下(小さめの間)。以降は名前の記入域
   ];
   for (const [text, at, span] of nameLabels) {
     out.texts.push({
-      x: innerX(nameX, s), y: Math.round(nameH * at), w: innerW(s.nameW, s),
-      h: Math.round(nameH * span), content: text, vertical: true, kind: "nameBox",
+      x: innerX(nameX, s), y: Math.round(c * at), w: innerW(s.nameW, s),
+      h: Math.round(c * span), content: text, vertical: true, kind: "nameBox",
     });
   }
 
