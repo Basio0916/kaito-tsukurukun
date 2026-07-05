@@ -4,8 +4,7 @@ import { importExtraction } from "../../src/model/importExtraction";
 import type { ExtractionResult } from "../../src/model/schema";
 import case01 from "../../eval/case01/extraction.json";
 
-const S = { cell: 10, line: 1, label: 6, pieceGap: 2, unitGap: 4,
-  sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
+const S = { cell: 10, line: 1, label: 6, sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
 const cfg = (rubric: boolean) => ({
   paperSize: "B4" as const, cellSizeMm: 10, showRubricBoxes: rubric,
   rubricCategories: ["知・技", "思・表"],

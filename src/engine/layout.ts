@@ -64,7 +64,12 @@ function runH(run: Run, s: Scale): number {
 // 1本の縦列(右辺 X)に run を上から y に配置する。
 // 縦線・上枠・底線は emitCol/emitSpan 側が所有するので、ここでは内部の点線区切り・
 // マーカーテキスト/実線下線・印字文字のみを出す。kanji は内部区切りを描かない。
-function emitRun(run: Run, b: Block, X: number, y: number, s: Scale, out: SheetLayout, isFirst = false): void {
+// hLen: マーカー実線h線の角重ね長。呼び出し元(emitCol)の実線h線と揃える
+// (section 最左 unit では左角も覆うため +line される)。
+function emitRun(
+  run: Run, b: Block, X: number, y: number, s: Scale, out: SheetLayout,
+  isFirst = false, hLen = s.cell + s.line,
+): void {
   const xInner = X + s.line;
   if (run.kind === "marker") {
     out.texts.push({
@@ -75,13 +80,12 @@ function emitRun(run: Run, b: Block, X: number, y: number, s: Scale, out: SheetL
     // 終 は始セル群に続くので上線を自分で出す。始 は piece 先頭で、上枠が上線を
     // 受けるため重複させない(isFirst のとき描かない)。cell run は run 端で線を
     // 描かないので、マーカー上線の所有者はマーカー1つに保たれる。
-    // 実線の横線は角重ね(Item A, len=cell+line)。marker は col 内でのみ出る。
-    const hw = s.cell + s.line;
+    // 実線の横線は角重ね(Item A)。marker は col 内でのみ出る。
     if (!isFirst) {
-      out.segments.push({ kind: "h", x: X, y, len: hw, style: "solid" });
+      out.segments.push({ kind: "h", x: X, y, len: hLen, style: "solid" });
     }
     // マーカー帯の下は実線(始/終 の境界を明示)。marker は必ず後続 run を持つため常に下線を出す。
-    out.segments.push({ kind: "h", x: X, y: y + s.label, len: hw, style: "solid" });
+    out.segments.push({ kind: "h", x: X, y: y + s.label, len: hLen, style: "solid" });
     return;
   }
   const n = run.chars.length;
@@ -117,13 +121,15 @@ function pieceInnerH(p: Piece, s: Scale): number {
 // Item C 対応: 左縦線(継ぎ目)は leftNeighborH まで、右縦線は最右 unit のときだけ出す。
 function emitCol(
   u: Extract<Unit, { kind: "col" }>, X: number, y0: number, s: Scale, out: SheetLayout,
-  leftNeighborH: number, isRightmost: boolean,
+  leftNeighborH: number, isRightmost: boolean, isLeftmost: boolean,
 ): number {
   const W = colW(s);
   // Item A の角重ね: 実線の横線は右辺 X から左隣の縦線位置まで(len=cell+line)張り、
-  // 自分の右縦線と直交重ねする。左縦線は左隣 unit/piece の横線が overlap して閉じるため
+  // 自分の右縦線と直交重ねする。左縦線は左隣 unit の横線が overlap して閉じるため
   // ここでは overlap させない(同向き平行重ね=太りを避ける。原則6の再解釈)。
-  const HW = s.cell + s.line;
+  // ただし section 最左 unit は左隣が無く左角が突き合わせのまま残るため、
+  // 実線h線を line ぶん左へ延長して自分の左縦線も覆う(平行重ねは発生しない)。
+  const HW = s.cell + s.line + (isLeftmost ? s.line : 0);
   const innerHs = u.pieces.map((p) => pieceInnerH(p, s));
   // 融合外形高: 上枠 line + 各 piece(innerH + 下線 line)。
   const fusedH = s.line + innerHs.reduce((a, ih) => a + ih + s.line, 0);
@@ -159,9 +165,9 @@ function emitCol(
       out.segments.push({ kind: "h", x: X, y: cy, len: HW, style: "solid" });
     });
 
-    // セル run(点線区切り・マーカー・印字)
+    // セル run(点線区切り・マーカー・印字)。マーカー実線h線は枠のh線と同じ長さ。
     runs.forEach((run, i) => {
-      emitRun(run, b, X, cy, s, out, i === 0);
+      emitRun(run, b, X, cy, s, out, i === 0, HW);
       cy += runH(run, s);
     });
 
@@ -188,7 +194,7 @@ function spanEdgeH(u: Extract<Unit, { kind: "span" }>, s: Scale, edge: 0 | 1): n
 // 帯〜端列本体を貫く全高1本に融合し、右縦線は最右 unit のみ、左縦線は leftNeighborH まで伸ばす。
 function emitSpan(
   u: Extract<Unit, { kind: "span" }>, X: number, y: number, s: Scale, out: SheetLayout,
-  leftNeighborH: number, isRightmost: boolean,
+  leftNeighborH: number, isRightmost: boolean, isLeftmost: boolean,
 ): void {
   const { leaf, chunks } = u;
   const b = leaf.q.block!;
@@ -229,8 +235,11 @@ function emitSpan(
   const rects: Rect[] = [{ x: X, y, w, h: 2 * s.line + s.label }];
   chunks.forEach((nCells, ci) => {
     const colX = X + ci * step; // この列の右辺
+    // section 最左 unit の最終列(=最左列)は左隣が無く左角が突き合わせのまま残るため、
+    // 実線h線を line ぶん左へ延長して外側左縦線も覆う(emitCol の最左延長と同ルール)。
+    const hw = HW + (isLeftmost && ci === chunks.length - 1 ? s.line : 0);
     // 上枠(帯とは別に本体側の上枠。角重ね)
-    out.segments.push({ kind: "h", x: colX, y: bodyY, len: HW, style: "solid" });
+    out.segments.push({ kind: "h", x: colX, y: bodyY, len: hw, style: "solid" });
     // セル run(点線区切り・印字)。最終列だけ suffix を含める。
     const chunkRun: Run = {
       kind: "cells",
@@ -239,7 +248,7 @@ function emitSpan(
     emitRun(chunkRun, b, colX, bodyY + s.line, s, out);
     // 底線: 各列が自分の高さで打ち切る(角重ね)
     out.segments.push({
-      kind: "h", x: colX, y: bodyY + s.line + nCells * s.cell, len: HW, style: "solid",
+      kind: "h", x: colX, y: bodyY + s.line + nCells * s.cell, len: hw, style: "solid",
     });
     rects.push({ x: colX, y: bodyY, w: colW(s), h: nCells * s.cell + 2 * s.line });
   });
@@ -446,10 +455,11 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
       // 左隣 unit(= 配置順で次)の右端 edge 高さ。継ぎ目縦線をここまで伸ばす。
       const leftNeighborH = ui < units.length - 1 ? rightEdgeH(units[ui + 1]) : 0;
       const isRightmost = ui === 0;
+      const isLeftmost = ui === units.length - 1;
       if (u.kind === "col") {
-        emitCol(u, x, y0, scale, out, leftNeighborH, isRightmost);
+        emitCol(u, x, y0, scale, out, leftNeighborH, isRightmost, isLeftmost);
       } else {
-        emitSpan(u, x, y0, scale, out, leftNeighborH, isRightmost);
+        emitSpan(u, x, y0, scale, out, leftNeighborH, isRightmost, isLeftmost);
       }
       secProjs.push({ x, w, kanten: unitKanten(u) });
       // 次 unit の右辺 = この unit の左縦線位置(継ぎ目共有)。最後の unit は

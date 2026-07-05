@@ -21,9 +21,11 @@ describe("Item A: 実線の横線は外形全幅(W)を張り、角で縦線と�
   };
   const L = layoutSheet(doc, config, S);
   const reg = L.regions.find((r) => r.blockId === "q1")!.rects[0];
-  // 角重ね: 実線横線は右辺 X から左隣縦線位置まで(len=cell+line=HW)。右角で右縦線と直交重ね。
-  const HW = S.cell + S.line; // 11
-  it("上枠の実線横線は x=外形右辺・len=HW(11)で張られ、右角で縦線と直交重ねする", () => {
+  // 角重ね: 実線横線は右辺 X から len=cell+line(HW)。右角で右縦線と直交重ねし、
+  // 左角は左隣 unit の横線が覆う。この doc は単一 unit(最右かつ最左)なので
+  // 最左延長 +line が付き len=W(12)= 左右両角を自分で覆う。
+  const HW = S.cell + 2 * S.line; // 12(最左延長込み)
+  it("上枠の実線横線は x=外形右辺・len=W(12)で張られ、左右の角で縦線と直交重ねする", () => {
     const top = L.segments.filter(
       (s) => s.kind === "h" && s.style === "solid" && s.y === reg.y && s.x === reg.x && s.len === HW,
     );
@@ -57,7 +59,8 @@ describe("Item B: col unit の隣接 piece は境界 h 線を1本共有し、縦
   it("2 piece は隙間なく連結する(下の piece の上端 = 上の piece の下端)", () => {
     expect(r2.y).toBe(r1.y + r1.h);
   });
-  const HW = S.cell + S.line;
+  // 単一 unit(最右かつ最左)なので h 線は最左延長込みの len=W(12)。
+  const HW = S.cell + 2 * S.line;
   it("境界 y(=r1 下端)に実線の横線はちょうど1本(上の piece が所有・下は上線を出さない)", () => {
     const boundaryY = r1.y + r1.h;
     const at = L.segments.filter(
@@ -110,6 +113,38 @@ describe("Item C: section 内の隣接 unit は継ぎ目 v 線を1本共有(高�
       (s) => s.kind === "v" && s.style === "solid" && s.x === seamX && s.y === ra.y && s.len === maxH,
     );
     expect(seam.length).toBe(1);
+  });
+});
+
+// --- Item C(span 参加): col|span の継ぎ目も v 1本・高さ max ---
+describe("Item C: col と span の継ぎ目 v 線も1本共有(span の右端 edge 高さ)", () => {
+  // a=choice 5(col, 1+5=6≤21)、b=extraction n=25(1+25=26>21 → span, chunks=[20,5])。
+  const doc: EditorDoc = {
+    version: 1, title: "T",
+    sections: [{ id: "s1", label: "一", questions: [
+      { id: "a", label: "問一", children: [],
+        block: { ...defaultBlock(), type: "choice", count: 5, kanten: "knowledge" } },
+      { id: "b", label: "問二", children: [],
+        block: { ...defaultBlock(), type: "extraction", n: 25, kanten: "thinking" } },
+    ]}],
+  };
+  const L = layoutSheet(doc, config, S);
+  const ra = L.regions.find((r) => r.blockId === "a")!.rects[0];
+  const rbBand = L.regions.find((r) => r.blockId === "b")!.rects[0]; // span 帯 rect
+  it("span は col と隙間なく連結する(span の右辺 = col の左縦線位置)", () => {
+    expect(rbBand.x).toBe(ra.x + ra.w - S.line);
+  });
+  it("継ぎ目 x の実線縦線は1本だけ、高さ=max(col 融合全高, span 右端 edge 全高)", () => {
+    const seamX = rbBand.x;
+    // col 融合全高 = region.h + 上枠 line。span 右端 edge 全高 = 帯(2*line+label) + 先頭列(20*cell+2*line)。
+    const colH = ra.h + S.line;
+    const spanEdge0H = 2 * S.line + S.label + 20 * S.cell + 2 * S.line;
+    const maxH = Math.max(colH, spanEdge0H);
+    const seam = L.segments.filter(
+      (s) => s.kind === "v" && s.style === "solid" && s.x === seamX && s.y === ra.y,
+    );
+    expect(seam.length).toBe(1);
+    expect(seam[0].len).toBe(maxH);
   });
 });
 

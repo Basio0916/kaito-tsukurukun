@@ -11,8 +11,7 @@ const config: LayoutConfig = {
   rubricCategories: ["知・技", "思・表"],
 };
 // 手計算しやすい素朴なスケール
-const S = { cell: 10, line: 1, label: 6, pieceGap: 2, unitGap: 4,
-  sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
+const S = { cell: 10, line: 1, label: 6, sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
 
 const miniDoc: EditorDoc = {
   version: 1, title: "T",
@@ -31,10 +30,11 @@ describe("layoutSheet 最小ケース(choice 2マス)の手計算検証", () => 
     // 右縦線と左縦線の x 差 = line + cell = 11
     expect(Math.abs(v[0].x - v[1].x)).toBe(11);
   });
-  it("上枠・ラベル下線・底線の横線は角重ね長(HW=cell+line=11)で右辺 X から張られる", () => {
-    // F6 Item A: 実線横線は右辺 X から左隣縦線位置まで(len=cell+line)。piece 外形範囲
+  it("上枠・ラベル下線・底線の横線は角重ね長で右辺 X から張られる(単一unit=最左延長込み len=12)", () => {
+    // F6 Item A: 実線横線は右辺 X から角重ね(len=cell+line)。単一 unit の section は
+    // 最右かつ最左なので最左延長 +line が付き len=W(12)。piece 外形範囲
     // (y ∈ [8, 36])に絞って上枠・ラベル下線・底線の3本を数える。
-    const HW = S.cell + S.line;
+    const HW = S.cell + 2 * S.line;
     const h = L.segments.filter(
       (s) => s.kind === "h" && s.style === "solid" && s.len === HW && s.y >= 8 && s.y <= 36,
     );
@@ -142,9 +142,10 @@ describe("端点抜き出しの 終 マーカー上線(要件§5.3: 境界線は
   const bodyTop = frameTop + S.line + labels * S.label; // セル run 開始 y
   // run 順: 始marker(label) → 始cells(3*cell) → 終marker …
   const owariMarkerY = bodyTop + S.label + 3 * S.cell;
-  // F6 Item A: 実線横線は右辺 X から角重ね(len=cell+line)。regionX = 列の右辺。
+  // F6 Item A: 実線横線は右辺 X から角重ね。単一 unit(最右かつ最左)なので
+  // 最左延長 +line が付き len=W(12)。regionX = 列の右辺。
   const regionX = L.regions.find((r) => r.blockId === "qe")!.rects[0].x;
-  const HW = S.cell + S.line;
+  const HW = S.cell + 2 * S.line;
 
   it("終 マーカー帯の上端に実線の横線がある(始セル群との境界)", () => {
     const seg = L.segments.find(
