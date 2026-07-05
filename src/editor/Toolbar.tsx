@@ -110,7 +110,7 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
           onChange={(e) => onConfig({ cellSizeMm: +e.target.value })}
           style={selStyle}
         >
-          {[8, 9, 10, 11, 12].map((v) => (
+          {Array.from({ length: 9 }, (_, i) => 8 + i * 0.5).map((v) => (
             <option key={v} value={v}>
               {v}mm
             </option>
