@@ -22,6 +22,10 @@ import case01 from "../eval/case01/extraction.json" with { type: "json" };
 test("case01 印刷PDF: 被覆マップ外に dark 画素が無い(罫線はみ出し検出)", async ({
   page,
 }) => {
+  test.skip(
+    process.platform !== "darwin",
+    "qlmanage(macOS Quick Look)依存のため。他OSでは pdftoppm/mutool 等 ≥9px/mm のラスタライザで代替可",
+  );
   await page.goto("/?fixture=case01&print=1");
   await page.emulateMedia({ media: "print" });
   await page.locator(".print-sheet #sheet").waitFor();
@@ -106,9 +110,9 @@ test("case01 印刷PDF: 被覆マップ外に dark 画素が無い(罫線はみ�
   // 被覆外の dark 画素(RGB<100)を集計。紙内容域(margin 内)だけを走査対象にする。
   const isDark = (i: number) =>
     raster.data[i] < 100 && raster.data[i + 1] < 100 && raster.data[i + 2] < 100;
-  const scanX0 = Math.max(0, Math.floor(topPx));
+  const scanY0 = Math.max(0, Math.floor(topPx)); // 上下余白帯(margin)を走査から除外する Y クリップ
   const violations: { x: number; y: number }[] = [];
-  for (let y = scanX0; y < raster.height - scanX0; y++) {
+  for (let y = scanY0; y < raster.height - scanY0; y++) {
     for (let x = 0; x < raster.width; x++) {
       const idx = raster.width * y + x;
       if (cover[idx]) continue;

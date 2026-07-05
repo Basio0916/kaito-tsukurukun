@@ -168,7 +168,9 @@ function SvgInk({
       width={toUnit(W)}
       height={toUnit(H)}
       viewBox={`0 0 ${W} ${H}`}
-      // shapeRendering: 罫線を素直に塗る(AAは印刷の解像度に任せる)。
+      // shape-rendering は属性未指定(=auto)を意図的に選択。単一の <svg> は
+      // 1回のラスタパスで全 rect が同一座標系のまま描かれるため、h/v のシーム
+      // (独立丸めによる突き出し・隙間)は出ない(逆方向照合 0px で実証済み)。
       style={{ position: "absolute", top: 0, left: 0, display: "block" }}
     >
       {/* 網掛け(罫線の下に敷く) */}
