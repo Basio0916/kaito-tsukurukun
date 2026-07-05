@@ -48,4 +48,26 @@ describe("docReducer", () => {
     const d1 = docReducer(doc(), { type: "addSection" });
     expect(d1.sections[1].label).toBe("二");
   });
+  it("addBreak: break リーフを section 末尾に追加する", () => {
+    const d1 = docReducer(doc(), { type: "addBreak", sectionIndex: 0 });
+    const qs = d1.sections[0].questions;
+    expect(qs.length).toBe(3);
+    expect(qs[2].block?.type).toBe("break");
+    expect(qs[2].children).toEqual([]);
+  });
+  it("removeNode: break リーフを削除できる(childless でも刈られない)", () => {
+    let d = docReducer(doc(), { type: "addBreak", sectionIndex: 0 });
+    const brkId = d.sections[0].questions[2].id;
+    // block を持つので removeNode 前は cleanup で刈られない
+    expect(findQ(d.sections[0].questions, brkId)?.block?.type).toBe("break");
+    d = docReducer(d, { type: "removeNode", id: brkId });
+    expect(findQ(d.sections[0].questions, brkId)).toBeNull();
+    expect(d.sections[0].questions.length).toBe(2);
+  });
+  it("moveNode: break リーフを並べ替えできる", () => {
+    let d = docReducer(doc(), { type: "addBreak", sectionIndex: 0 });
+    const brkId = d.sections[0].questions[2].id;
+    d = docReducer(d, { type: "moveNode", id: brkId, dir: -1 });
+    expect(d.sections[0].questions.map((q) => q.id)).toEqual(["a", brkId, "b"]);
+  });
 });

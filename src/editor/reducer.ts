@@ -16,6 +16,7 @@ export type DocAction =
   | { type: "update"; id: string; label?: string; block?: Partial<Block> }
   | { type: "removeNode"; id: string }
   | { type: "addBlock"; sectionIndex: number }
+  | { type: "addBreak"; sectionIndex: number }
   | { type: "addSection" }
   | { type: "addChild"; id: string }
   | { type: "makeParent"; id: string }
@@ -80,6 +81,19 @@ export function docReducer(doc: EditorDoc, action: DocAction): EditorDoc {
 
     case "addBlock": {
       const nq = q("問", defaultBlock());
+      return {
+        ...doc,
+        sections: doc.sections.map((s, i) =>
+          i === action.sectionIndex ? { ...s, questions: [...s.questions, nq] } : s,
+        ),
+      };
+    }
+
+    case "addBreak": {
+      // 改行(改列)。block を持つ通常リーフ(type="break")なので removeNode の
+      // cleanup で刈られず、moveNode/removeNode がそのまま効く。他の Block フィールドは
+      // 既定のまま無視される(pack が type だけ見て消費する)。
+      const nq = q("改行", { ...defaultBlock(), type: "break" });
       return {
         ...doc,
         sections: doc.sections.map((s, i) =>
