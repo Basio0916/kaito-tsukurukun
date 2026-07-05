@@ -10,6 +10,14 @@ type Props = {
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
   showLow?: boolean; // 低信頼の赤枠を出すか(既定true)。印刷では編集補助なので false
+  // インク層(網掛け+罫線)の描画方式。
+  //   "dom"(既定): 網掛けは div 塗り、罫線は div の border で1本ずつ絶対配置する。
+  //     画面(整数px)では各 box がデバイスpxに正しく載るので問題ない。
+  //   "svg": 網掛け+罫線を1つの <svg> にまとめて描く。印刷(fractional-mm 座標)で
+  //     Chromium が h/v の border box を独立にデバイスpxへ丸め、ジャンクションで
+  //     h cap が v を 1px 越える(F8 調査)問題を、単一座標系のSVGで根絶する。
+  //     テキストとヒット領域は "dom" と同じく DOM 絶対配置のまま svg の上に重ねる。
+  inkMode?: "dom" | "svg";
 };
 
 export function SheetView({
@@ -19,8 +27,10 @@ export function SheetView({
   selectedId,
   onSelect,
   showLow = true,
+  inkMode = "dom",
 }: Props) {
   const u = toUnit;
+  const svgInk = inkMode === "svg";
   return (
     <div
       id="sheet"
@@ -32,20 +42,23 @@ export function SheetView({
       }}
       onClick={() => onSelect?.(null)}
     >
-      {layout.shades.map((r, i) => (
-        <div
-          key={"sh" + i}
-          style={{
-            position: "absolute",
-            right: u(r.x),
-            top: u(r.y),
-            width: u(r.w),
-            height: u(r.h),
-            background: "#d0d0d0",
-          }}
-        />
-      ))}
-      {layout.segments.map((s, i) => {
+      {svgInk && <SvgInk layout={layout} line={line} toUnit={u} />}
+      {!svgInk &&
+        layout.shades.map((r, i) => (
+          <div
+            key={"sh" + i}
+            style={{
+              position: "absolute",
+              right: u(r.x),
+              top: u(r.y),
+              width: u(r.w),
+              height: u(r.h),
+              background: "#d0d0d0",
+            }}
+          />
+        ))}
+      {!svgInk &&
+        layout.segments.map((s, i) => {
         // 実線は background 塗りではなく border で描く。ブラウザ印刷は既定で
         // 背景色を落とすため、background 依存だと実線が印刷で消える(このバグの原因)。
         // border はインク扱いされ印刷で残る。box-model 上、太さ line の bar と
@@ -128,5 +141,90 @@ export function SheetView({
         )),
       )}
     </div>
+  );
+}
+
+// 印刷用インク層(網掛け+罫線)を1つの <svg> にまとめて描く。座標系はエンジン単位
+// そのまま(viewBox="0 0 sheetW sheetH")、実寸は toUnit(sheetW)=... で外形に与える。
+// これにより全 segment/shade が単一の座標系・単一のラスタライズ対象になり、h/v の
+// 独立丸めに起因するジャンクション突き出し(F8)が原理的に発生しない。
+// エンジンの x は右端基準(右辺のシート右端からの距離)なので、SVG の左基準 x へ
+// x_left = sheetW − s.x − (幅) で変換する。
+function SvgInk({
+  layout,
+  line,
+  toUnit,
+}: {
+  layout: SheetLayout;
+  line: number;
+  toUnit: (v: number) => string;
+}) {
+  const W = layout.meta.sheetW;
+  const H = layout.meta.sheetH;
+  const solids = layout.segments.filter((s) => s.style === "solid");
+  const dashes = layout.segments.filter((s) => s.style !== "solid");
+  return (
+    <svg
+      width={toUnit(W)}
+      height={toUnit(H)}
+      viewBox={`0 0 ${W} ${H}`}
+      // shapeRendering: 罫線を素直に塗る(AAは印刷の解像度に任せる)。
+      style={{ position: "absolute", top: 0, left: 0, display: "block" }}
+    >
+      {/* 網掛け(罫線の下に敷く) */}
+      {layout.shades.map((r, i) => (
+        <rect
+          key={"sh" + i}
+          x={W - r.x - r.w}
+          y={r.y}
+          width={r.w}
+          height={r.h}
+          fill="#d0d0d0"
+        />
+      ))}
+      {/* 実線: 太さ line の塗り矩形。h は [sheetW−x−len, y] から len×line、
+          v は [sheetW−x−line, y] から line×len。 */}
+      {solids.map((s, i) =>
+        s.kind === "h" ? (
+          <rect
+            key={"s" + i}
+            x={W - s.x - s.len}
+            y={s.y}
+            width={s.len}
+            height={line}
+            fill={INK}
+          />
+        ) : (
+          <rect
+            key={"s" + i}
+            x={W - s.x - line}
+            y={s.y}
+            width={line}
+            height={s.len}
+            fill={INK}
+          />
+        ),
+      )}
+      {/* 破線(セル区切り等・現状 h のみ): 灰 #999・太さ line の <line>。
+          DOM 版の borderTop dashed #999 と見た目を合わせる。dasharray は
+          セル区切りが目視で点線に見える程度に line*1.5 刻みで刻む。 */}
+      {dashes.map((s, i) => {
+        const cx0 = W - s.x - s.len;
+        const cx1 = W - s.x;
+        const cy = s.y + line / 2;
+        return (
+          <line
+            key={"d" + i}
+            x1={cx0}
+            y1={cy}
+            x2={cx1}
+            y2={cy}
+            stroke="#999"
+            strokeWidth={line}
+            strokeDasharray={`${line * 1.5} ${line * 1.5}`}
+          />
+        );
+      })}
+    </svg>
   );
 }

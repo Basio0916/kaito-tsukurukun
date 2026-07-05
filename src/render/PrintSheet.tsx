@@ -36,6 +36,7 @@ export function PrintSheet({ doc, config, forceVisible = false }: Props) {
         line={scale.line}
         toUnit={(v) => `${v * 0.05}mm`}
         showLow={false}
+        inkMode="svg"
       />
     </div>
   );
