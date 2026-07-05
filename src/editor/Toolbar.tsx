@@ -1,5 +1,7 @@
-import type { LayoutConfig } from "../model/types";
+import { useRef } from "react";
+import type { EditorDoc, LayoutConfig } from "../model/types";
 import { PAPERS } from "../model/types";
+import { exportJson, parseJson } from "../model/persist";
 
 const lbl = { fontSize: 12, color: "#666" };
 const selStyle = {
@@ -17,9 +19,42 @@ type Props = {
   onConfig: (patch: Partial<LayoutConfig>) => void;
   aiState: "idle" | "running" | "done";
   onRunAI: () => void;
+  doc: EditorDoc;
+  onLoadDoc: (doc: EditorDoc) => void;
 };
 
-export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI }: Props) {
+const ioBtn = {
+  background: "#fff",
+  border: "1px solid #ccc6b8",
+  borderRadius: 6,
+  padding: "7px 14px",
+  fontSize: 13,
+  cursor: "pointer",
+} as const;
+
+export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, doc, onLoadDoc }: Props) {
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const onExport = () => {
+    const blob = new Blob([exportJson(doc)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `toan-${doc.title}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const onImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    file
+      .text()
+      .then((text) => onLoadDoc(parseJson(text)))
+      .catch(() => alert("読み込みに失敗しました。対応していない形式です。"));
+  };
+
   return (
     <div
       style={{
@@ -105,18 +140,20 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI }: 
       >
         {aiState === "running" ? "抽出中…" : "PDFから自動作成"}
       </button>
-      <button
-        style={{
-          background: "#fff",
-          border: "1px solid #ccc6b8",
-          borderRadius: 6,
-          padding: "7px 14px",
-          fontSize: 13,
-          cursor: "pointer",
-        }}
-      >
-        印刷
+      <button style={ioBtn} onClick={onExport}>
+        書き出し
       </button>
+      <button style={ioBtn} onClick={() => fileRef.current?.click()}>
+        読み込み
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        onChange={onImport}
+        style={{ display: "none" }}
+      />
+      <button style={ioBtn}>印刷</button>
     </div>
   );
 }

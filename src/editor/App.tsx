@@ -6,6 +6,7 @@ import { findQ, newId } from "../model/tree";
 import { layoutSheet } from "../engine/layout";
 import { screenScale } from "../engine/scale";
 import { importExtraction } from "../model/importExtraction";
+import { loadLocal, saveLocal } from "../model/persist";
 import { SheetView } from "../render/SheetView";
 import { Toolbar } from "./Toolbar";
 import { TreePane } from "./TreePane";
@@ -51,7 +52,7 @@ const initialDoc = (): EditorDoc => ({
 });
 
 export default function App() {
-  const [doc, dispatch] = useReducer(docReducer, undefined, initialDoc);
+  const [doc, dispatch] = useReducer(docReducer, undefined, () => loadLocal() ?? initialDoc());
   const [sel, setSel] = useState<string | null>(null);
   const [config, setConfig] = useState<LayoutConfig>({
     paperSize: "B4",
@@ -73,6 +74,12 @@ export default function App() {
   );
 
   const setConfigPatch = (patch: Partial<LayoutConfig>) => setConfig((c) => ({ ...c, ...patch }));
+
+  // doc 変更を 500ms デバウンスして localStorage に自動保存する。
+  useEffect(() => {
+    const t = setTimeout(() => saveLocal(doc), 500);
+    return () => clearTimeout(t);
+  }, [doc]);
 
   // ブロック追加後、新規ブロックを自動選択する(mock: addBlock 後の setSel(nq.id))。
   // reducer が id を生成するため、追加対象 section を控えて反映後に末尾を選ぶ。
@@ -116,6 +123,8 @@ export default function App() {
         onConfig={setConfigPatch}
         aiState={aiState}
         onRunAI={runAI}
+        doc={doc}
+        onLoadDoc={(d) => dispatch({ type: "loadDoc", doc: d })}
       />
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
