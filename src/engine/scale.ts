@@ -30,8 +30,13 @@ const make = (u: number, cellSizeMm: number, line: number): Scale => {
   };
 };
 
-export const screenScale = (cellSizeMm: number): Scale => make(2, cellSizeMm, 2);   // 1unit=1px, 10mm→20px
+// F10: レイアウトは印刷・画面とも printScale(1unit=0.05mm)の単一座標系に統一。
+// 画面は SheetView の SVG インク層をこの単位でラスタライズし、外形に px 幅を与える
+// (SheetView の toUnit)。旧 screenScale(1unit=1px)は退役した。
 export const printScale = (cellSizeMm: number): Scale => make(20, cellSizeMm, 8);   // 1unit=0.05mm, 罫線0.4mm
+
+// CSS リファレンスピクセル(96px/inch)。zoom=1.0 で標準ディスプレイの実寸表示になる。
+export const PX_PER_MM = 96 / 25.4;
 
 export function deriveH(config: LayoutConfig): number {
   const paper = PAPERS[config.paperSize];

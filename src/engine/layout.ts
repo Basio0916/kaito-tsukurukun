@@ -592,9 +592,26 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
   // 従来の spurious な gap 加算(列ジオメトリに存在しない呼吸)も除去して実位置に一致させる。
   const contentH = sectionHeadH + scale.line + H * scale.cell;
 
+  // 紙面サイズ(mm→unit)。unit/mm 係数は scale.cell / config.cellSizeMm から導出。
+  // 座標系の原点はシート内側の右上(上下左右 marginMm を控除した印刷可能域)なので、
+  // sheetW/H も内側寸法にする。@page margin と二重に余白を持たせるとシート div が
+  // 印刷可能域より広くなり、必ず横/縦にはみ出して2ページに割れる(Item A の根本原因)。
+  // 観点表は下端アンカー(下記)で sheetH を使うため、rubric emit 前に確定する。
+  const paper = PAPERS[config.paperSize];
+  const perMm = scale.cell / config.cellSizeMm;
+  out.meta.sheetW = Math.round((paper.w - 2 * DIMS.marginMm) * perMm);
+  out.meta.sheetH = Math.round((paper.h - 2 * DIMS.marginMm) * perMm);
+
   // 観点表(config.showRubricBoxes 時)。y は全 section 共通。
   if (config.showRubricBoxes) {
-    const rubricY = contentH + gap;
+    // F10 Item 3: 観点表を紙面下端にアンカーする。rubric は2行(各 rubricH)で、
+    // 最下段のインクは row1 下辺 h 線(y=rubricY+2*rubricH、太さ line)。その下外縁を
+    // シート内側下端 sheetH に一致させる → rubricY = sheetH - 2*rubricH - line。
+    // deriveH のスラック(列底〜下端の余り)は列底と観点表の間の空きへ回り、
+    // 観点表の下に大きな空白帯が残らない(deriveH 自体は不変)。gap 未満に潰れない
+    // よう、下端アンカー値と従来の contentH+gap の大きい方を採る(短い紙で列と重ならない保険)。
+    const anchoredY = out.meta.sheetH - 2 * scale.rubricH - scale.line;
+    const rubricY = Math.max(contentH + gap, anchoredY);
     projections.forEach((secProjs) => emitRubric(secProjs, rubricY, scale, out));
 
     // 右端: title / nameBox / 計ボックス / 観点ラベル
@@ -604,15 +621,6 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
   }
 
   out.meta.totalColumns = totalColumns;
-
-  // 紙面サイズ(mm→unit)。unit/mm 係数は scale.cell / config.cellSizeMm から導出。
-  // 座標系の原点はシート内側の右上(上下左右 marginMm を控除した印刷可能域)なので、
-  // sheetW/H も内側寸法にする。@page margin と二重に余白を持たせるとシート div が
-  // 印刷可能域より広くなり、必ず横/縦にはみ出して2ページに割れる(Item A の根本原因)。
-  const paper = PAPERS[config.paperSize];
-  const perMm = scale.cell / config.cellSizeMm;
-  out.meta.sheetW = Math.round((paper.w - 2 * DIMS.marginMm) * perMm);
-  out.meta.sheetH = Math.round((paper.h - 2 * DIMS.marginMm) * perMm);
 
   // overflow: 使用幅 x が紙内側幅を超えたか。sheetW は既に内側寸法なので二重控除しない。
   const innerW = out.meta.sheetW;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { deriveH, screenScale, printScale } from "../../src/engine/scale";
+import { deriveH, printScale, PX_PER_MM } from "../../src/engine/scale";
 
 const cfg = (paperSize: "A3" | "B4" | "A4", showRubricBoxes: boolean) => ({
   paperSize, cellSizeMm: 10, showRubricBoxes, rubricCategories: ["知・技", "思・表"],
@@ -16,9 +16,9 @@ describe("deriveH(cell=10mm)", () => {
   });
 });
 
-describe("scale factories", () => {
+describe("scale factory", () => {
   it("全フィールドが正の整数", () => {
-    for (const s of [screenScale(10), printScale(10), screenScale(9), printScale(11)]) {
+    for (const s of [printScale(10), printScale(11), printScale(8)]) {
       for (const v of Object.values(s)) {
         expect(Number.isInteger(v)).toBe(true);
         expect(v).toBeGreaterThan(0);
@@ -27,5 +27,8 @@ describe("scale factories", () => {
   });
   it("印刷スケールは 1unit=0.05mm で 10mmマス=200unit", () => {
     expect(printScale(10).cell).toBe(200);
+  });
+  it("PX_PER_MM は CSS リファレンスピクセル(96/25.4)", () => {
+    expect(PX_PER_MM).toBeCloseTo(3.7795, 3);
   });
 });
