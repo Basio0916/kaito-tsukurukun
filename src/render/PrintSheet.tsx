@@ -14,18 +14,22 @@ const pageSizeMm = (p: LayoutConfig["paperSize"]): string => {
   return `${w}mm ${h}mm`;
 };
 
-type Props = { doc: EditorDoc; config: LayoutConfig };
+type Props = { doc: EditorDoc; config: LayoutConfig; forceVisible?: boolean };
 
 // 印刷ビュー。design-decisions §3・§6 に従い、画面プレビュー(px)の拡縮ではなく
 // printScale(1unit=0.05mm)で layoutSheet を呼び直して mm 実寸で描く。
 // → マスは常に 10.000mm。通常時 display:none、@media print でのみ表示。
-export function PrintSheet({ doc, config }: Props) {
+// forceVisible は印刷インク照合テストの固定ルート専用(編集UIを介さず常時表示する)。
+export function PrintSheet({ doc, config, forceVisible = false }: Props) {
   const scale = useMemo(() => printScale(config.cellSizeMm), [config.cellSizeMm]);
   const layout = useMemo(() => layoutSheet(doc, config, scale), [doc, config, scale]);
 
   return (
-    <div className="print-sheet">
-      <style>{`@page { size: ${pageSizeMm(config.paperSize)}; margin: 8mm; }`}</style>
+    <div className="print-sheet" style={forceVisible ? { display: "block" } : undefined}>
+      {/* @page margin:0 で紙全面をキャンバスにし、8mm 余白は print.css の
+          .print-sheet padding で確保する(Item A 根本原因: @page margin だと
+          page.pdf() が印刷ボックスを余白域まで引き伸ばし最下段がクリップされる)。 */}
+      <style>{`@page { size: ${pageSizeMm(config.paperSize)}; margin: 0; }`}</style>
       <SheetView
         layout={layout}
         line={scale.line}

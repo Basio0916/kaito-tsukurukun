@@ -3,13 +3,26 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './editor/App.tsx'
 import { SheetView } from './render/SheetView'
+import { PrintSheet } from './render/PrintSheet'
 import { buildCase01 } from './render/fixture'
 
-const fixture = new URLSearchParams(location.search).get('fixture')
+const params = new URLSearchParams(location.search)
+const fixture = params.get('fixture')
+const print = params.get('print') === '1'
 
 const root = createRoot(document.getElementById('root')!)
 
-if (fixture === 'case01') {
+if (fixture === 'case01' && print) {
+  // 印刷インク照合(e2e/print-ink-check.spec.ts)用の固定ルート。
+  // 編集UIを一切挟まず PrintSheet を直接マウントし、page.pdf() でそのまま紙を出す。
+  // .editor-chrome が無いので @media print の display 切替を待たずに常時表示される。
+  const { doc, config } = buildCase01()
+  root.render(
+    <StrictMode>
+      <PrintSheet doc={doc} config={config} forceVisible />
+    </StrictMode>,
+  )
+} else if (fixture === 'case01') {
   const { scale, layout } = buildCase01()
   // case01 は B4 を左へはみ出す(縦書き右→左詰め)。fullPage 撮影で左のはみ出し列が
   // クリップされないよう、#sheet を左から余白ぶん右へ寄せる(ink-check はページ座標を

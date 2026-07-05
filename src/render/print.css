@@ -5,11 +5,30 @@
 }
 
 @media print {
+  /* 印刷媒体での余白リセット(補助)。index.css の html/body { height:100% } が
+     印刷でも効くと body が紙高いっぱいに伸びる。余白と寸法は .print-sheet の
+     padding が正本(Item A の実効的な修正はそちら)だが、他の印刷経路でも body の
+     引き伸ばしを止めておくため 0 + height:auto に倒す。 */
+  html,
+  body,
+  #root {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+  }
   .editor-chrome {
     display: none !important;
   }
   .print-sheet {
     display: block !important;
+    /* 上下左右 8mm の余白は @page margin ではなく、この padding で確保する。
+       Item A の根本原因: @page{margin:8mm} だと Chromium の page.pdf() が印刷ボックスを
+       余白域まで引き伸ばして描画し、最下段(観点表の下辺)がページ境界でクリップされていた
+       (紙面いっぱいに 0→紙端まで塗られる)。@page は margin:0 にして紙全面をキャンバスとし、
+       余白は通常の box-model の padding にすることで Chromium が引き伸ばせない実体の余白になる。
+       これにより内容box = 紙 − 16mm = エンジンの sheetW/H(内側寸法)と一致し、座標も整合する。 */
+    padding: 8mm !important;
+    box-sizing: border-box !important;
     /* 内容が印刷可能域を超える場合(例: case01 を B4 に載せると横にはみ出す)でも、
        あふれた列は紙端でクリップし、ページ2を生やさない。sheetW は内側寸法なので
        通常はここに達しないが、設計上のオーバーフローで改ページさせない保険。 */
@@ -29,6 +48,8 @@
   }
 }
 
+/* @page は紙全面をキャンバスにする(margin:0)。実際の 8mm 余白は .print-sheet の
+   padding が持つ。理由は .print-sheet の padding コメント(Item A 根本原因)を参照。 */
 @page {
-  margin: 8mm;
+  margin: 0;
 }
