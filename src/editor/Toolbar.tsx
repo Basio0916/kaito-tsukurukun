@@ -15,6 +15,8 @@ const selStyle = {
 type Props = {
   title: string;
   onTitle: (t: string) => void;
+  gradeLabel: string;
+  onGradeLabel: (t: string) => void;
   config: LayoutConfig;
   onConfig: (patch: Partial<LayoutConfig>) => void;
   aiState: "idle" | "running" | "done";
@@ -48,7 +50,7 @@ const ioBtn = {
   cursor: "pointer",
 } as const;
 
-export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, doc, onLoadDoc, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
+export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onConfig, aiState, onRunAI, doc, onLoadDoc, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
 
@@ -113,6 +115,15 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
           background: "#fff",
         }}
       />
+      <label style={lbl}>
+        学年
+        <input
+          value={gradeLabel}
+          onChange={(e) => onGradeLabel(e.target.value)}
+          placeholder="三年"
+          style={{ ...selStyle, width: 56 }}
+        />
+      </label>
       <label style={lbl}>
         用紙
         <select

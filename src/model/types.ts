@@ -20,7 +20,7 @@ export interface Block {
 
 export interface QNode { id: string; label: string; children: QNode[]; block?: Block; }
 export interface SectionNode { id: string; label: string; questions: QNode[]; }
-export interface EditorDoc { version: 1; title: string; sections: SectionNode[]; }
+export interface EditorDoc { version: 1; title: string; gradeLabel?: string; sections: SectionNode[]; }
 
 export interface LayoutConfig {
   paperSize: "A3" | "B4" | "A4";

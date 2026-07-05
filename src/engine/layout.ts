@@ -480,7 +480,7 @@ function emitRubric(projs: UnitProj[], rubricY: number, s: Scale, out: SheetLayo
 // 右端の什器: タイトル(縦書き)・氏名欄(枠付き縦書き)・計ボックス・観点ラベル。
 // rubricY は観点表の上端 y(showRubricBoxes 時のみ >0)。ボックス類はここに揃える。
 function emitFurnitureRight(
-  title: string, config: LayoutConfig, rubricY: number, contentH: number, s: Scale, out: SheetLayout,
+  title: string, gradeLabel: string, config: LayoutConfig, rubricY: number, contentH: number, s: Scale, out: SheetLayout,
 ): void {
   // タイトル: 最右の titleW 幅、枠なしの縦書きテキスト(mock:431)。
   const titleX = 0;
@@ -501,8 +501,10 @@ function emitFurnitureRight(
   const GAP_GOU = 2.0;     // 号: 記入2文字分
   const GAP_BEFORE_NAME = 0.5;
   const NAME_ENTRY = 8.0;  // 氏名: 記入8文字分(固定)
+  // 学年ラベルの高さは文字数×1.0c(縦書きは1文字=1.0c)。空文字はラベルなし=高さ0。
+  const GRADE_LABEL = gradeLabel.length * LABEL_1CHAR;
   const yThreeYear = TOP_PAD;
-  const yKumi = yThreeYear + LABEL_2CHAR + GAP_KUMI;
+  const yKumi = yThreeYear + GRADE_LABEL + GAP_KUMI;
   const yGou = yKumi + LABEL_1CHAR + GAP_GOU;
   const yName = yGou + LABEL_1CHAR + GAP_BEFORE_NAME;
   const yNameEntryEnd = yName + LABEL_2CHAR + NAME_ENTRY;
@@ -516,7 +518,7 @@ function emitFurnitureRight(
   out.segments.push({ kind: "h", x: nameX, y: nameH - s.line, len: s.nameW, style: "solid" });
   // 上からの絶対配置(単位: cell)。[ラベル文字列, 開始y, ラベル高さ]
   const nameLabels: Array<[string, number, number]> = [
-    ["三年", yThreeYear, LABEL_2CHAR],
+    ...(gradeLabel ? [[gradeLabel, yThreeYear, GRADE_LABEL] as [string, number, number]] : []),
     ["組", yKumi, LABEL_1CHAR],
     ["号", yGou, LABEL_1CHAR],
     ["氏名", yName, LABEL_2CHAR],
@@ -649,9 +651,9 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
     projections.forEach((secProjs) => emitRubric(secProjs, rubricY, scale, out));
 
     // 右端: title / nameBox / 計ボックス / 観点ラベル
-    emitFurnitureRight(doc.title, config, rubricY, contentH, scale, out);
+    emitFurnitureRight(doc.title, doc.gradeLabel ?? "三年", config, rubricY, contentH, scale, out);
   } else {
-    emitFurnitureRight(doc.title, config, 0, contentH, scale, out);
+    emitFurnitureRight(doc.title, doc.gradeLabel ?? "三年", config, 0, contentH, scale, out);
   }
 
   out.meta.totalColumns = totalColumns;

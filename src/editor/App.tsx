@@ -39,6 +39,7 @@ const clampZoom = (z: number) => Math.min(2, Math.max(0.5, Math.round(z * 10) / 
 const initialDoc = (): EditorDoc => ({
   version: 1,
   title: "前期中間テスト(三年国語)",
+  gradeLabel: "三年",
   sections: [
     {
       id: newId(),
@@ -131,6 +132,24 @@ export default function App() {
     return () => clearTimeout(t);
   }, [doc]);
 
+  // 印刷/PDF保存時のヘッダ・ファイル名は document.title を使う。印刷中だけ解答用紙の
+  // タイトルに差し替え、印刷後に元へ戻す(印刷ボタン・Cmd+P どちらでも効くよう購読方式)。
+  useEffect(() => {
+    const original = document.title;
+    const onBefore = () => {
+      if (doc.title) document.title = doc.title;
+    };
+    const onAfter = () => {
+      document.title = original;
+    };
+    window.addEventListener("beforeprint", onBefore);
+    window.addEventListener("afterprint", onAfter);
+    return () => {
+      window.removeEventListener("beforeprint", onBefore);
+      window.removeEventListener("afterprint", onAfter);
+    };
+  }, [doc.title]);
+
   // ブロック追加後、新規ブロックを自動選択する(mock: addBlock 後の setSel(nq.id))。
   // reducer が id を生成するため、追加対象 section を控えて反映後に末尾を選ぶ。
   const pendingSelectSection = useRef<number | null>(null);
@@ -204,6 +223,8 @@ export default function App() {
       <Toolbar
         title={doc.title}
         onTitle={(t) => dispatch({ type: "setTitle", title: t })}
+        gradeLabel={doc.gradeLabel ?? "三年"}
+        onGradeLabel={(t) => dispatch({ type: "setGradeLabel", gradeLabel: t })}
         config={config}
         onConfig={setConfigPatch}
         aiState={aiState}

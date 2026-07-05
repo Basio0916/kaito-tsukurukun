@@ -22,6 +22,7 @@ export type DocAction =
   | { type: "makeParent"; id: string }
   | { type: "moveNode"; id: string; dir: -1 | 1 }
   | { type: "setTitle"; title: string }
+  | { type: "setGradeLabel"; gradeLabel: string }
   | { type: "loadDoc"; doc: EditorDoc };
 
 // 同階層(親 children または section questions)内で id を dir 方向に隣と入替。範囲外は無変更。
@@ -162,6 +163,9 @@ export function docReducer(doc: EditorDoc, action: DocAction): EditorDoc {
 
     case "setTitle":
       return { ...doc, title: action.title };
+
+    case "setGradeLabel":
+      return { ...doc, gradeLabel: action.gradeLabel };
 
     case "loadDoc":
       return action.doc;

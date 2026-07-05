@@ -39,4 +39,17 @@ describe("周辺部", () => {
     const keys = L.segments.map((s) => `${s.kind}:${s.x}:${s.y}:${s.len}:${s.style}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
+
+  it("gradeLabel を指定すると nameBox の先頭ラベルがそれになる", () => {
+    const g = layoutSheet({ ...doc, gradeLabel: "一年" }, cfg(true), S);
+    const nameBoxes = g.texts.filter((t) => t.kind === "nameBox");
+    expect(nameBoxes[0].content).toBe("一年");
+  });
+
+  it("3文字の gradeLabel は先頭ラベル高さが 3c 相当になる", () => {
+    const g = layoutSheet({ ...doc, gradeLabel: "特進三" }, cfg(false), S);
+    const nameBoxes = g.texts.filter((t) => t.kind === "nameBox");
+    // 2文字既定「三年」= 2c、3文字 = 3c(縦書きは1文字=1.0c=S.cell)
+    expect(nameBoxes[0].h).toBe(3 * S.cell);
+  });
 });
