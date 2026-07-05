@@ -22,6 +22,10 @@ export function packSection(questions: QNode[], H: number): Unit[] {
     leaf.ancestors.filter((a) => a.starts).map((a) => a.label);
   for (const leaf of leaves) {
     const b = leaf.q.block!;
+    // 改行(改列): ここまでの列を確定し、次リーフを新しい列の先頭に落とす。
+    // piece も unit も出さない(cur が空なら flush は no-op なので連続改行・
+    // section 端の改行でも空列は生じない)。次リーフは used===0 で fullChain を再掲する。
+    if (b.type === "break") { flush(); continue; }
     const cells = blockCells(b);
     const isComp = b.type === "composition";
     let pre = used === 0 ? fullChain(leaf) : startingSuffix(leaf);

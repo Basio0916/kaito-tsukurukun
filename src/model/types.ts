@@ -1,6 +1,7 @@
 export type BlockType =
   | "choice" | "kanji" | "term" | "extraction"
-  | "description" | "endpoints" | "composition";
+  | "description" | "endpoints" | "composition"
+  | "break"; // 改行(改列): pack が消費し、次ブロックを新しい列の先頭へ送る
 export type Kanten = "knowledge" | "thinking";
 
 export interface Block {

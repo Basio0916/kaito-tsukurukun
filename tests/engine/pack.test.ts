@@ -13,6 +13,8 @@ const leaf = (label: string, over: object = {}): QNode =>
   ({ id: `t${n++}`, label, children: [], block: { ...defaultBlock(), ...over } });
 const parent = (label: string, children: QNode[]): QNode =>
   ({ id: `t${n++}`, label, children });
+const brk = (): QNode =>
+  ({ id: `t${n++}`, label: "改行", children: [], block: { ...defaultBlock(), type: "break" } });
 const H = 10;
 
 describe("packSection", () => {
@@ -53,6 +55,32 @@ describe("packSection", () => {
     const tree = [parent("問一", [leaf("①", { n: 2 }), leaf("②", { n: 2 })])];
     const units = packSection(tree, H);
     expect((units[0] as Col).pieces[1].pre).toEqual([]);
+  });
+  it("改行ブロックは次のブロックを新しい列の先頭に送る(小ブロック2つが2列に)", () => {
+    // 改行なしなら 問一(1+3)+問二(1+3)=8 <= H=10 で1列。改行を挟むと2列。
+    const units = packSection([leaf("問一", { n: 3 }), brk(), leaf("問二", { n: 3 })], H);
+    expect(units.length).toBe(2);
+    expect(units.every((u) => u.kind === "col")).toBe(true);
+    expect((units[0] as Col).pieces.map((p) => p.q.label)).toEqual(["問一"]);
+    expect((units[1] as Col).pieces.map((p) => p.q.label)).toEqual(["問二"]);
+  });
+  it("改行はグループを分割し、後半先頭で祖先チェーンを再掲する", () => {
+    // 問一>{①,②}。①のあとに改行を入れると②は列頭に落ちるので祖先を再掲する。
+    const tree = [parent("問一", [leaf("①", { n: 2 })]), brk(), parent("問一b", [leaf("②", { n: 2 })])];
+    // 別々の親にすると分かりにくいので、同一親内の改行は範囲外。ここは section 直下の
+    // 改行が「次リーフを列頭にする→ full chain 再掲」を確認する。
+    const units = packSection(tree, H);
+    expect(units.length).toBe(2);
+    expect((units[1] as Col).pieces[0].pre).toEqual(["問一b"]);
+  });
+  it("連続する改行でも空列は生じない(ちょうど2列)", () => {
+    const units = packSection([leaf("問一", { n: 3 }), brk(), brk(), leaf("問二", { n: 3 })], H);
+    expect(units.length).toBe(2);
+  });
+  it("section 先頭・末尾の改行は無効果・クラッシュしない", () => {
+    const units = packSection([brk(), leaf("問一", { n: 3 }), brk()], H);
+    expect(units.length).toBe(1);
+    expect((units[0] as Col).pieces.map((p) => p.q.label)).toEqual(["問一"]);
   });
   it("中間祖先ラベルは部分木の開始リーフで再掲される(問二>{①(A,B),②(A,B)})", () => {
     // ユーザー報告ケース。1マスずつの小ブロックで H を十分大きくとり1列に収める。
