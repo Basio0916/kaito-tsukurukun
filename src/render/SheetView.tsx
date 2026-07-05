@@ -10,16 +10,12 @@ type Props = {
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
   showLow?: boolean; // 低信頼の赤枠を出すか(既定true)。印刷では編集補助なので false
-  // インク層(網掛け+罫線)の描画方式。
-  //   "dom"(既定): 網掛けは div 塗り、罫線は div の border で1本ずつ絶対配置する。
-  //     画面(整数px)では各 box がデバイスpxに正しく載るので問題ない。
-  //   "svg": 網掛け+罫線を1つの <svg> にまとめて描く。印刷(fractional-mm 座標)で
-  //     Chromium が h/v の border box を独立にデバイスpxへ丸め、ジャンクションで
-  //     h cap が v を 1px 越える(F8 調査)問題を、単一座標系のSVGで根絶する。
-  //     テキストとヒット領域は "dom" と同じく DOM 絶対配置のまま svg の上に重ねる。
-  inkMode?: "dom" | "svg";
 };
 
+// F10: 網掛け+罫線は常に単一の <svg>(SvgInk)で描く。画面も印刷も同一の 0.05mm
+// 整数座標系をラスタライズする単一パスなので、h/v の独立丸めに起因するジャンクション
+// 突き出し(F8/F9 調査)が原理的に発生しない。旧 DOM インク(div border)は退役した。
+// テキストとヒット領域は従来どおり DOM 絶対配置のまま svg の上に重ねる。
 export function SheetView({
   layout,
   line,
@@ -27,10 +23,8 @@ export function SheetView({
   selectedId,
   onSelect,
   showLow = true,
-  inkMode = "dom",
 }: Props) {
   const u = toUnit;
-  const svgInk = inkMode === "svg";
   return (
     <div
       id="sheet"
@@ -42,49 +36,7 @@ export function SheetView({
       }}
       onClick={() => onSelect?.(null)}
     >
-      {svgInk && <SvgInk layout={layout} line={line} toUnit={u} />}
-      {!svgInk &&
-        layout.shades.map((r, i) => (
-          <div
-            key={"sh" + i}
-            style={{
-              position: "absolute",
-              right: u(r.x),
-              top: u(r.y),
-              width: u(r.w),
-              height: u(r.h),
-              background: "#d0d0d0",
-            }}
-          />
-        ))}
-      {!svgInk &&
-        layout.segments.map((s, i) => {
-        // 実線は background 塗りではなく border で描く。ブラウザ印刷は既定で
-        // 背景色を落とすため、background 依存だと実線が印刷で消える(このバグの原因)。
-        // border はインク扱いされ印刷で残る。box-model 上、太さ line の bar と
-        // 同じ矩形を占めるよう h は height:0+borderTop、v は width:0+borderLeft にする。
-        const solid = s.style === "solid";
-        const style: CSSProperties = {
-          position: "absolute",
-          right: u(s.x),
-          top: u(s.y),
-          width: u(s.kind === "h" ? s.len : line),
-          height: u(s.kind === "v" ? s.len : line),
-        };
-        if (s.kind === "h") {
-          style.height = u(0);
-          style.borderTop = solid
-            ? `${u(line)} solid ${INK}`
-            : `${u(line)} dashed #999`;
-        } else {
-          // 縦の実線: width:0 + borderLeft。破線縦は現状未使用だが実線同様に扱う。
-          style.width = u(0);
-          style.borderLeft = `${u(line)} ${solid ? "solid" : "dashed"} ${
-            solid ? INK : "#999"
-          }`;
-        }
-        return <div key={"sg" + i} style={style} />;
-      })}
+      <SvgInk layout={layout} line={line} toUnit={u} />
       {layout.texts.map((t, i) => (
         <div
           key={"tx" + i}

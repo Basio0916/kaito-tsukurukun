@@ -4,7 +4,7 @@ import { PAPERS } from "../model/types";
 import { docReducer } from "./reducer";
 import { findQ, newId } from "../model/tree";
 import { layoutSheet } from "../engine/layout";
-import { screenScale } from "../engine/scale";
+import { printScale, PX_PER_MM, DIMS } from "../engine/scale";
 import { importExtraction } from "../model/importExtraction";
 import { loadLocal, saveLocal } from "../model/persist";
 import { SheetView } from "../render/SheetView";
@@ -65,7 +65,9 @@ export default function App() {
     rubricCategories: ["知・技", "思・表"],
   });
   const [aiState, setAiState] = useState<"idle" | "running" | "done">("idle");
-  const [zoom, setZoom] = useState(1);
+  // 既定ズームは 0.5(A3 ≈ 420mm × 3.78px/mm × 0.5 ≈ 794px)で中央ペインに全紙が
+  // 余裕を持って収まる。zoom=1.0 は実寸(96px/inch のリファレンスディスプレイ)。
+  const [zoom, setZoom] = useState(0.5);
 
   // 表示専用ズーム(要件§5.1)。ctrl/cmd+ホイールで±0.1。
   // React の onWheel は passive で preventDefault が効かないため、ネイティブに非passiveで張る。
@@ -82,11 +84,21 @@ export default function App() {
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
-  const scale = useMemo(() => screenScale(config.cellSizeMm), [config.cellSizeMm]);
+  // F10: 画面も印刷と同一の printScale(1unit=0.05mm)でレイアウトする(WYSIWYG)。
+  // 表示は unit → px 変換(unit × 0.05mm × PX_PER_MM × zoom)で SVG 外形に px を与える。
+  const scale = useMemo(() => printScale(config.cellSizeMm), [config.cellSizeMm]);
   const layout = useMemo(() => layoutSheet(doc, config, scale), [doc, config, scale]);
 
   const paper = PAPERS[config.paperSize];
   const overflow = layout.meta.overflow.exceeded;
+
+  // unit → 画面 px。0.05mm/unit × PX_PER_MM × zoom。
+  const toPx = (v: number) => `${v * 0.05 * PX_PER_MM * zoom}px`;
+  // 余白込みの全紙カード寸法(paper mm × PX_PER_MM × zoom)。
+  const cardW = paper.w * PX_PER_MM * zoom;
+  const cardH = paper.h * PX_PER_MM * zoom;
+  // シート内容域はカード内で marginMm ぶんインセットする(印刷の .print-sheet padding と一致)。
+  const marginPx = DIMS.marginMm * PX_PER_MM * zoom;
 
   const selNode = useMemo(
     () => (sel ? doc.sections.map((s) => findQ(s.questions, sel)).find(Boolean) ?? null : null),
@@ -194,29 +206,32 @@ export default function App() {
           <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>
             {config.paperSize}・{paper.w}×{paper.h}mm ・ 1マス{config.cellSizeMm}mm ・ 列高{layout.meta.H}マス ・ 網掛け=知識・技能
           </div>
-          {/* 外側: scale後の見た目サイズをレイアウト上も確保する(スクロール領域の補償。レイアウト計算ではなく表示補償)。
-              marginInline auto で「収まる時だけ中央、溢れたらスクロールで左端まで到達可能」にする。 */}
+          {/* F10 Item 2: 余白込みの全紙カード(paper mm × PX_PER_MM × zoom)。白地で
+              シート内容域は marginMm ぶんインセットして絶対配置する(印刷の .print-sheet
+              padding と一致=WYSIWYG)。SVGインクは toPx で unit→px 変換する。
+              overflow(B4 に case01 が横にはみ出す等)時は内容がカードを越えて見える。 */}
           <div
             style={{
-              width: (layout.meta.sheetW + (overflow ? 4 : 2)) * zoom,
-              height: (layout.meta.sheetH + (overflow ? 4 : 2)) * zoom,
+              position: "relative",
+              width: cardW,
+              height: cardH,
               marginInline: "auto",
               flexShrink: 0,
+              background: "#fff",
+              boxShadow: "0 2px 14px rgba(0,0,0,.14)",
+              border: overflow ? "2px dashed #c43c3c" : "1px solid #d5d0c4",
+              boxSizing: "border-box",
             }}
+            onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ transform: `scale(${zoom})`, transformOrigin: "top left", width: "fit-content" }}>
-              <div
-                style={{
-                  background: "#fff",
-                  boxShadow: "0 2px 14px rgba(0,0,0,.14)",
-                  border: overflow ? "2px dashed #c43c3c" : "1px solid #d5d0c4",
-                  boxSizing: "border-box",
-                  width: "fit-content",
-                }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <SheetView layout={layout} line={scale.line} selectedId={sel} onSelect={setSel} />
-              </div>
+            <div style={{ position: "absolute", top: marginPx, right: marginPx }}>
+              <SheetView
+                layout={layout}
+                line={scale.line}
+                toUnit={toPx}
+                selectedId={sel}
+                onSelect={setSel}
+              />
             </div>
           </div>
         </div>

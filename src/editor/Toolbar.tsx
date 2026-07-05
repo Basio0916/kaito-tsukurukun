@@ -146,7 +146,7 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
         </button>
         <button
           onClick={onZoomReset}
-          title="100%にリセット"
+          title="100% = 実寸(クリックで実寸に戻す)"
           style={{
             border: "1px solid #ccc6b8",
             background: "#fff",
