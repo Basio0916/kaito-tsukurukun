@@ -1,0 +1,105 @@
+# 設計決定記録(実装計画前のブレスト結果)
+
+2026-07-05 のブレストで決定した実装方針。CLAUDE.md の「絶対に守る設計原則」7項、React + TypeScript、ブラウザ印刷一次方式、「エディタが主・AI抽出は初期値供給」は決定済みの前提であり、本書では再議論しない。
+
+---
+
+## 決定事項
+
+### 1. TSデータモデル: EditorDoc を正本とし、抽出スキーマとは別型 + 一方向import変換
+
+- エディタ内部表現 **`EditorDoc`**(editor-mock.jsx の sections / Q / block を型固めしたもの)を製品の正本とする。
+- AI抽出の **`ExtractionResult`**(schema準拠)からは **一方向のimport変換関数1つ** で `EditorDoc` に流し込む。逆方向(export)は持たない。
+- 型を分ける理由: mock のブロックは既にレイアウト・編集指向の射影として分化している(`kanji_reading`/`kanji_writing` の統合、`endpoints` のトップレベル化、字数の `n` 一本化)。この分化は「エディタが主・AIは初期値供給」の構造そのものであり、型構造にもそれを写す。
+- **schema は v0.4 に改版し、AnswerField に `kanten`(観点)を追加**する:
+  - `kanten: "knowledge" | "thinking" | null` — AIが問題の性質から知技/思表を推定して出力する。
+  - import 時に null の場合は解答欄タイプからのフォールバック規則で初期値を補う(kanji_* / choice / term / fill_in / ordering → knowledge、description / composition / extraction → thinking)。
+- confidence < 0.85 → `low` フラグへの投影は import 時に行う。「確認済み」状態(`reviewed`)はエディタ側だけが持ち、AI由来の confidence 値は書き換えない。
+- エディタ文書の保存形式は `EditorDoc` のJSONシリアライズとし、`version` フィールドを持たせる(将来の形式変更に備える)。
+
+### 2. レンダラ: DOM絶対配置
+
+- 線分1本 = `position: absolute` の div。SVG / Canvas は不採用。
+- 決め手: ①CSS `writing-mode` による縦書き文字が最も確実(SVGの縦書き `<text>` はブラウザ間で不安定、Canvasは1字ずつ手動)②ブラウザ印刷でベクタ品質 ③クリック判定がDOMイベントで自然 ④mockのまたぎ描画が既にこの方式。
+- クリック判定は、線分とは別レイヤの **ブロック単位の透明ヒット領域div** で行う(エンジンが出力する regions を置くだけ)。
+
+### 3. パッキングエンジンIF: 純関数 + 無次元整数座標
+
+```typescript
+function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale): SheetLayout
+```
+
+- **純関数・DOM/React非依存**。Node単体でテスト可能にする。
+- 入力はフラット化済みブロック列ではなく**ツリーごと**渡す(祖先ラベルの表示判断はパッキング内で行うため。原則5)。`flattenLeaves` はエンジン内部関数。
+- **座標系は無次元整数**。`Scale`(cellUnits / lineUnits / labelUnits 等)を入力で注入し、全出力座標を整数で返す:
+  - 画面プレビュー: `cellUnits = 20`(px)等で呼ぶ → そのまま整数px。原則6のスナップが構造的に保証される。
+  - 印刷: `cellUnits = 200`(1単位 = 0.05mm)等で呼ぶ → 出力を mm に読み替えて CSS mm 単位で置く。印刷はベクタなので実寸10.000mmが正確に出る。
+  - エンジンは1つ、丸め誤差の混入経路がゼロ、テストは整数比較で厳密。
+- 出力 `SheetLayout` は描画層が「置くだけ」の完成品:
+
+```typescript
+interface SheetLayout {
+  segments: Segment[];   // 罫線: {x1, y1, x2, y2, style: "solid" | "dashed"}
+  texts: Text[];         // ラベル・固定印字・始終マーカー・タイトル等: {rect, content, writingMode, kind}
+  shades: Rect[];        // 網掛け(知技ラベル + 観点表マス)。線より背面に描く
+  regions: HitRegion[];  // クリック判定: {blockId, rects[]} またぎブロックは複数矩形
+  meta: { H: number; totalColumns: number; overflow: { exceeded: boolean; byUnits: number } };
+}
+```
+
+- 観点別点数記入欄は原則通りエンジン内で units の射影として計算し、**同じ segments / shades / texts に混ぜて出力**する(描画層に観点表専用ロジックを持たせない)。
+
+### 4. スクリーンショット検証ループ: 3層構成
+
+1. **エンジン単体テスト(Vitest、ブラウザ不要)**: case01 の `SheetLayout` 全体のJSONスナップショット(整数比較で flaky ゼロ)+ 不変条件テスト(同一座標の線分が2本ない / 全ブロックが列高Hに収まる / またぎ以外でブロック非分割、等)。
+2. **線分インク照合(Playwright、機械判定)**: レンダリング→スクショ→エンジンが出した**各線分の座標位置に実際にインク(暗ピクセル)があるか**をピクセルサンプリングで照合(中点+両端付近)。既知バグ「下枠線がたまに消える」の直接検出器。全面ピクセル比較と違いフォント差の影響を受けず、どの線分が消えたかまで特定できる。
+3. **目視比較(人間/Claude)**: case01 のレンダリング結果と `eval/case01/teacher-made.pdf` のラスタ画像を並置した比較画像を生成するスクリプトを用意し、目視レビューする。お手本は手作りExcel由来で寸法が製品と一致しないため、自動比較ではなく意味的一致(列の並び・ラベル位置・またぎの形)の確認に使う。
+
+- baselineスクショとの全面ピクセル回帰(`toHaveScreenshot`)は**採用しない**(フォント環境依存とbaseline更新コストのため)。必要になった時点で追加を再検討。
+
+### 5. プロジェクト構成
+
+- **Vite(react-ts)+ Vitest + Playwright**。Next.js は不採用(Phase 0 はローカル完結・静的配信。AI抽出のAPIプロキシは Phase 1 でサーバーレス関数を追加すれば足りる)。
+- ディレクトリは設計の層分離をそのまま写す。依存方向: `editor → render → engine → model`(逆流はlintで禁止):
+
+```
+src/
+  model/    — EditorDoc型、schema v0.4型、import変換(ExtractionResult→EditorDoc)
+  engine/   — layoutSheet 純関数(無次元整数座標)。DOM/React import 禁止
+  render/   — SheetLayout→DOM絶対配置(置くだけ)。SheetView コンポーネント
+  editor/   — 3ペインUI(ツリー・詳細フォーム・ツールバー)
+tests/      — エンジンスナップショット、不変条件
+e2e/        — Playwright(インク照合、比較画像生成)
+```
+
+- **状態管理は React 標準のみ**: `useReducer` + 単一immutableドキュメント。mock の操作(update / removeLeaf / addChild / makeParent…)をそのままアクション化する。外部状態管理ライブラリは入れない。
+
+### 6. ブレストで拾った追加論点
+
+- **永続化(Phase 0 に含める)**: localStorage への自動保存(デバウンス付き)+ `EditorDoc` JSON のファイルエクスポート/インポート。作りかけの消失は妻専用ツールとして致命的なため。
+- **並べ替えUI**: Phase 0 はツリー内の上下移動ボタン。
+- **Undo/Redo**: reducer + 単一ドキュメントという「後付け可能な構造」だけ整え、実装自体は Phase 0 の実運用フィードバックで判断。
+- **フォント**: Phase 0 はシステムフォントスタック(ヒラギノ明朝 / 游明朝)。スクショテストはローカル実行前提なので安定。
+- **印刷ビューの分離**: 印刷時は同じ `layoutSheet` を mm 系 Scale で呼び直した別レンダリングを `@media print` で出す。画面プレビューのpx版をそのまま印刷しない。
+- **寸法定数表**: 列高H導出式に入るヘッダ帯・氏名欄幅・観点欄高さの正確なmm値が未定義。実装前に `teacher-made.pdf` から採寸して定数化するタスクを設ける。
+
+---
+
+## 保留事項(いま決めない)
+
+| 項目 | 判断時期・条件 |
+|---|---|
+| Undo/Redo の実装 | Phase 0 の実運用で必要性を判断(構造は準備済み) |
+| ドラッグ&ドロップでの並べ替え | 上下ボタンで不足を感じたら |
+| Webフォント同梱 | Phase 1(Web公開)時に再検討 |
+| 全面ピクセル回帰テスト | 3層構成で漏れる退行が実際に起きたら |
+| 1列に観点の異なる設問が縦積みされた場合の代表規則 | 既存保留(requirements §5.3)。Phase 0 実運用で確認 |
+| カラムまたぎ末尾の孤児列バランス / マーカー高さ誤差 / 大問ラベル重複補正 | 既存の残課題(CLAUDE.md)。実装着手時に個別判断 |
+| 紙面に収まらない時の詳細挙動 | 既存方針(requirements §6)。Phase 0 で確定 |
+
+## 追随タスク(この決定から発生する作業)
+
+1. `docs/schema-v0.3.md` を v0.4 に改版(`kanten` 追加、決定事項1の内容を反映)。
+2. `docs/extraction-prompt.md` に kanten 抽出の指示を追記。
+3. `eval/case01/teacher-made.pdf` からヘッダ帯・氏名欄・観点欄を採寸し、寸法定数表を作成。
+4. 実装計画の作成(本書の決定を前提に、CLAUDE.md の実装順序をタスク分解する)。
