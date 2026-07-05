@@ -1,0 +1,188 @@
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import type { EditorDoc, LayoutConfig } from "../model/types";
+import { PAPERS } from "../model/types";
+import { docReducer } from "./reducer";
+import { findQ, newId } from "../model/tree";
+import { layoutSheet } from "../engine/layout";
+import { screenScale } from "../engine/scale";
+import { importExtraction } from "../model/importExtraction";
+import { SheetView } from "../render/SheetView";
+import { Toolbar } from "./Toolbar";
+import { TreePane } from "./TreePane";
+import { DetailPane } from "./DetailPane";
+import case01 from "../../eval/case01/extraction.json";
+
+// mock の INITIAL 相当。schema-v0.3 準拠の Block を作る。
+const initialDoc = (): EditorDoc => ({
+  version: 1,
+  title: "前期中間テスト(三年国語)",
+  sections: [
+    {
+      id: newId(),
+      label: "一",
+      questions: [
+        {
+          id: newId(),
+          label: "問一",
+          children: [
+            {
+              id: newId(),
+              label: "①",
+              children: [],
+              block: { type: "kanji", n: 4, prefix: "", suffix: "", count: 1, kanten: "knowledge", low: false, reviewed: false },
+            },
+            {
+              id: newId(),
+              label: "②",
+              children: [],
+              block: { type: "kanji", n: 4, prefix: "", suffix: "", count: 1, kanten: "knowledge", low: false, reviewed: false },
+            },
+          ],
+        },
+        {
+          id: newId(),
+          label: "問二",
+          children: [],
+          block: { type: "choice", n: 0, prefix: "", suffix: "", count: 1, kanten: "knowledge", low: false, reviewed: false },
+        },
+      ],
+    },
+  ],
+});
+
+export default function App() {
+  const [doc, dispatch] = useReducer(docReducer, undefined, initialDoc);
+  const [sel, setSel] = useState<string | null>(null);
+  const [config, setConfig] = useState<LayoutConfig>({
+    paperSize: "B4",
+    cellSizeMm: 10,
+    showRubricBoxes: true,
+    rubricCategories: ["知・技", "思・表"],
+  });
+  const [aiState, setAiState] = useState<"idle" | "running" | "done">("idle");
+
+  const scale = useMemo(() => screenScale(config.cellSizeMm), [config.cellSizeMm]);
+  const layout = useMemo(() => layoutSheet(doc, config, scale), [doc, config, scale]);
+
+  const paper = PAPERS[config.paperSize];
+  const overflow = layout.meta.overflow.exceeded;
+
+  const selNode = useMemo(
+    () => (sel ? doc.sections.map((s) => findQ(s.questions, sel)).find(Boolean) ?? null : null),
+    [doc, sel],
+  );
+
+  const setConfigPatch = (patch: Partial<LayoutConfig>) => setConfig((c) => ({ ...c, ...patch }));
+
+  // ブロック追加後、新規ブロックを自動選択する(mock: addBlock 後の setSel(nq.id))。
+  // reducer が id を生成するため、追加対象 section を控えて反映後に末尾を選ぶ。
+  const pendingSelectSection = useRef<number | null>(null);
+  useEffect(() => {
+    const si = pendingSelectSection.current;
+    if (si === null) return;
+    pendingSelectSection.current = null;
+    const qs = doc.sections[si]?.questions;
+    if (qs && qs.length) setSel(qs[qs.length - 1].id);
+  }, [doc]);
+  const addBlock = (si: number) => {
+    pendingSelectSection.current = si;
+    dispatch({ type: "addBlock", sectionIndex: si });
+  };
+
+  // 「PDFから自動作成」: AI 未接続のため case01 を importExtraction → loadDoc。mock の 1.2s running 演出を踏襲。
+  const runAI = () => {
+    setAiState("running");
+    setTimeout(() => {
+      dispatch({ type: "loadDoc", doc: importExtraction(case01 as never) });
+      setAiState("done");
+    }, 1200);
+  };
+
+  return (
+    <div
+      style={{
+        height: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        fontFamily: "'Hiragino Sans','Yu Gothic',sans-serif",
+        color: "#1f1d1a",
+        background: "#efede7",
+      }}
+    >
+      <Toolbar
+        title={doc.title}
+        onTitle={(t) => dispatch({ type: "setTitle", title: t })}
+        config={config}
+        onConfig={setConfigPatch}
+        aiState={aiState}
+        onRunAI={runAI}
+      />
+
+      <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
+        <TreePane
+          sections={doc.sections}
+          sel={sel}
+          onSelect={setSel}
+          onMove={(id, dir) => dispatch({ type: "moveNode", id, dir })}
+          onAddBlock={addBlock}
+          onAddSection={() => dispatch({ type: "addSection" })}
+        />
+
+        {/* 中央: 紙 */}
+        <div
+          style={{
+            flex: 1,
+            overflow: "auto",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            padding: 20,
+          }}
+          onClick={() => setSel(null)}
+        >
+          {overflow && (
+            <div
+              style={{
+                marginBottom: 10,
+                fontSize: 12,
+                color: "#8a1f1f",
+                background: "#fdf0f0",
+                border: "1px solid #e7c2c2",
+                borderRadius: 6,
+                padding: "6px 12px",
+              }}
+            >
+              {config.paperSize}に収まりません。用紙を大きくするか、内容を調整してください。
+            </div>
+          )}
+          <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>
+            {config.paperSize}・{paper.w}×{paper.h}mm ・ 1マス{config.cellSizeMm}mm ・ 列高{layout.meta.H}マス ・ 網掛け=知識・技能
+          </div>
+          <div
+            style={{
+              background: "#fff",
+              boxShadow: "0 2px 14px rgba(0,0,0,.14)",
+              border: overflow ? "2px dashed #c43c3c" : "1px solid #d5d0c4",
+              boxSizing: "border-box",
+              flexShrink: 0,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <SheetView layout={layout} line={scale.line} selectedId={sel} onSelect={setSel} />
+          </div>
+        </div>
+
+        <DetailPane
+          node={selNode}
+          onUpdate={(id, patch) => dispatch({ type: "update", id, label: patch.label, block: patch.block })}
+          onAddChild={(id) => dispatch({ type: "addChild", id })}
+          onMakeParent={(id) => dispatch({ type: "makeParent", id })}
+          onRemove={(id) => {
+            dispatch({ type: "removeNode", id });
+            setSel(null);
+          }}
+        />
+      </div>
+    </div>
+  );
+}

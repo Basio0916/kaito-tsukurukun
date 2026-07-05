@@ -1,0 +1,122 @@
+import type { LayoutConfig } from "../model/types";
+import { PAPERS } from "../model/types";
+
+const lbl = { fontSize: 12, color: "#666" };
+const selStyle = {
+  marginLeft: 6,
+  padding: "4px 6px",
+  fontSize: 13,
+  border: "1px solid #ccc6b8",
+  borderRadius: 5,
+};
+
+type Props = {
+  title: string;
+  onTitle: (t: string) => void;
+  config: LayoutConfig;
+  onConfig: (patch: Partial<LayoutConfig>) => void;
+  aiState: "idle" | "running" | "done";
+  onRunAI: () => void;
+};
+
+export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI }: Props) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        padding: "10px 16px",
+        background: "#faf9f6",
+        borderBottom: "1px solid #ddd8cc",
+        flexWrap: "wrap",
+      }}
+    >
+      <div
+        style={{
+          fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
+          fontWeight: 600,
+          fontSize: 15,
+          letterSpacing: ".12em",
+        }}
+      >
+        解答用紙をつくる
+      </div>
+      <input
+        value={title}
+        onChange={(e) => onTitle(e.target.value)}
+        style={{
+          flex: 1,
+          maxWidth: 300,
+          border: "1px solid #ccc6b8",
+          borderRadius: 5,
+          padding: "5px 9px",
+          fontSize: 13,
+          background: "#fff",
+        }}
+      />
+      <label style={lbl}>
+        用紙
+        <select
+          value={config.paperSize}
+          onChange={(e) => onConfig({ paperSize: e.target.value as LayoutConfig["paperSize"] })}
+          style={selStyle}
+        >
+          {Object.keys(PAPERS).map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
+      <label style={lbl}>
+        マス
+        <select
+          value={config.cellSizeMm}
+          onChange={(e) => onConfig({ cellSizeMm: +e.target.value })}
+          style={selStyle}
+        >
+          {[8, 9, 10, 11, 12].map((v) => (
+            <option key={v} value={v}>
+              {v}mm
+            </option>
+          ))}
+        </select>
+      </label>
+      <label style={{ ...lbl, display: "flex", alignItems: "center", gap: 5 }}>
+        <input
+          type="checkbox"
+          checked={config.showRubricBoxes}
+          onChange={(e) => onConfig({ showRubricBoxes: e.target.checked })}
+        />
+        観点欄
+      </label>
+      <button
+        onClick={onRunAI}
+        disabled={aiState === "running"}
+        style={{
+          background: aiState === "running" ? "#c9a5a5" : "#9b1c1c",
+          color: "#fff",
+          border: "none",
+          borderRadius: 6,
+          padding: "7px 14px",
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: "pointer",
+        }}
+      >
+        {aiState === "running" ? "抽出中…" : "PDFから自動作成"}
+      </button>
+      <button
+        style={{
+          background: "#fff",
+          border: "1px solid #ccc6b8",
+          borderRadius: 6,
+          padding: "7px 14px",
+          fontSize: 13,
+          cursor: "pointer",
+        }}
+      >
+        印刷
+      </button>
+    </div>
+  );
+}
