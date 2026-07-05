@@ -303,8 +303,11 @@ function emitFurnitureRight(
     out.segments.push({ kind: "v", x: totX + totW - s.line, y: totY, len: totH, style: "solid" });
     out.segments.push({ kind: "h", x: totX + s.line, y: totY, len: totW - 2 * s.line, style: "solid" });
     out.segments.push({ kind: "h", x: totX + s.line, y: totY + totH - s.line, len: totW - 2 * s.line, style: "solid" });
+    // 「計」はボックス中央だと採点者が数字を書き込めない。枠内の左上角に小さく置く
+    // (レンダラは rect 中央にテキストを描くので、小 rect を左上に置けば視覚的に左上へ寄る)。
+    const totLabel = Math.round(s.cell * 0.55);
     out.texts.push({
-      x: totX + s.line, y: totY + s.line, w: totW - 2 * s.line, h: totH - 2 * s.line,
+      x: totX + s.line, y: totY + s.line, w: totLabel, h: totLabel,
       content: "計", vertical: false, kind: "total",
     });
 
