@@ -6,7 +6,7 @@
 
 1. `CLAUDE.md` — 作業の起点。設計原則と実装順序。
 2. `docs/requirements-v1.md` — 要件定義。
-3. `docs/schema-v0.3.md` — データモデルの正本。
+3. `docs/schema-v0.4.md` — データモデルの正本。
 
 ## 中身
 
@@ -14,7 +14,7 @@
 CLAUDE.md                       作業起点
 docs/
   requirements-v1.md            要件定義 v1
-  schema-v0.3.md                抽出スキーマ(2層)
+  schema-v0.4.md                抽出スキーマ(2層)
   extraction-prompt.md          Sonnet 4.6 2フェーズ抽出プロンプト
 prototype/
   layout_engine_v2.py           パッキング試作(TS移植元)

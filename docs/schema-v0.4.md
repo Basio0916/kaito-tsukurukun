@@ -1,4 +1,4 @@
-# 構造抽出スキーマ設計(v0.3)
+# 構造抽出スキーマ設計(v0.4)
 
 ## 設計原則
 
@@ -54,6 +54,7 @@ interface AnswerField {
     | "term"            // 語句・短答(品詞名、作者名など)
     | "fill_in"         // 空欄補充
     | "ordering";       // 並べ替え(記号列)
+  kanten: "knowledge" | "thinking" | null; // 観点。知技/思表をAIが推定。null可
   charLimit: {                   // 字数指定。問題文に明記がある場合のみ
     min: number | null;          // 「二十字以上」→ min: 20
     max: number | null;          // 「三十字以内」→ max: 30
@@ -123,6 +124,7 @@ interface LayoutConfig {        // ユーザーが調整する側
 - 解答欄内の固定印字(「べからず」等)は AnswerField.fixedParts(prefix/suffix)で表現
 - 句読点の扱いは charLimit.includesPunctuation として構造化
 - 配点は nullable で保持、v1 では表示機能に昇格させない
+- v0.4: kanten(観点)を追加。AIが推定、nullはimport時にタイプ別フォールバック(design-decisions.md §1)
 
 ## eval指標(案)
 
