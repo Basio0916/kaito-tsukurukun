@@ -30,11 +30,14 @@
 - `src/engine/` — レイアウトエンジン(scale/blocks/pack/layout)。実寸導出→ブロック化→パッキング→線分リスト出力。
 - `src/render/` — 描画層(SheetView/PrintSheet/print.css)。線分リストを置くだけの縦書き・マス目・またぎ描画。
 - `src/editor/` — 作成画面(App/Toolbar/TreePane/DetailPane/reducer)。3ペイン構成の手動エディタ。
+- `src/server/` — AI抽出のフレームワーク非依存ハンドラ(extractHandler/normalize/vercelAdapter)。2フェーズ抽出と後処理の正本。
+- `api/` — Vercel サーバーレス関数(`extract.ts`)。`src/server/` を本番 `/api/extract` として公開する薄いラッパー。
+- `scripts/` — 補助スクリプト(make-sample-pdf=合成問題用紙生成 / smoke-extract=ライブ疎通スモーク)。
 - `e2e/` — Playwright 検証(ink-check=全実線のインク照合 / compare=お手本との並置画像生成)。
 
 ## 実装順序(推奨)
 
-1〜8 と 10 は **実装済み(Phase 0)**。未着手は 9(AI抽出のAPI接続)のみ。
+1〜8 と 10 は **実装済み(Phase 0)**。9(AI抽出のAPI接続)は **実装済み(Phase 1)**。
 
 1. **データモデルを TS で定義**(schema-v0.4 準拠の型 + Block 型)。**実装済み(Phase 0)**
 2. **レイアウトエンジンを TS 移植**(`layout_engine_v2.py` の build_blocks → pack → render を React コンポーネント化)。まず case01 の見た目をプロトタイプと一致させる。**実装済み(Phase 0)**
@@ -44,7 +47,7 @@
 6. **JSON読込**(エディタ初期状態への流し込み)。**実装済み(Phase 0)**
 7. **LayoutConfig UI**(A3/B4/A4・マス寸8〜12mm・観点欄トグル)。**実装済み(Phase 0)**
 8. **観点別点数記入欄**の描画(解答列のレイアウト結果から導出する=unitsの射影として実装)。**実装済み(Phase 0)**
-9. **AI抽出**(オプトイン。`docs/extraction-prompt.md`)。**未着手**
+9. **AI抽出**(オプトイン。`docs/extraction-prompt.md`)。**実装済み(Phase 1)**
 10. **PDF出力**(CSS print)。一次方式=ブラウザ印刷は **実装済み(Phase 0)**。
 
 ## レイアウトエンジンの要点(プロトタイプから引き継ぐ仕様)

@@ -47,6 +47,26 @@ python3 prototype/layout_engine_v2.py eval/case01/extraction.json /tmp/out.html
 # /tmp/out.html をブラウザで開く
 ```
 
+## 使い方
+
+### AI抽出(Phase 1)
+
+問題用紙(PDF)を「PDFから自動作成」で選ぶと、`/api/extract`(Vercelサーバーレス)が
+Claude Sonnet 4.6 の2フェーズ抽出を実行し、大問・設問・解答欄タイプをエディタに自動入力します。
+AI抽出はあくまで初期値の供給で、確定はエディタで手直しして行います。デプロイ(GitHub + Vercel)と
+支出上限の設定手順は `docs/deploy.md` を参照してください。
+
+ローカルでAI抽出を使う場合は、プロジェクト直下に `.env` を作成し、Anthropic のキーを記入します
+(`.env.example` を複製)。
+
+```bash
+cp .env.example .env
+# .env に ANTHROPIC_API_KEY=sk-ant-... を記入
+```
+
+`node scripts/smoke-extract.mjs` で dev サーバー経由のライブ疎通スモークを試せます
+(キーが無ければ手順を表示して何もしません)。
+
 ## 印刷
 
 紙面の 8mm 余白はアプリ側(CSS)が持っています。ブラウザの印刷ダイアログでは
