@@ -22,6 +22,28 @@ function makeClient(responses: string[]): AnthropicLike & { calls: CreateParams[
   };
 }
 
+/** usage を返すモッククライアント(コール毎に固定の usage を付与) */
+function makeClientWithUsage(
+  responses: string[],
+  usages: Array<Record<string, number>>,
+): AnthropicLike & { calls: CreateParams[] } {
+  const calls: CreateParams[] = [];
+  let i = 0;
+  return {
+    calls,
+    messages: {
+      create: vi.fn(async (params: CreateParams) => {
+        calls.push(params);
+        const idx = Math.min(i, responses.length - 1);
+        const text = responses[idx];
+        const usage = usages[Math.min(i, usages.length - 1)];
+        i += 1;
+        return { content: [{ type: "text", text }], usage };
+      }),
+    },
+  };
+}
+
 const outline = JSON.stringify({
   meta: { title: "テスト", grade: "中3" },
   sections: [
@@ -117,6 +139,49 @@ describe("extractHandler 2フェーズフロー", () => {
     expect(doc.source!.type).toBe("base64");
     expect(doc.source!.media_type).toBe("application/pdf");
     expect(doc.cache_control).toBeTruthy();
+  });
+});
+
+describe("extractHandler usage 集約", () => {
+  it("200応答に コール毎の usage 配列が集約される(cache_read 実証用)", async () => {
+    const usages = [
+      { input_tokens: 100, cache_creation_input_tokens: 90, cache_read_input_tokens: 0, output_tokens: 20 },
+      { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 90, output_tokens: 30 },
+      { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 90, output_tokens: 40 },
+    ];
+    const client = makeClientWithUsage([outline, section1, section2], usages);
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(200);
+    const json = res.json as {
+      extraction: import("../../src/model/schema").ExtractionResult;
+      usage: Array<{
+        stage: string;
+        input_tokens: number;
+        cache_creation_input_tokens: number;
+        cache_read_input_tokens: number;
+        output_tokens: number;
+      }>;
+    };
+    expect(json.usage).toHaveLength(3);
+    // stage が付与される(phase1 + phase2 大問一/二)
+    expect(json.usage[0].stage).toBe("phase1");
+    expect(json.usage.map((u) => u.stage)).toEqual(["phase1", "phase2(大問一)", "phase2(大問二)"]);
+    // cache_read が phase2 で立っている(本番で caching が効く実証の型)
+    const totalCacheRead = json.usage.reduce((a, u) => a + u.cache_read_input_tokens, 0);
+    expect(totalCacheRead).toBe(180);
+    expect(json.usage[0].output_tokens).toBe(20);
+  });
+
+  it("usage が応答に無い場合でも 0 で埋めて 200(欠損に強い)", async () => {
+    const client = makeClient([outline, section1, section2]);
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(200);
+    const json = res.json as { usage: Array<{ input_tokens: number; cache_read_input_tokens: number }> };
+    expect(json.usage).toHaveLength(3);
+    for (const u of json.usage) {
+      expect(u.input_tokens).toBe(0);
+      expect(u.cache_read_input_tokens).toBe(0);
+    }
   });
 });
 

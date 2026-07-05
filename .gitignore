@@ -25,6 +25,9 @@ test-results
 /blob-report
 /playwright/.cache
 
+# スモークのライブ結果(生成物。sample-question.pdf は追跡)
+eval/smoke/last-result.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

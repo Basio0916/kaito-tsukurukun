@@ -12,6 +12,23 @@ export interface CreateParams {
 }
 export interface MessageResponse {
   content: Array<{ type: string; text?: string }>;
+  // 実SDKの Usage(cache_read_input_tokens 等)に構造的適合。
+  // 一部フィールドは null になりうるため寛容に受ける。
+  usage?: {
+    input_tokens?: number;
+    cache_creation_input_tokens?: number | null;
+    cache_read_input_tokens?: number | null;
+    output_tokens?: number;
+  };
+}
+
+// 200応答に含めるコール毎の usage(caching が本番で効いている実証に使う)。
+export interface CallUsage {
+  stage: string;
+  input_tokens: number;
+  cache_creation_input_tokens: number;
+  cache_read_input_tokens: number;
+  output_tokens: number;
 }
 export interface AnthropicLike {
   messages: { create(params: CreateParams): Promise<MessageResponse> };
@@ -135,17 +152,30 @@ function lenientParse(text: string): unknown | null {
   return null;
 }
 
+/** 応答の usage を CallUsage に正規化(欠損・null は 0 で埋める)。 */
+function toCallUsage(stage: string, res: MessageResponse): CallUsage {
+  const u = res.usage ?? {};
+  return {
+    stage,
+    input_tokens: u.input_tokens ?? 0,
+    cache_creation_input_tokens: u.cache_creation_input_tokens ?? 0,
+    cache_read_input_tokens: u.cache_read_input_tokens ?? 0,
+    output_tokens: u.output_tokens ?? 0,
+  };
+}
+
 /**
  * 1コール実行し、寛容パース失敗なら1回だけリトライする。
  * プレフィックス共有のため system は常に SHARED_SYSTEM、
  * コール毎に変わる指示はキャッシュ境界(document ブロック)の後ろの text に置く。
+ * パース済み結果とともに、そのコールの usage(最後の成功応答)を返す。
  */
 async function callParsed(
   client: AnthropicLike,
   stage: string,
   instruction: string,
   pdfBase64: string,
-): Promise<unknown> {
+): Promise<{ parsed: unknown; usage: CallUsage }> {
   const params: CreateParams = {
     model: MODEL_ID,
     max_tokens: MAX_TOKENS,
@@ -166,7 +196,7 @@ async function callParsed(
     const res = await client.messages.create(params);
     const text = textResponse(res);
     const parsed = lenientParse(text);
-    if (parsed !== null) return parsed;
+    if (parsed !== null) return { parsed, usage: toCallUsage(stage, res) };
     // PDF本体・APIキーはログに出さない。応答の先頭断片のみ。
     console.error(
       `extract: ${stage} のモデル応答がJSONとしてパース不能(attempt ${attempt}/2): ${text.slice(0, 200)}`,
@@ -197,7 +227,8 @@ export async function extractHandler(
 
   try {
     // ── フェーズ1: アウトライン ──────────────────────
-    const outlineRaw = await callParsed(deps.client, "phase1", PHASE1_INSTRUCTION, pdf);
+    const phase1 = await callParsed(deps.client, "phase1", PHASE1_INSTRUCTION, pdf);
+    const outlineRaw = phase1.parsed;
     const outline = outlineRaw as { sections?: unknown };
     const outlineSections = (Array.isArray(outline.sections) ? outline.sections : []).map(
       (s): OutlineSection => ({
@@ -211,7 +242,7 @@ export async function extractHandler(
     // ── フェーズ2: 大問ごとに並列(Promise.all)────────
     // phase1 の応答完了後なのでキャッシュ(system + PDF)は書き込み済み。
     // 並列の phase2 群はプレフィックスを読み取りで再利用できる。
-    const sectionResults = await Promise.all(
+    const phase2 = await Promise.all(
       outlineSections.map((s) =>
         callParsed(deps.client, `phase2(大問${s.label})`, phase2Instruction(s.label), pdf),
       ),
@@ -222,10 +253,14 @@ export async function extractHandler(
     // normalizeExtraction が各 section を補完・完全形に展開する。
     const merged: ExtractionResult = normalizeExtraction({
       meta: (outlineRaw as { meta?: unknown }).meta,
-      sections: sectionResults,
+      sections: phase2.map((r) => r.parsed),
     });
 
-    return { status: 200, json: { extraction: merged } };
+    // コール毎の usage を phase1 → phase2(大問順) で集約。
+    // cache_read_input_tokens > 0 が本番で caching が効いている実証になる。
+    const usage: CallUsage[] = [phase1.usage, ...phase2.map((r) => r.usage)];
+
+    return { status: 200, json: { extraction: merged, usage } };
   } catch (err) {
     // 詳細はサーバーログのみに記録し、クライアントには汎用500を返す
     // (APIキー・PDF本体はログに含めない)
