@@ -1,0 +1,109 @@
+import type { CSSProperties } from "react";
+import type { SheetLayout } from "../engine/layout";
+
+const INK = "#1f1d1a";
+
+type Props = {
+  layout: SheetLayout;
+  line: number;
+  toUnit?: (v: number) => string; // 既定: px
+  selectedId?: string | null;
+  onSelect?: (id: string | null) => void;
+};
+
+export function SheetView({
+  layout,
+  line,
+  toUnit = (v) => `${v}px`,
+  selectedId,
+  onSelect,
+}: Props) {
+  const u = toUnit;
+  return (
+    <div
+      id="sheet"
+      style={{
+        position: "relative",
+        width: u(layout.meta.sheetW),
+        height: u(layout.meta.sheetH),
+        background: "#fff",
+      }}
+      onClick={() => onSelect?.(null)}
+    >
+      {layout.shades.map((r, i) => (
+        <div
+          key={"sh" + i}
+          style={{
+            position: "absolute",
+            right: u(r.x),
+            top: u(r.y),
+            width: u(r.w),
+            height: u(r.h),
+            background: "#d0d0d0",
+          }}
+        />
+      ))}
+      {layout.segments.map((s, i) => (
+        <div
+          key={"sg" + i}
+          style={{
+            position: "absolute",
+            right: u(s.x),
+            top: u(s.y),
+            width: u(s.kind === "h" ? s.len : line),
+            height: u(s.kind === "v" ? s.len : line),
+            background: s.style === "solid" ? INK : "transparent",
+            borderTop:
+              s.style === "dashed" && s.kind === "h"
+                ? `${u(line)} dashed #999`
+                : undefined,
+          }}
+        />
+      ))}
+      {layout.texts.map((t, i) => (
+        <div
+          key={"tx" + i}
+          style={{
+            position: "absolute",
+            right: u(t.x),
+            top: u(t.y),
+            width: u(t.w),
+            height: u(t.h),
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            writingMode: t.vertical ? "vertical-rl" : undefined,
+            fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
+            outline: t.low ? `2px solid #c43c3c` : undefined,
+            fontSize: u(Math.round(t.h * 0.55)),
+          } as CSSProperties}
+        >
+          {t.content}
+        </div>
+      ))}
+      {layout.regions.map((r) =>
+        r.rects.map((rect, i) => (
+          <div
+            key={r.blockId + i}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect?.(r.blockId);
+            }}
+            style={{
+              position: "absolute",
+              right: u(rect.x),
+              top: u(rect.y),
+              width: u(rect.w),
+              height: u(rect.h),
+              cursor: "pointer",
+              boxShadow:
+                selectedId === r.blockId
+                  ? "0 0 0 3px rgba(155,28,28,.3)"
+                  : undefined,
+            }}
+          />
+        )),
+      )}
+    </div>
+  );
+}
