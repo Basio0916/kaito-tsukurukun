@@ -205,12 +205,19 @@ function chunkChars(b: Block, chunks: number[], ci: number, nCells: number): (st
 }
 
 // 観点表用に記録する各 unit の射影(解答列レイアウト結果を観点マスへ投影する)。
-interface UnitProj { x: number; w: number; n: number; kanten: Kanten; }
+// kanten は単一代表ではなく、その列に含まれる観点の集合(混在列は両方入る)。
+interface UnitProj { x: number; w: number; kanten: Set<Kanten>; }
 
-// unit の代表観点: col は先頭 piece のブロック、span は leaf のブロックから取る。
-function unitKanten(u: Unit): Kanten {
-  const b = u.kind === "col" ? u.pieces[0]?.q.block : u.leaf.q.block;
-  return b?.kanten ?? "knowledge";
+// unit に含まれる観点の集合。col は全 piece のブロックの和、span は leaf のブロック。
+function unitKanten(u: Unit): Set<Kanten> {
+  const set = new Set<Kanten>();
+  if (u.kind === "col") {
+    for (const p of u.pieces) if (p.q.block) set.add(p.q.block.kanten);
+  } else if (u.leaf.q.block) {
+    set.add(u.leaf.q.block.kanten);
+  }
+  if (set.size === 0) set.add("knowledge");
+  return set;
 }
 
 // 枠付き縦書きテキストボックス(タイトル・氏名欄で共用)。X は右辺、幅 w、高さ h。
@@ -246,31 +253,41 @@ function emitSectionHead(X: number, y: number, w: number, label: string, s: Scal
   return h;
 }
 
-// 観点表: 各 unit の射影から2行のマスを描く。y は全 section 共通(rubricY)。
-// 1行目のみ上線を描き、2行目は1行目の下線を共有する(所有者1つ)。
-// 代表観点が knowledge の unit は1行目のマスを網掛け。
+// 観点表: 各 unit の射影から、その列に含まれる観点だけマスを描く(疎マス)。
+// y は全 section 共通(rubricY)。row0=知技(網掛け), row1=思表(網掛けなし)。
+//   - 知識を含む列 → row0 に閉じた網掛けマス
+//   - 思考を含む列 → row1 に閉じた非網掛けマス
+//   - 混在列 → 両 row にマス(中央境界線は1本だけ)
+// 所有者ルール(下部枠切れ対策 = マスが疎になり従来の「row1底線を共有」方式が破綻するため):
+//   各マスは自分の4辺を所有する。ただし同一 unit が両 row にマスを持つとき、
+//   境界線(row0 の下辺 = row1 の上辺)は row0 のマスが所有し1本だけ描く。
+//   横方向は unit 間に unitGap があり隣接マスは別 unit なので水平共有は発生しない
+//   (各マスの左右 v 線は自分のもの)。全座標は整数。
 function emitRubric(projs: UnitProj[], rubricY: number, s: Scale, out: SheetLayout): void {
   const rh = s.rubricH;
-  const step = s.line + s.cell;
   for (const p of projs) {
-    // 縦線 k=0..n(角含む2行全高を所有)
-    for (let k = 0; k <= p.n; k++) {
-      out.segments.push({ kind: "v", x: p.x + k * step, y: rubricY, len: 2 * rh, style: "solid" });
-    }
-    // 網掛け(1行目、knowledge のみ)
-    if (p.kanten === "knowledge") {
-      for (let k = 0; k < p.n; k++) {
-        out.shades.push({ x: p.x + s.line + k * step, y: rubricY, w: s.cell, h: rh });
-      }
-    }
-  }
-  // 横線: 上線(1行目上)・共有線(1・2行目境界)・下線(2行目下)を各 unit 幅で
-  for (const p of projs) {
+    const hasK = p.kanten.has("knowledge");
+    const hasT = p.kanten.has("thinking");
     const bodyX = p.x + s.line;
     const bodyW = p.w - 2 * s.line;
-    out.segments.push({ kind: "h", x: bodyX, y: rubricY, len: bodyW, style: "solid" });
-    out.segments.push({ kind: "h", x: bodyX, y: rubricY + rh, len: bodyW, style: "solid" });
-    out.segments.push({ kind: "h", x: bodyX, y: rubricY + 2 * rh, len: bodyW, style: "solid" });
+    const vRight = p.x;            // マス右辺(unit の右辺)
+    const vLeft = p.x + p.w - s.line; // マス左辺
+    const emitCell = (row: 0 | 1, shade: boolean) => {
+      const top = rubricY + row * rh;
+      const bottom = top + rh;
+      // 上辺: row1 で同 unit が row0 も持つ場合は境界線を row0 が所有済みなので描かない
+      if (!(row === 1 && hasK)) {
+        out.segments.push({ kind: "h", x: bodyX, y: top, len: bodyW, style: "solid" });
+      }
+      // 下辺(常に自分で所有)
+      out.segments.push({ kind: "h", x: bodyX, y: bottom, len: bodyW, style: "solid" });
+      // 左右の縦線(この row の範囲だけ)
+      out.segments.push({ kind: "v", x: vRight, y: top, len: rh, style: "solid" });
+      out.segments.push({ kind: "v", x: vLeft, y: top, len: rh, style: "solid" });
+      if (shade) out.shades.push({ x: bodyX, y: top, w: bodyW, h: rh });
+    };
+    if (hasK) emitCell(0, true);
+    if (hasT) emitCell(1, false);
   }
 }
 
@@ -358,7 +375,7 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
       } else {
         emitSpan(u, x, y0, scale, out);
       }
-      secProjs.push({ x, w, n: u.kind === "col" ? 1 : u.chunks.length, kanten: unitKanten(u) });
+      secProjs.push({ x, w, kanten: unitKanten(u) });
       x += w;
       totalColumns += u.kind === "col" ? 1 : u.chunks.length;
     });

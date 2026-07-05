@@ -50,6 +50,81 @@ describe("layoutSheet 最小ケース(choice 2マス)の手計算検証", () => 
   });
 });
 
+describe("観点表(rubric)の疎なマス描画と網掛け", () => {
+  // 3列: 知識のみ / 思考のみ / 混在(2 piece・別観点) を別 section で作り、
+  // それぞれ単一 col unit になるようにする(H=21 に十分収まる小さいブロック)。
+  const rubricDoc: EditorDoc = {
+    version: 1, title: "R",
+    sections: [
+      { id: "sK", label: "一", questions: [
+        { id: "qK", label: "問一", children: [],
+          block: { ...defaultBlock(), type: "choice", count: 2, kanten: "knowledge" } },
+      ]},
+      { id: "sT", label: "二", questions: [
+        { id: "qT", label: "問二", children: [],
+          block: { ...defaultBlock(), type: "choice", count: 2, kanten: "thinking" } },
+      ]},
+      { id: "sM", label: "三", questions: [
+        { id: "qM1", label: "問三", children: [],
+          block: { ...defaultBlock(), type: "choice", count: 2, kanten: "knowledge" } },
+        { id: "qM2", label: "問四", children: [],
+          block: { ...defaultBlock(), type: "choice", count: 2, kanten: "thinking" } },
+      ]},
+    ],
+  };
+  const L = layoutSheet(rubricDoc, config, S);
+  const cellW = S.cell;
+  const rubricH = S.rubricH;
+  // 各 section は unit を1つずつ持つ。unit の右辺 x は HitRegion(col の外形 rect)から取る。
+  const xK = L.regions.find((r) => r.blockId === "qK")!.rects[0].x;
+  const xT = L.regions.find((r) => r.blockId === "qT")!.rects[0].x;
+  const xM = L.regions.find((r) => r.blockId === "qM1")!.rects[0].x;
+  // rubricY は3 unit で共通。row0 の上線 y の最小値(=rubricY)を段組みの y から求める。
+  // rubric 帯の横線は解答列域より下にあるので、それらの y の最小を rubricY とする。
+  const contentBottom = S.label + 2 + L.meta.H * S.cell; // ざっくり列域下端の下限
+  const rubricHs = L.segments.filter((s) => s.kind === "h" && s.y > contentBottom);
+  const rubricY = Math.min(...rubricHs.map((s) => s.y));
+
+  // ある unit(右辺 x, 幅 cellW)の row(0|1)に閉じた矩形マスがあるか。
+  // 上辺・下辺の h 線分と、左右の v 線分が矩形範囲を覆っていることを確認する。
+  const cellExists = (x: number, row: 0 | 1): boolean => {
+    const top = rubricY + row * rubricH;
+    const bottom = top + rubricH;
+    const bodyX = x + S.line;
+    const hasH = (y: number) =>
+      L.segments.some((s) => s.kind === "h" && s.style === "solid" && s.y === y &&
+        s.x <= bodyX && s.x + s.len >= bodyX + cellW);
+    // 左右の縦線(x=右辺, x=右辺+line+cell)がこの row の範囲を覆う
+    const hasV = (vx: number) =>
+      L.segments.some((s) => s.kind === "v" && s.style === "solid" && s.x === vx &&
+        s.y <= top && s.y + s.len >= bottom);
+    return hasH(top) && hasH(bottom) && hasV(x) && hasV(x + S.line + S.cell);
+  };
+  const shadeAt = (x: number, row: 0 | 1): boolean => {
+    const top = rubricY + row * rubricH;
+    return L.shades.some((r) => Math.abs(r.x - (x + S.line)) < 1 && Math.abs(r.y - top) < 1);
+  };
+
+  it("row0(知技)は知識を含む列(K・混在)だけに閉じた網掛けマスを出す", () => {
+    expect(cellExists(xK, 0)).toBe(true);
+    expect(cellExists(xM, 0)).toBe(true);
+    expect(cellExists(xT, 0)).toBe(false); // 思考のみは row0 マスなし
+    expect(shadeAt(xK, 0)).toBe(true);
+    expect(shadeAt(xM, 0)).toBe(true);
+  });
+  it("row1(思表)は思考を含む列(T・混在)だけに閉じた非網掛けマスを出す", () => {
+    expect(cellExists(xT, 1)).toBe(true);
+    expect(cellExists(xM, 1)).toBe(true);
+    expect(cellExists(xK, 1)).toBe(false); // 知識のみは row1 マスなし
+    expect(shadeAt(xT, 1)).toBe(false);
+    expect(shadeAt(xM, 1)).toBe(false);
+  });
+  it("線分の重複がない(疎マス化後も所有者は1つ)", () => {
+    const keys = L.segments.map((s) => `${s.kind}:${s.x}:${s.y}:${s.len}:${s.style}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
 describe("layoutSheet 不変条件(case01)", () => {
   const doc = importExtraction(case01 as unknown as ExtractionResult);
   const L = layoutSheet(doc, config, S);
