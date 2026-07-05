@@ -120,6 +120,59 @@ describe("extractHandler 2フェーズフロー", () => {
   });
 });
 
+describe("extractHandler prompt caching のプレフィックス共有構造", () => {
+  // キャッシュはレンダリング順 tools→system→messages の左から右のプレフィックス一致。
+  // 全コールで system がバイト同一 + 固定PDFが user content 先頭 + 可変指示が末尾でないと
+  // キャッシュは一度も読まれない。「cache_controlが存在する」だけでは構造の逆転を
+  // 捕まえられないため、プレフィックス共有の構造自体をここでピン留めする。
+  type ContentBlock = {
+    type: string;
+    text?: string;
+    source?: { type: string; media_type: string };
+    cache_control?: unknown;
+  };
+
+  async function captureCalls() {
+    const client = makeClient([outline, section1, section2]);
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(200);
+    expect(client.calls).toHaveLength(3);
+    return client.calls;
+  }
+
+  it("system は全コール(phase1 + 全phase2)で深い等価", async () => {
+    const calls = await captureCalls();
+    for (const call of calls.slice(1)) {
+      expect(call.system).toEqual(calls[0].system);
+    }
+  });
+
+  it("user content の先頭ブロックが document で cache_control 付き", async () => {
+    const calls = await captureCalls();
+    for (const call of calls) {
+      const content = call.messages[0].content as ContentBlock[];
+      expect(content[0].type).toBe("document");
+      expect(content[0].source!.media_type).toBe("application/pdf");
+      expect(content[0].cache_control).toBeTruthy();
+    }
+  });
+
+  it("コール毎に変わる指示は末尾の text ブロック(キャッシュ境界の後ろ・cache_control 無し)", async () => {
+    const calls = await captureCalls();
+    const tails = calls.map((call) => {
+      const content = call.messages[0].content as ContentBlock[];
+      const tail = content[content.length - 1];
+      expect(tail.type).toBe("text");
+      expect(tail.cache_control).toBeUndefined();
+      return tail.text!;
+    });
+    // phase1 と phase2 で指示が異なり、phase2 は対象の大問ラベルを含む
+    expect(tails[0]).not.toBe(tails[1]);
+    expect(tails[1]).toContain("大問一");
+    expect(tails[2]).toContain("大問二");
+  });
+});
+
 describe("extractHandler 寛容パース", () => {
   it("コードフェンス付き応答を除去してパースする", async () => {
     const fenced = "```json\n" + outline + "\n```";
@@ -155,22 +208,37 @@ describe("extractHandler パース失敗時のリトライ", () => {
     expect(res.status).toBe(200);
   });
 
-  it("リトライしても JSON でない → 500", async () => {
-    const client = makeClient(["これはJSONではありません"]);
-    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
-    expect(res.status).toBe(500);
-    expect(res.json).toEqual({ error: "抽出に失敗しました" });
+  it("リトライしても JSON でない → 500 + サーバーログに失敗理由(応答の先頭断片)", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const client = makeClient(["これはJSONではありません"]);
+      const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+      expect(res.status).toBe(500);
+      expect(res.json).toEqual({ error: "抽出に失敗しました" });
+      // パース失敗の詳細(直近応答の断片)がログされている
+      const logged = errorSpy.mock.calls.flat().map(String).join(" ");
+      expect(logged).toContain("これはJSONではありません");
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
-  it("クライアントが例外を投げる → 500", async () => {
-    const client: AnthropicLike = {
-      messages: {
-        create: vi.fn(async () => {
-          throw new Error("upstream boom");
-        }),
-      },
-    };
-    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
-    expect(res.status).toBe(500);
+  it("クライアントが例外を投げる → 500 + サーバーログに例外を記録", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const client: AnthropicLike = {
+        messages: {
+          create: vi.fn(async () => {
+            throw new Error("upstream boom");
+          }),
+        },
+      };
+      const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+      expect(res.status).toBe(500);
+      const logged = errorSpy.mock.calls.flat().map(String).join(" ");
+      expect(logged).toContain("upstream boom");
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

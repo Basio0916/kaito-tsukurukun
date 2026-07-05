@@ -21,6 +21,12 @@ export interface AnthropicLike {
 //   モデルID     : "claude-sonnet-4-6"(検証機の Sonnet 4.6。日付サフィックス無し)
 //   PDFブロック  : { type:"document", source:{ type:"base64", media_type:"application/pdf", data } }
 //   caching      : cache_control:{ type:"ephemeral" } を document ブロックと system text に付与
+//
+// キャッシュはレンダリング順 tools→system→messages の左から右のプレフィックス一致。
+// したがって全コール(phase1 + 全phase2)で
+//   system(バイト同一・共通) → PDF document(user content 先頭) → 可変指示(末尾 text)
+// の順に固定し、cache_control は system 末尾と document ブロックに置く。
+// コール毎に変わる指示は必ずキャッシュ境界より後ろに置く。
 const MODEL_ID = "claude-sonnet-4-6";
 const MAX_TOKENS = 8000;
 const MAX_PDF_BYTES = 3 * 1024 * 1024;
@@ -49,22 +55,17 @@ interface AnswerField {
   confidence: number;            // 0-1
 }`;
 
-const PHASE1_SYSTEM = `あなたは中学国語の定期テスト問題用紙を解析するシステムです。
-この問題用紙の全体構成だけを把握し、次の形式の最小JSONのみを出力してください(コードフェンス・説明禁止)。
+// 共通システムプロンプト(全コールでバイト同一 — プレフィックスキャッシュの前提)。
+// extraction-prompt.md のフェーズ2正文から、コール間で変わる部分(対象大問の指定)だけを
+// user 側の指示に移し、役割説明 + 型定義 + 抽出ルールをここに集約した。
+// フェーズ1でも矛盾しないよう、抽出ルールは「詳細を抽出する際」の規範として同居させている。
+const SHARED_SYSTEM = `あなたは中学国語の定期テスト問題用紙を解析し、解答用紙生成のための論理構造を抽出するシステムです。
+添付の問題用紙(PDF)について、この後の指示で求められた範囲のJSONのみを出力してください。
 
-{"meta":{"title":string|null,"grade":string|null},"sections":[{"label":string,"passageType":string|null}]}
-
-- label は大問番号を原文の表記(漢数字等)のまま
-- passageType は "評論・説明文"|"小説・随筆"|"詩歌"|"古文"|"漢文"|"言語知識"|null
-- 設問の詳細はこの段階では不要`;
-
-function phase2System(label: string): string {
-  return `あなたは中学国語の定期テスト問題用紙を解析し、解答用紙生成のための論理構造を抽出するシステムです。
-この問題用紙のうち「大問${label}」だけを対象に、以下の型に準拠した Section オブジェクト1個のJSONを出力してください。他の大問は無視してください。
-
+Section の型定義:
 ${SCHEMA_DEF}
 
-抽出ルール:
+抽出ルール(設問の詳細を抽出する際に適用):
 - 問題文に明記された情報のみを抽出する。推測でフィールドを埋めない
 - 字数指定(「三十字以内」等)は charLimit に変換。「程度」は approximate: true
 - 「最初と最後の◯字を抜き出せ」型は extractionFormat.style = "endpoints"
@@ -73,6 +74,19 @@ ${SCHEMA_DEF}
 - 自信がない箇所は confidence を下げる(0.7未満は要人間確認)
 - 出力は整形なしの最小JSON。null・空配列・既定値フィールドは省略する
 - マークダウンのコードフェンスや説明文は一切含めない`;
+
+// フェーズ1の指示(extraction-prompt.md フェーズ1正文から、共通systemへ移した役割行を除く逐語)
+const PHASE1_INSTRUCTION = `この問題用紙の全体構成だけを把握し、次の形式の最小JSONのみを出力してください(コードフェンス・説明禁止)。
+
+{"meta":{"title":string|null,"grade":string|null},"sections":[{"label":string,"passageType":string|null}]}
+
+- label は大問番号を原文の表記(漢数字等)のまま
+- passageType は "評論・説明文"|"小説・随筆"|"詩歌"|"古文"|"漢文"|"言語知識"|null
+- 設問の詳細はこの段階では不要`;
+
+// フェーズ2の指示(型定義・抽出ルールは共通systemに集約済み。可変なのは対象大問のみ)
+function phase2Instruction(label: string): string {
+  return `この問題用紙のうち「大問${label}」だけを対象に、システムプロンプトの型定義に準拠した Section オブジェクト1個のJSONを出力してください。他の大問は無視してください。`;
 }
 
 const isBase64 = (s: string): boolean =>
@@ -121,24 +135,44 @@ function lenientParse(text: string): unknown | null {
   return null;
 }
 
-/** 1コール実行し、寛容パース失敗なら1回だけリトライする。 */
+/**
+ * 1コール実行し、寛容パース失敗なら1回だけリトライする。
+ * プレフィックス共有のため system は常に SHARED_SYSTEM、
+ * コール毎に変わる指示はキャッシュ境界(document ブロック)の後ろの text に置く。
+ */
 async function callParsed(
   client: AnthropicLike,
-  system: string,
+  stage: string,
+  instruction: string,
   pdfBase64: string,
 ): Promise<unknown> {
   const params: CreateParams = {
     model: MODEL_ID,
     max_tokens: MAX_TOKENS,
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: [pdfDocumentBlock(pdfBase64)] }],
+    system: [
+      { type: "text", text: SHARED_SYSTEM, cache_control: { type: "ephemeral" } },
+    ],
+    messages: [
+      {
+        role: "user",
+        content: [
+          pdfDocumentBlock(pdfBase64),
+          { type: "text", text: instruction },
+        ],
+      },
+    ],
   };
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
     const res = await client.messages.create(params);
-    const parsed = lenientParse(textResponse(res));
+    const text = textResponse(res);
+    const parsed = lenientParse(text);
     if (parsed !== null) return parsed;
+    // PDF本体・APIキーはログに出さない。応答の先頭断片のみ。
+    console.error(
+      `extract: ${stage} のモデル応答がJSONとしてパース不能(attempt ${attempt}/2): ${text.slice(0, 200)}`,
+    );
   }
-  throw new Error("model response was not parseable JSON");
+  throw new Error(`${stage}: model response was not parseable JSON after retry`);
 }
 
 interface OutlineSection {
@@ -163,7 +197,7 @@ export async function extractHandler(
 
   try {
     // ── フェーズ1: アウトライン ──────────────────────
-    const outlineRaw = await callParsed(deps.client, PHASE1_SYSTEM, pdf);
+    const outlineRaw = await callParsed(deps.client, "phase1", PHASE1_INSTRUCTION, pdf);
     const outline = outlineRaw as { sections?: unknown };
     const outlineSections = (Array.isArray(outline.sections) ? outline.sections : []).map(
       (s): OutlineSection => ({
@@ -175,8 +209,12 @@ export async function extractHandler(
     );
 
     // ── フェーズ2: 大問ごとに並列(Promise.all)────────
+    // phase1 の応答完了後なのでキャッシュ(system + PDF)は書き込み済み。
+    // 並列の phase2 群はプレフィックスを読み取りで再利用できる。
     const sectionResults = await Promise.all(
-      outlineSections.map((s) => callParsed(deps.client, phase2System(s.label), pdf)),
+      outlineSections.map((s) =>
+        callParsed(deps.client, `phase2(大問${s.label})`, phase2Instruction(s.label), pdf),
+      ),
     );
 
     // meta はフェーズ1由来、sections はフェーズ2由来。
@@ -188,8 +226,10 @@ export async function extractHandler(
     });
 
     return { status: 200, json: { extraction: merged } };
-  } catch {
-    // 上流エラー・パース不能は詳細をサーバーログに委ね、汎用500を返す
+  } catch (err) {
+    // 詳細はサーバーログのみに記録し、クライアントには汎用500を返す
+    // (APIキー・PDF本体はログに含めない)
+    console.error("extract: 抽出に失敗しました:", err);
     return { status: 500, json: { error: "抽出に失敗しました" } };
   }
 }
