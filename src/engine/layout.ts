@@ -489,28 +489,38 @@ function emitFurnitureRight(
   // s.cell*6 では実タイトル(十数文字)が縦書きで2列目に折り返してクリップしていた。
   emitVBox(titleX, 0, s.titleW, contentH, title, "title", s, out, false);
 
-  // 氏名欄: 枠付き縦書き。高さは列高の約72%(視覚的に大問一の④の下端あたり)。
-  // ラベル間の記入スペースは固定幅で確保し、余りはすべて氏名の下(名前の記入域)に回す:
-  //   三年 → [1.5文字分] → 組 → [3文字分] → 号 → 氏名 → [残り全部=名前]
-  // 号を「三十三」のように漢字で書く生徒がいるため号の前は3文字分。1文字分 = cell(マス寸)。
-  // 計ボックス上端(rubricY − cell*1.8 + line)は超えない(横に重なる領域があるため)。
+  // 氏名欄: 枠付き縦書き。各記入スペースは文字数換算の固定幅(1文字分 = cell):
+  //   三年 → [組:1文字] → 組 → [号:2文字] → 号 → 氏名 → [氏名:5文字(固定)]
+  // 号を2文字ぶん取るのは「三十三」等2桁を書く生徒がいるため。氏名は5文字で固定
+  // (以前は残り全部を充てていたが、記入欄のサイズは他と同様に固定でよいとのフィードバックで変更)。
+  // 高さは各パーツの合計から自然に決まる(72%等の目標値は使わない)。
   const c = s.cell;
+  const TOP_PAD = 0.2;
+  const LABEL_2CHAR = 2.0; // ラベル高さはフォント実寸(w*0.38+字間0.4em)から: 2文字=2.0c/1文字=1.0c
+  const LABEL_1CHAR = 1.0; // (不足すると縦書きが2列に折り返す)
+  const GAP_KUMI = 1.0;    // 組: 記入1文字分
+  const GAP_GOU = 2.0;     // 号: 記入2文字分
+  const GAP_BEFORE_NAME = 0.5;
+  const NAME_ENTRY = 5.0;  // 氏名: 記入5文字分(固定)
+  const yThreeYear = TOP_PAD;
+  const yKumi = yThreeYear + LABEL_2CHAR + GAP_KUMI;
+  const yGou = yKumi + LABEL_1CHAR + GAP_GOU;
+  const yName = yGou + LABEL_1CHAR + GAP_BEFORE_NAME;
+  const yNameEntryEnd = yName + LABEL_2CHAR + NAME_ENTRY;
   const totTop = rubricY - Math.round(c * 1.8) + s.line;
   const nameH = config.showRubricBoxes
-    ? Math.min(Math.round(deriveH(config) * c * 0.72), totTop + s.line)
-    : Math.round(deriveH(config) * c * 0.72);
+    ? Math.min(Math.round(yNameEntryEnd * c), totTop + s.line)
+    : Math.round(yNameEntryEnd * c);
   out.segments.push({ kind: "v", x: nameX, y: 0, len: nameH, style: "solid" });
   out.segments.push({ kind: "v", x: nameX + s.nameW - s.line, y: 0, len: nameH, style: "solid" });
   out.segments.push({ kind: "h", x: nameX, y: 0, len: s.nameW, style: "solid" });
   out.segments.push({ kind: "h", x: nameX, y: nameH - s.line, len: s.nameW, style: "solid" });
   // 上からの絶対配置(単位: cell)。[ラベル文字列, 開始y, ラベル高さ]
-  // ラベル高さはフォント実寸(w*0.38 + 字間0.4em ≈ 0.85c/字)から: 2文字=2.0c / 1文字=1.0c
-  // (不足すると縦書きが2列に折り返す)。
   const nameLabels: Array<[string, number, number]> = [
-    ["三年", 0.2, 2.0],
-    ["組", 0.2 + 2.0 + 1.5, 1.0],           // 三年の下に1.5文字分の記入スペース
-    ["号", 0.2 + 2.0 + 1.5 + 1.0 + 3, 1.0], // 組の下に3文字分の記入スペース
-    ["氏名", 0.2 + 2.0 + 1.5 + 1.0 + 3 + 1.0 + 0.5, 2.0], // 号の直下(小さめの間)。以降は名前の記入域
+    ["三年", yThreeYear, LABEL_2CHAR],
+    ["組", yKumi, LABEL_1CHAR],
+    ["号", yGou, LABEL_1CHAR],
+    ["氏名", yName, LABEL_2CHAR],
   ];
   for (const [text, at, span] of nameLabels) {
     out.texts.push({

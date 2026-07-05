@@ -456,6 +456,13 @@ exports[`layoutSheet 不変条件(case01) > スナップショット(全線分�
     },
     {
       "kind": "h",
+      "len": 16,
+      "style": "solid",
+      "x": 12,
+      "y": 146,
+    },
+    {
+      "kind": "h",
       "len": 12,
       "style": "solid",
       "x": 72,
@@ -967,13 +974,6 @@ exports[`layoutSheet 不変条件(case01) > スナップショット(全線分�
     },
     {
       "kind": "h",
-      "len": 16,
-      "style": "solid",
-      "x": 12,
-      "y": 150,
-    },
-    {
-      "kind": "h",
       "len": 24,
       "style": "solid",
       "x": 0,
@@ -1436,14 +1436,14 @@ exports[`layoutSheet 不変条件(case01) > スナップショット(全線分�
     },
     {
       "kind": "v",
-      "len": 151,
+      "len": 147,
       "style": "solid",
       "x": 12,
       "y": 0,
     },
     {
       "kind": "v",
-      "len": 151,
+      "len": 147,
       "style": "solid",
       "x": 27,
       "y": 0,
@@ -5039,7 +5039,7 @@ exports[`layoutSheet 不変条件(case01) > スナップショット(全線分�
       "vertical": true,
       "w": 14,
       "x": 13,
-      "y": 37,
+      "y": 32,
     },
     {
       "content": "号",
@@ -5048,7 +5048,7 @@ exports[`layoutSheet 不変条件(case01) > スナップショット(全線分�
       "vertical": true,
       "w": 14,
       "x": 13,
-      "y": 77,
+      "y": 62,
     },
     {
       "content": "氏名",
@@ -5057,7 +5057,7 @@ exports[`layoutSheet 不変条件(case01) > スナップショット(全線分�
       "vertical": true,
       "w": 14,
       "x": 13,
-      "y": 92,
+      "y": 77,
     },
     {
       "content": "計",
