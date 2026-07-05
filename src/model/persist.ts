@@ -1,6 +1,7 @@
 import type { EditorDoc } from "./types";
 
-const KEY = "toan:doc";
+const KEY = "kaito-tsukurukun:doc";
+const LEGACY_KEY = "toan:doc"; // 旧称時代の保存データ(読み込みのみフォールバック)
 
 export const exportJson = (d: EditorDoc): string => JSON.stringify(d, null, 1);
 
@@ -22,7 +23,7 @@ export function saveLocal(doc: EditorDoc): void {
 
 export function loadLocal(): EditorDoc | null {
   try {
-    const text = localStorage.getItem(KEY);
+    const text = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
     return text ? parseJson(text) : null;
   } catch {
     return null;

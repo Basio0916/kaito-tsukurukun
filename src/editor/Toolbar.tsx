@@ -63,7 +63,7 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `toan-${doc.title}.json`;
+    a.download = `kaito-tsukurukun-${doc.title}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

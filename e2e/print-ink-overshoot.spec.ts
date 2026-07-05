@@ -30,7 +30,7 @@ test("case01 印刷PDF: 被覆マップ外に dark 画素が無い(罫線はみ�
   await page.emulateMedia({ media: "print" });
   await page.locator(".print-sheet #sheet").waitFor();
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "toan-overshoot-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tsukurukun-overshoot-"));
   const pdfPath = path.join(tmp, "sheet.pdf");
   await page.pdf({ path: pdfPath, preferCSSPageSize: true, printBackground: false });
   // 1 device-px の突き出しは低解像度(sips 72dpi ≈ 2.8px/mm)では潰れて見えない

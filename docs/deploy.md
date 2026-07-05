@@ -1,14 +1,14 @@
-# デプロイ手順書(トアン / Phase 1)
+# デプロイ手順書(解答用紙つくるくん / Phase 1)
 
-このドキュメントは、トアンを GitHub + Vercel で公開し、AI抽出(`/api/extract`)を
+このドキュメントは、解答用紙つくるくんを GitHub + Vercel で公開し、AI抽出(`/api/extract`)を
 動かすまでの手順をまとめたもの。Vercel の Import と Anthropic の支出上限設定は
 エージェントでは実行できないユーザー作業のため、ここに手順として残す。
 
 ## 前提
 
 - Node は 24 系(ローカル検証・ビルドともに)。
-- リポジトリは Basio0916 アカウントの **private** で作る想定。
-- 現在は `feature/phase1` ブランチで作業中。**push は `main` にマージした後**に行う。
+- リポジトリは Basio0916 アカウントの **private** で作る想定(リポジトリ名 `kaito-tsukurukun`)。
+- Phase 1 は `main` にマージ済み。push は `main` をそのまま行う。
 - APIキー `ANTHROPIC_API_KEY` は **サーバー環境変数のみ**に置く。コード・リポジトリ・
   クライアントに一切含めない(`VITE_` プレフィックスも付けない)。
 - `vercel.json` は `api/extract.ts` の `maxDuration` を 60 秒に設定済み。
@@ -31,19 +31,19 @@ gh auth login
 gh auth status
 
 # private リポジトリを作成し、現在のリポジトリを push
-gh repo create Basio0916/toan --private --source=. --push
+gh repo create Basio0916/kaito-tsukurukun --private --source=. --push
 ```
 
 ### 方法2: Web UI
 
-1. github.com にログインし、private リポジトリ `toan` を作成する(README等の初期化は無しでよい)。
+1. github.com にログインし、private リポジトリ `kaito-tsukurukun` を作成する(README等の初期化は無しでよい)。
 2. ローカルで remote を追加する(SSH か HTTPS のどちらか)。
 
    ```bash
    # SSH
-   git remote add origin git@github.com:Basio0916/toan.git
+   git remote add origin git@github.com:Basio0916/kaito-tsukurukun.git
    # または HTTPS
-   git remote add origin https://github.com/Basio0916/toan.git
+   git remote add origin https://github.com/Basio0916/kaito-tsukurukun.git
    ```
 
 3. `main` を push する。
@@ -52,13 +52,13 @@ gh repo create Basio0916/toan --private --source=. --push
    git push -u origin main
    ```
 
-いずれも **`feature/phase1` を `main` にマージした後**に行う(現在は Phase 1 作業ブランチ)。
+いずれも `main` ブランチを push する(Phase 1 はマージ済み)。
 
 ---
 
 ## ② Vercel へ Import
 
-1. Vercel にログインし、**Add New… → Project** から GitHub の `Basio0916/toan` を Import する。
+1. Vercel にログインし、**Add New… → Project** から GitHub の `Basio0916/kaito-tsukurukun` を Import する。
 2. **Framework Preset** は `Vite` が自動検出される(そのままでよい)。
 3. **Root Directory** はリポジトリ直下(変更不要)。
 4. **Build & Output** はデフォルトのまま(`vite build` / `dist`)。追加設定は不要。
@@ -86,7 +86,7 @@ Vercel プロジェクトの **Settings → Environment Variables** で登録す
 
 キーを個別の Workspace に紐付け、その Workspace に月額の上限をかける。
 
-1. Anthropic コンソール → **Settings → Workspaces** で Workspace を新規作成する(例: `toan`)。
+1. Anthropic コンソール → **Settings → Workspaces** で Workspace を新規作成する(例: `kaito-tsukurukun`)。
 2. **API Keys** で ③ に使うキーをその Workspace に紐付ける(既存キーは Workspace 移動、
    または Workspace 内で新規発行)。
 3. Workspace の **Spend limit(支出上限)** を設定する。
@@ -97,7 +97,7 @@ Vercel プロジェクトの **Settings → Environment Variables** で登録す
 
 ## ⑤ デプロイ後の動作確認チェックリスト
 
-本番URL(Vercel が払い出す `https://toan-***.vercel.app` 等)で確認する。
+本番URL(Vercel が払い出す `https://kaito-tsukurukun-***.vercel.app` 等)で確認する。
 
 - [ ] トップでエディタ(作成画面)が表示される。
 - [ ] 「PDFから自動作成」で `eval/smoke/sample-question.pdf` を選び、抽出が走る。

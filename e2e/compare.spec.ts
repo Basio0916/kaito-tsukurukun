@@ -16,7 +16,7 @@ test("case01 とお手本の並置画像を生成する", async ({ page }) => {
     .toString("base64")}`;
   await page.setContent(`
     <div style="display:flex;flex-direction:column;gap:8px;background:#ddd;padding:8px">
-      <div>上: トアン / 下: お手本(teacher-made)</div>
+      <div>上: 解答用紙つくるくん / 下: お手本(teacher-made)</div>
       <img src="${ours}" style="width:1200px"/>
       <img src="${theirs}" style="width:1200px"/>
     </div>`);

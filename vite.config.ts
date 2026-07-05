@@ -10,7 +10,7 @@ import type { AnthropicLike } from './src/server/extractHandler'
 // dotenv と handler は動的 import にし、build のグラフに乗せない。
 function devExtractApi(): PluginOption {
   return {
-    name: 'toan-dev-extract-api',
+    name: 'kaito-tsukurukun-dev-extract-api',
     apply: 'serve',
     async configureServer(server) {
       // .env を読む(dotenv は devDependency。本番には持ち込まない)

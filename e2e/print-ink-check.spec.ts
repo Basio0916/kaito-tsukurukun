@@ -25,7 +25,7 @@ test("case01 印刷PDF: エンジンの全実線が紙面に描画され、最�
   await page.emulateMedia({ media: "print" });
   await page.locator(".print-sheet #sheet").waitFor();
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "toan-print-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tsukurukun-print-"));
   const pdfPath = path.join(tmp, "sheet.pdf");
   const pngPath = path.join(tmp, "sheet.png");
   await page.pdf({
