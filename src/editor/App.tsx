@@ -6,13 +6,31 @@ import { findQ, newId } from "../model/tree";
 import { layoutSheet } from "../engine/layout";
 import { printScale, PX_PER_MM, DIMS } from "../engine/scale";
 import { importExtraction } from "../model/importExtraction";
+import type { ExtractionResult } from "../model/schema";
 import { loadLocal, saveLocal } from "../model/persist";
 import { SheetView } from "../render/SheetView";
 import { PrintSheet } from "../render/PrintSheet";
 import { Toolbar } from "./Toolbar";
 import { TreePane } from "./TreePane";
 import { DetailPane } from "./DetailPane";
-import case01 from "../../eval/case01/extraction.json";
+
+// PDF送信前のクライアント側サイズ上限(サーバーと同じ3MB)。無駄な送信を避ける。
+const MAX_PDF_BYTES = 3 * 1024 * 1024;
+// AI抽出のオプトイン確認文言(要件: AI抽出は明示同意)。
+const OPT_IN_CONFIRM =
+  "選択したPDFをAI解析のため外部(Anthropic API)に送信します。現在の編集内容は置き換えられます。よろしいですか?";
+
+// File を data:プレフィックスなしの base64 に変換する。
+const toBase64 = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      resolve(result.slice(result.indexOf(",") + 1));
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 
 // 表示ズームのクランプ(0.5〜2.0、0.1刻み)。ズームのロジックは App に集約する。
 const clampZoom = (z: number) => Math.min(2, Math.max(0.5, Math.round(z * 10) / 10));
@@ -132,13 +150,42 @@ export default function App() {
     dispatch({ type: "addBreak", sectionIndex: si });
   };
 
-  // 「PDFから自動作成」: AI 未接続のため case01 を importExtraction → loadDoc。mock の 1.2s running 演出を踏襲。
-  const runAI = () => {
+  // 「PDFから自動作成」: 選択されたPDFを /api/extract に送り、抽出結果を importExtraction → loadDoc。
+  // オプトイン確認 → クライアント側サイズ事前チェック → base64化 → POST → ステータス別エラー処理。
+  const runAI = (file: File) => {
+    if (!window.confirm(OPT_IN_CONFIRM)) return;
+    if (file.size > MAX_PDF_BYTES) {
+      window.alert("PDFが大きすぎます(上限3MB)");
+      return;
+    }
     setAiState("running");
-    setTimeout(() => {
-      dispatch({ type: "loadDoc", doc: importExtraction(case01 as never) });
-      setAiState("done");
-    }, 1200);
+    toBase64(file)
+      .then((pdf) =>
+        fetch("/api/extract", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pdf, filename: file.name }),
+        }),
+      )
+      .then(async (res) => {
+        if (!res.ok) {
+          let message = "抽出に失敗しました。";
+          if (res.status === 413) {
+            message = "PDFが大きすぎます(上限3MB)";
+          } else {
+            const body = (await res.json().catch(() => null)) as { error?: string } | null;
+            if (body?.error) message = body.error;
+          }
+          throw new Error(message);
+        }
+        const body = (await res.json()) as { extraction: ExtractionResult };
+        dispatch({ type: "loadDoc", doc: importExtraction(body.extraction) });
+        setAiState("done");
+      })
+      .catch((err: unknown) => {
+        setAiState("idle");
+        window.alert(err instanceof Error ? err.message : "抽出に失敗しました。");
+      });
   };
 
   return (

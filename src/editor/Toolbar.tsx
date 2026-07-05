@@ -18,7 +18,7 @@ type Props = {
   config: LayoutConfig;
   onConfig: (patch: Partial<LayoutConfig>) => void;
   aiState: "idle" | "running" | "done";
-  onRunAI: () => void;
+  onRunAI: (file: File) => void;
   doc: EditorDoc;
   onLoadDoc: (doc: EditorDoc) => void;
   onPrint: () => void;
@@ -50,6 +50,13 @@ const ioBtn = {
 
 export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, doc, onLoadDoc, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const pdfRef = useRef<HTMLInputElement>(null);
+
+  const onPickPdf = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // 同一ファイルの再選択を可能にする
+    if (file) onRunAI(file);
+  };
 
   const onExport = () => {
     const blob = new Blob([exportJson(doc)], { type: "application/json" });
@@ -165,7 +172,7 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
         </button>
       </div>
       <button
-        onClick={onRunAI}
+        onClick={() => pdfRef.current?.click()}
         disabled={aiState === "running"}
         style={{
           background: aiState === "running" ? "#c9a5a5" : "#9b1c1c",
@@ -180,6 +187,13 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
       >
         {aiState === "running" ? "抽出中…" : "PDFから自動作成"}
       </button>
+      <input
+        ref={pdfRef}
+        type="file"
+        accept="application/pdf"
+        onChange={onPickPdf}
+        style={{ display: "none" }}
+      />
       <button style={ioBtn} onClick={onExport}>
         書き出し
       </button>
