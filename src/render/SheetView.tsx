@@ -9,6 +9,7 @@ type Props = {
   toUnit?: (v: number) => string; // 既定: px
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
+  showLow?: boolean; // 低信頼の赤枠を出すか(既定true)。印刷では編集補助なので false
 };
 
 export function SheetView({
@@ -17,6 +18,7 @@ export function SheetView({
   toUnit = (v) => `${v}px`,
   selectedId,
   onSelect,
+  showLow = true,
 }: Props) {
   const u = toUnit;
   return (
@@ -74,7 +76,7 @@ export function SheetView({
             justifyContent: t.vertical ? "flex-start" : "center",
             writingMode: t.vertical ? "vertical-rl" : undefined,
             fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
-            outline: t.low ? `2px solid #c43c3c` : undefined,
+            outline: showLow && t.low ? `2px solid #c43c3c` : undefined,
             fontSize: u(Math.round((t.vertical ? t.w * 0.6 : t.h * 0.55))),
           } as CSSProperties}
         >

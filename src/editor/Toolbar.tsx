@@ -21,6 +21,7 @@ type Props = {
   onRunAI: () => void;
   doc: EditorDoc;
   onLoadDoc: (doc: EditorDoc) => void;
+  onPrint: () => void;
 };
 
 const ioBtn = {
@@ -32,7 +33,7 @@ const ioBtn = {
   cursor: "pointer",
 } as const;
 
-export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, doc, onLoadDoc }: Props) {
+export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, doc, onLoadDoc, onPrint }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const onExport = () => {
@@ -153,7 +154,7 @@ export function Toolbar({ title, onTitle, config, onConfig, aiState, onRunAI, do
         onChange={onImport}
         style={{ display: "none" }}
       />
-      <button style={ioBtn}>印刷</button>
+      <button style={ioBtn} onClick={onPrint}>印刷</button>
     </div>
   );
 }

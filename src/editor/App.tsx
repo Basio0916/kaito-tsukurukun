@@ -8,6 +8,7 @@ import { screenScale } from "../engine/scale";
 import { importExtraction } from "../model/importExtraction";
 import { loadLocal, saveLocal } from "../model/persist";
 import { SheetView } from "../render/SheetView";
+import { PrintSheet } from "../render/PrintSheet";
 import { Toolbar } from "./Toolbar";
 import { TreePane } from "./TreePane";
 import { DetailPane } from "./DetailPane";
@@ -106,7 +107,9 @@ export default function App() {
   };
 
   return (
+    <>
     <div
+      className="editor-chrome"
       style={{
         height: "100vh",
         display: "flex",
@@ -125,6 +128,7 @@ export default function App() {
         onRunAI={runAI}
         doc={doc}
         onLoadDoc={(d) => dispatch({ type: "loadDoc", doc: d })}
+        onPrint={() => window.print()}
       />
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
@@ -193,5 +197,7 @@ export default function App() {
         />
       </div>
     </div>
+    <PrintSheet doc={doc} config={config} />
+    </>
   );
 }
