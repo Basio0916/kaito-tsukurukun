@@ -541,14 +541,19 @@ function emitFurnitureRight(
     });
   }
 
-  if (config.showRubricBoxes) {
-    // 計ボックス: タイトル列の下端(観点表上端に接する)、幅 cell*2.4・高さ cell*1.8
-    // (整数丸め)、枠付き。底枠線を rubricY に一致させ、観点表の上線と y を共有する
-    // (観点表の band に余計な y 水準を持ち込まない = 所有者1つの精神)。
+  // 計ボックス: 幅 cell*2.4・高さ cell*1.8(整数丸め)、枠付き。観点欄の有無に
+  // かかわらず常に描く(F19)。底辺のアンカーだけ切り替える:
+  //   - 観点ON: タイトル列の下端=観点表上端(rubricY)。底枠線を rubricY に一致させ、
+  //     観点表の上線と y を共有する(観点表の band に余計な y 水準を持ち込まない)。
+  //   - 観点OFF: 観点表が無いので、タイトル列(=解答列域)の下端 contentH に底辺を
+  //     合わせる。底枠線を contentH に一致させる(お手本と同様に右下へ置く)。
+  {
     const totW = Math.round(s.cell * 2.4);
     const totH = Math.round(s.cell * 1.8);
     const totX = titleX;
-    const totY = rubricY - totH + s.line;
+    // 底枠線 y = totY + totH - line を、ON は rubricY・OFF は contentH に合わせる。
+    const totBottom = config.showRubricBoxes ? rubricY : contentH;
+    const totY = totBottom - totH + s.line;
     // 独立ボックス。上下枠は全幅で両角を直交重ねする(Item A)。
     out.segments.push({ kind: "v", x: totX, y: totY, len: totH, style: "solid" });
     out.segments.push({ kind: "v", x: totX + totW - s.line, y: totY, len: totH, style: "solid" });
@@ -563,7 +568,9 @@ function emitFurnitureRight(
       x: innerX(totX, s) + innerW(totW, s) - totLabel, y: totY + s.line, w: totLabel, h: totLabel,
       content: "計", vertical: false, kind: "total",
     });
+  }
 
+  if (config.showRubricBoxes) {
     // 観点ラベル: 右端に1回だけ(氏名欄の下、観点表の各行に対応)。
     config.rubricCategories.forEach((cat, i) => {
       out.texts.push({

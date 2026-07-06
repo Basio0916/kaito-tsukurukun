@@ -34,6 +34,17 @@ describe("周辺部", () => {
     const off = layoutSheet(doc, cfg(false), S);
     expect(off.texts.filter((t) => t.kind === "rubricLabel").length).toBe(0);
     expect(off.meta.H).toBeGreaterThan(L.meta.H);
+    // 計ボックスは観点欄オフでも残る(1個)
+    expect(off.texts.filter((t) => t.kind === "total").length).toBe(1);
+    // オフ時は計ボックスの底辺をタイトル列域下端(contentH)に合わせる。
+    // contentH = sectionHeadH + line + H*cell(= 解答列域の実インク下端)。
+    const sectionHeadH = 2 * S.line + S.label;
+    const contentH = sectionHeadH + S.line + off.meta.H * S.cell;
+    const totH = Math.round(S.cell * 1.8);
+    // 底枠 h 線(計ボックス下辺): y = totY + totH - line = contentH に一致する。
+    const total = off.texts.find((t) => t.kind === "total")!;
+    const totY = total.y - S.line; // 「計」ラベルは totY + line に置かれる
+    expect(totY + totH - S.line).toBe(contentH);
   });
   it("線分の重複なし(周辺部込みで再確認)", () => {
     const keys = L.segments.map((s) => `${s.kind}:${s.x}:${s.y}:${s.len}:${s.style}`);
