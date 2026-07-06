@@ -18,6 +18,8 @@ export type DocAction =
   | { type: "addBlock"; sectionIndex: number }
   | { type: "addBreak"; sectionIndex: number }
   | { type: "addSection" }
+  | { type: "updateSectionLabel"; index: number; label: string }
+  | { type: "moveSection"; index: number; dir: -1 | 1 }
   | { type: "addChild"; id: string }
   | { type: "makeParent"; id: string }
   | { type: "moveNode"; id: string; dir: -1 | 1 }
@@ -110,6 +112,22 @@ export function docReducer(doc: EditorDoc, action: DocAction): EditorDoc {
         questions: [],
       };
       return { ...doc, sections: [...doc.sections, s] };
+    }
+
+    case "updateSectionLabel":
+      return {
+        ...doc,
+        sections: doc.sections.map((s, i) =>
+          i === action.index ? { ...s, label: action.label } : s,
+        ),
+      };
+
+    case "moveSection": {
+      const j = action.index + action.dir;
+      if (j < 0 || j >= doc.sections.length) return doc;
+      const sections = doc.sections.slice();
+      [sections[action.index], sections[j]] = [sections[j], sections[action.index]];
+      return { ...doc, sections };
     }
 
     case "addChild":

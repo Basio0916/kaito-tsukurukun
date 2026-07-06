@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { BlockType, QNode, SectionNode } from "../model/types";
 
 // mock の TYPES マップ(表示名)。詳細ペインと共有する。
@@ -139,17 +140,109 @@ function TreeNode({ node, depth, sel, onSelect, onMove }: NodeProps) {
   );
 }
 
+// 大問ヘッダ。「大問」接頭辞は固定表示で維持し、ラベル部分だけクリックで
+// インライン編集する(誤操作しにくいよう、常時 input でなくクリック開始方式)。
+// 右端に大問単位の上下移動 ↑↓。
+type SectionHeaderProps = {
+  section: SectionNode;
+  index: number;
+  count: number;
+  onLabel: (index: number, label: string) => void;
+  onMove: (index: number, dir: -1 | 1) => void;
+};
+
+function SectionHeader({ section, index, count, onLabel, onMove }: SectionHeaderProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(section.label);
+
+  const commit = () => {
+    setEditing(false);
+    const v = draft.trim();
+    if (v && v !== section.label) onLabel(index, v);
+    else setDraft(section.label);
+  };
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        borderBottom: "1px solid #ddd8cc",
+        padding: "2px 0",
+      }}
+    >
+      <span style={{ fontFamily: "serif", fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center" }}>
+        大問
+        {editing ? (
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commit();
+              else if (e.key === "Escape") {
+                setDraft(section.label);
+                setEditing(false);
+              }
+            }}
+            style={{
+              width: 40,
+              fontFamily: "serif",
+              fontSize: 14,
+              fontWeight: 600,
+              border: "1px solid #c9b8b8",
+              borderRadius: 3,
+              padding: "0 3px",
+            }}
+          />
+        ) : (
+          <span
+            onClick={() => {
+              setDraft(section.label);
+              setEditing(true);
+            }}
+            title="クリックで大問名を編集"
+            style={{ cursor: "text" }}
+          >
+            {section.label}
+          </span>
+        )}
+      </span>
+      <span style={{ display: "flex", flexDirection: "column" }}>
+        <button
+          style={{ ...arrowBtn, visibility: index === 0 ? "hidden" : "visible" }}
+          title="大問を上へ"
+          onClick={() => onMove(index, -1)}
+        >
+          ↑
+        </button>
+        <button
+          style={{ ...arrowBtn, visibility: index === count - 1 ? "hidden" : "visible" }}
+          title="大問を下へ"
+          onClick={() => onMove(index, 1)}
+        >
+          ↓
+        </button>
+      </span>
+    </div>
+  );
+}
+
 type Props = {
   sections: SectionNode[];
   sel: string | null;
   onSelect: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
+  onSectionLabel: (index: number, label: string) => void;
+  onMoveSection: (index: number, dir: -1 | 1) => void;
   onAddBlock: (sectionIndex: number) => void;
   onAddBreak: (sectionIndex: number) => void;
   onAddSection: () => void;
 };
 
-export function TreePane({ sections, sel, onSelect, onMove, onAddBlock, onAddBreak, onAddSection }: Props) {
+export function TreePane({ sections, sel, onSelect, onMove, onSectionLabel, onMoveSection, onAddBlock, onAddBreak, onAddSection }: Props) {
   return (
     <div
       style={{
@@ -163,17 +256,13 @@ export function TreePane({ sections, sel, onSelect, onMove, onAddBlock, onAddBre
       <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>構成</div>
       {sections.map((s, si) => (
         <div key={s.id} style={{ marginBottom: 10 }}>
-          <div
-            style={{
-              fontFamily: "serif",
-              fontSize: 14,
-              fontWeight: 600,
-              borderBottom: "1px solid #ddd8cc",
-              padding: "2px 0",
-            }}
-          >
-            大問{s.label}
-          </div>
+          <SectionHeader
+            section={s}
+            index={si}
+            count={sections.length}
+            onLabel={onSectionLabel}
+            onMove={onMoveSection}
+          />
           {s.questions.map((n) => (
             <TreeNode key={n.id} node={n} depth={0} sel={sel} onSelect={onSelect} onMove={onMove} />
           ))}

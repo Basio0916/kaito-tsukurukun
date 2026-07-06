@@ -243,6 +243,8 @@ export default function App() {
           sel={sel}
           onSelect={setSel}
           onMove={(id, dir) => dispatch({ type: "moveNode", id, dir })}
+          onSectionLabel={(index, label) => dispatch({ type: "updateSectionLabel", index, label })}
+          onMoveSection={(index, dir) => dispatch({ type: "moveSection", index, dir })}
           onAddBlock={addBlock}
           onAddBreak={addBreak}
           onAddSection={() => dispatch({ type: "addSection" })}

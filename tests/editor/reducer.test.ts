@@ -12,6 +12,19 @@ const doc = (): EditorDoc => ({
   ]}],
 });
 
+// 2大問の doc(並び替え検証用)。各大問の設問 id で「まるごと移動」を確認する。
+const doc2 = (): EditorDoc => ({
+  version: 1, title: "T",
+  sections: [
+    { id: "s1", label: "五", questions: [
+      { id: "a", label: "問一", children: [], block: defaultBlock() },
+    ]},
+    { id: "s2", label: "六", questions: [
+      { id: "b", label: "問一", children: [], block: defaultBlock() },
+    ]},
+  ],
+});
+
 describe("docReducer", () => {
   it("update: block をパッチする(元は不変)", () => {
     const d0 = doc();
@@ -47,6 +60,26 @@ describe("docReducer", () => {
   it("addSection: 漢数字を自動採番", () => {
     const d1 = docReducer(doc(), { type: "addSection" });
     expect(d1.sections[1].label).toBe("二");
+  });
+  it("updateSectionLabel: 対象大問のラベルだけ変わる(他は不変)", () => {
+    const d1 = docReducer(doc2(), { type: "updateSectionLabel", index: 1, label: "七" });
+    expect(d1.sections[1].label).toBe("七");
+    expect(d1.sections[0].label).toBe("五");
+    // 設問はそのまま
+    expect(d1.sections[1].questions.map((q) => q.id)).toEqual(["b"]);
+  });
+  it("moveSection: 大問を設問ごと上下入替する", () => {
+    const d1 = docReducer(doc2(), { type: "moveSection", index: 1, dir: -1 });
+    expect(d1.sections.map((s) => s.label)).toEqual(["六", "五"]);
+    // 設問が大問ごと一緒に動く
+    expect(d1.sections[0].questions.map((q) => q.id)).toEqual(["b"]);
+    expect(d1.sections[1].questions.map((q) => q.id)).toEqual(["a"]);
+  });
+  it("moveSection: 端では無変更", () => {
+    const d1 = docReducer(doc2(), { type: "moveSection", index: 0, dir: -1 });
+    expect(d1.sections.map((s) => s.label)).toEqual(["五", "六"]);
+    const d2 = docReducer(doc2(), { type: "moveSection", index: 1, dir: 1 });
+    expect(d2.sections.map((s) => s.label)).toEqual(["五", "六"]);
   });
   it("addBreak: break リーフを section 末尾に追加する", () => {
     const d1 = docReducer(doc(), { type: "addBreak", sectionIndex: 0 });
