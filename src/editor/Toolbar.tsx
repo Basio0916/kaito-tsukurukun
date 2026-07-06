@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import type { EditorDoc, LayoutConfig } from "../model/types";
 import { PAPERS } from "../model/types";
-import { exportJson, parseJson } from "../model/persist";
+import { exportJson, parseImported } from "../model/persist";
 
 const lbl = { fontSize: 12, color: "#666" };
 const selStyle = {
@@ -76,7 +76,7 @@ export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onCo
     if (!file) return;
     file
       .text()
-      .then((text) => onLoadDoc(parseJson(text)))
+      .then((text) => onLoadDoc(parseImported(text)))
       .catch(() => alert("読み込みに失敗しました。対応していない形式です。"));
   };
 
