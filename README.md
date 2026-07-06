@@ -67,6 +67,16 @@ cp .env.example .env
 `node scripts/smoke-extract.mjs` で dev サーバー経由のライブ疎通スモークを試せます
 (キーが無ければ手順を表示して何もしません)。
 
+### ローカル抽出実験(サブスク枠 / API課金なし)
+
+抽出プロンプトを API クレジットを使わずに試すには、手元の Claude Code(サブスク)を使う
+`node scripts/extract-local.ts <PDFパス>` を実行します。本番と同じ2フェーズプロンプトを
+`claude -p`(Read ツールで PDF を読ませる)に投げ、`eval/experiments/<PDF名>-<連番>/` に
+生出力・`extraction.json`・`editor-doc.json` を書き出します(このディレクトリは gitignore)。
+`editor-doc.json` はエディタの「読み込み」でそのまま開けます(暫定機能)。
+制約: Claude Code の PDF 取り込みは本番 API(document ブロック + caching)と経路が異なるため
+**探索用**です。プロンプト改善の仕上げ確認は本番 API 経路の `scripts/smoke-extract.mjs` で1回流してください。
+
 ## 印刷
 
 紙面の 8mm 余白はアプリ側(CSS)が持っています。ブラウザの印刷ダイアログでは

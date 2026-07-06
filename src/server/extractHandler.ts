@@ -76,7 +76,7 @@ interface AnswerField {
 // extraction-prompt.md のフェーズ2正文から、コール間で変わる部分(対象大問の指定)だけを
 // user 側の指示に移し、役割説明 + 型定義 + 抽出ルールをここに集約した。
 // フェーズ1でも矛盾しないよう、抽出ルールは「詳細を抽出する際」の規範として同居させている。
-const SHARED_SYSTEM = `あなたは中学国語の定期テスト問題用紙を解析し、解答用紙生成のための論理構造を抽出するシステムです。
+export const SHARED_SYSTEM = `あなたは中学国語の定期テスト問題用紙を解析し、解答用紙生成のための論理構造を抽出するシステムです。
 添付の問題用紙(PDF)について、この後の指示で求められた範囲のJSONのみを出力してください。
 
 Section の型定義:
@@ -93,7 +93,7 @@ ${SCHEMA_DEF}
 - マークダウンのコードフェンスや説明文は一切含めない`;
 
 // フェーズ1の指示(extraction-prompt.md フェーズ1正文から、共通systemへ移した役割行を除く逐語)
-const PHASE1_INSTRUCTION = `この問題用紙の全体構成だけを把握し、次の形式の最小JSONのみを出力してください(コードフェンス・説明禁止)。
+export const PHASE1_INSTRUCTION = `この問題用紙の全体構成だけを把握し、次の形式の最小JSONのみを出力してください(コードフェンス・説明禁止)。
 
 {"meta":{"title":string|null,"grade":string|null},"sections":[{"label":string,"passageType":string|null}]}
 
@@ -102,7 +102,7 @@ const PHASE1_INSTRUCTION = `この問題用紙の全体構成だけを把握し�
 - 設問の詳細はこの段階では不要`;
 
 // フェーズ2の指示(型定義・抽出ルールは共通systemに集約済み。可変なのは対象大問のみ)
-function phase2Instruction(label: string): string {
+export function phase2Instruction(label: string): string {
   return `この問題用紙のうち「大問${label}」だけを対象に、システムプロンプトの型定義に準拠した Section オブジェクト1個のJSONを出力してください。他の大問は無視してください。`;
 }
 
@@ -135,7 +135,7 @@ function textResponse(res: MessageResponse): string {
 }
 
 /** コードフェンス除去・前後テキスト除去の寛容パース。失敗時は null。 */
-function lenientParse(text: string): unknown | null {
+export function lenientParse(text: string): unknown | null {
   const stripped = text.replace(/```(?:json)?/gi, "").trim();
   const candidates = [stripped];
   // 前後に説明文がある場合、最初の { から最後の } までを抜き出す

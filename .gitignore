@@ -28,6 +28,9 @@ test-results
 # スモークのライブ結果(生成物。sample-question.pdf は追跡)
 eval/smoke/last-result.json
 
+# ローカル抽出実験ハーネスの出力(生成物。暫定機能)
+eval/experiments/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
