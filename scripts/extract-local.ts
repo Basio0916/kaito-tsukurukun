@@ -134,24 +134,36 @@ async function main() {
     fail(`フェーズ1の応答をJSONとしてパースできませんでした。生出力: ${join(outDir, "phase1-raw.txt")}`);
   }
   const outlineSections = (Array.isArray(outline.sections) ? outline.sections : [])
-    .map((s) =>
-      s && typeof s === "object" && typeof (s as Record<string, unknown>).label === "string"
-        ? ((s as Record<string, unknown>).label as string)
-        : "",
-    )
-    .filter((l) => l !== "");
-  console.log(`大問数: ${outlineSections.length}(${outlineSections.join(", ")})`);
+    .map((s) => {
+      const rec = s && typeof s === "object" ? (s as Record<string, unknown>) : {};
+      return {
+        label: typeof rec.label === "string" ? rec.label : "",
+        passageType: typeof rec.passageType === "string" ? rec.passageType : null,
+      };
+    })
+    .filter((s) => s.label !== "");
+  const outlineLabels = outlineSections.map((s) => s.label);
+  console.log(`大問数: ${outlineSections.length}(${outlineLabels.join(", ")})`);
 
   // ── フェーズ2: 大問ごとに直列(ローカルは時間制約なし)──────────────
+  // ラベル重複時も「出現順N番目」で一意に対象を指定し(phase2Instruction)、
+  // 生出力ファイル名も出現順(1始まり)を前置してラベル衝突での上書きを防ぐ。
   const sectionParsed: unknown[] = [];
-  for (const label of outlineSections) {
-    console.log(`フェーズ2(大問${label})…`);
-    const raw = await runClaude(withPdfRead(pdfAbs, phasePrompt(phase2Instruction(label))));
-    writeFileSync(join(outDir, `phase2-${label}-raw.txt`), raw, "utf8");
+  for (const [index, s] of outlineSections.entries()) {
+    const ordinal = index + 1;
+    console.log(`フェーズ2(${ordinal}番目 大問${s.label})…`);
+    const instruction = phase2Instruction({
+      label: s.label,
+      passageType: s.passageType,
+      index,
+      labels: outlineLabels,
+    });
+    const raw = await runClaude(withPdfRead(pdfAbs, phasePrompt(instruction)));
+    writeFileSync(join(outDir, `phase2-${ordinal}-${s.label}-raw.txt`), raw, "utf8");
     const parsed = lenientParse(raw);
     if (parsed === null) {
       console.error(
-        `大問${label}の応答をJSONとしてパースできませんでした(生出力は保存済み)。この大問はスキップします。`,
+        `${ordinal}番目 大問${s.label}の応答をJSONとしてパースできませんでした(生出力は保存済み)。この大問はスキップします。`,
       );
       continue;
     }

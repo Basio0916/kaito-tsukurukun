@@ -101,9 +101,33 @@ export const PHASE1_INSTRUCTION = `この問題用紙の全体構成だけを把
 - passageType は "評論・説明文"|"小説・随筆"|"詩歌"|"古文"|"漢文"|"言語知識"|null
 - 設問の詳細はこの段階では不要`;
 
-// フェーズ2の指示(型定義・抽出ルールは共通systemに集約済み。可変なのは対象大問のみ)
-export function phase2Instruction(label: string): string {
-  return `この問題用紙のうち「大問${label}」だけを対象に、システムプロンプトの型定義に準拠した Section オブジェクト1個のJSONを出力してください。他の大問は無視してください。`;
+// フェーズ2の指示対象。フェーズ1のアウトライン要素(label, passageType)に加え、
+// 出現順(index=0始まり)と全大問ラベル列(labels)を呼び出し側から渡す。
+// ラベルが重複する問題用紙でも「出現順N番目」で一意に対象を指定できるようにする。
+export interface Phase2Target {
+  label: string;
+  passageType: string | null;
+  index: number; // 0始まり(アウトライン内の出現順)
+  labels: string[]; // 全大問ラベルを出現順に列挙(重複は原文のまま)
+}
+
+// フェーズ2の指示(型定義・抽出ルールは共通systemに集約済み。可変なのは対象大問のみ)。
+// 大問ラベルが重複する実例(作問側の番号被り)があるため、ラベル単独ではなく
+// 「出現順N番目」で一意に対象を指定する。指示文には全大問の出現順・ラベルを列挙し、
+// 重複があっても原文のまま扱う旨を明記する。
+export function phase2Instruction(target: Phase2Target): string {
+  const { label, passageType, index, labels } = target;
+  const ordinal = index + 1; // 1始まりの出現順
+  const outline = labels
+    .map((l, i) => `${i + 1}番目「${l}」`)
+    .join("、");
+  const passageDesc = passageType ? `、passageType「${passageType}」` : "";
+  return [
+    `この問題用紙には大問が出現順に ${labels.length} 個あります: ${outline}(ラベルが重複していても原文のまま列挙しています)。`,
+    `このうち、出現順 ${ordinal} 番目の大問(ラベル「${label}」${passageDesc})だけを対象に、システムプロンプトの型定義に準拠した Section オブジェクト1個のJSONのみを出力してください。`,
+    `label は原文表記(漢数字等)のままにし、他の大問は無視してください。`,
+    `説明や断り書き(ラベルが重複している等の指摘を含む)は一切出力せず、JSONのみを返してください。`,
+  ].join("");
 }
 
 const isBase64 = (s: string): boolean =>
@@ -207,6 +231,7 @@ async function callParsed(
 
 interface OutlineSection {
   label: string;
+  passageType: string | null;
 }
 
 export async function extractHandler(
@@ -231,20 +256,33 @@ export async function extractHandler(
     const outlineRaw = phase1.parsed;
     const outline = outlineRaw as { sections?: unknown };
     const outlineSections = (Array.isArray(outline.sections) ? outline.sections : []).map(
-      (s): OutlineSection => ({
-        label:
-          s && typeof s === "object" && typeof (s as Record<string, unknown>).label === "string"
-            ? ((s as Record<string, unknown>).label as string)
-            : "",
-      }),
+      (s): OutlineSection => {
+        const rec = s && typeof s === "object" ? (s as Record<string, unknown>) : {};
+        return {
+          label: typeof rec.label === "string" ? rec.label : "",
+          passageType: typeof rec.passageType === "string" ? rec.passageType : null,
+        };
+      },
     );
+    const outlineLabels = outlineSections.map((s) => s.label);
 
     // ── フェーズ2: 大問ごとに並列(Promise.all)────────
     // phase1 の応答完了後なのでキャッシュ(system + PDF)は書き込み済み。
     // 並列の phase2 群はプレフィックスを読み取りで再利用できる。
+    // ラベル重複時も「出現順N番目」で一意に対象を指定する(phase2Instruction)。
     const phase2 = await Promise.all(
-      outlineSections.map((s) =>
-        callParsed(deps.client, `phase2(大問${s.label})`, phase2Instruction(s.label), pdf),
+      outlineSections.map((s, index) =>
+        callParsed(
+          deps.client,
+          `phase2(大問${s.label})`,
+          phase2Instruction({
+            label: s.label,
+            passageType: s.passageType,
+            index,
+            labels: outlineLabels,
+          }),
+          pdf,
+        ),
       ),
     );
 

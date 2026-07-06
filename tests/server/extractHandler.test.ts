@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { extractHandler } from "../../src/server/extractHandler";
+import { extractHandler, phase2Instruction } from "../../src/server/extractHandler";
 import type { AnthropicLike, CreateParams } from "../../src/server/extractHandler";
 
 // 有効な最小PDF(base64)。デコード可能でサイズが小さいもの。
@@ -231,10 +231,12 @@ describe("extractHandler prompt caching のプレフィックス共有構造", (
       expect(tail.cache_control).toBeUndefined();
       return tail.text!;
     });
-    // phase1 と phase2 で指示が異なり、phase2 は対象の大問ラベルを含む
+    // phase1 と phase2 で指示が異なり、phase2 は対象の大問ラベルと出現順を含む
     expect(tails[0]).not.toBe(tails[1]);
-    expect(tails[1]).toContain("大問一");
-    expect(tails[2]).toContain("大問二");
+    expect(tails[1]).toContain("「一」");
+    expect(tails[1]).toContain("1 番目");
+    expect(tails[2]).toContain("「二」");
+    expect(tails[2]).toContain("2 番目");
   });
 });
 
@@ -305,5 +307,75 @@ describe("extractHandler パース失敗時のリトライ", () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+});
+
+describe("extractHandler 大問ラベル重複(作問側の番号被り)", () => {
+  // 実例: 問題用紙に大問「五」が2つある(一,五,五)。ラベル単独では対象が曖昧になり
+  // モデルが散文の断りを返す原因になっていた。出現順で一意に指定できることを固定する。
+  it("フェーズ1が {一,五,五} → フェーズ2が3回・各指示に出現順とラベル・3 sections(順序保持)", async () => {
+    const dupOutline = JSON.stringify({
+      meta: { title: "重複テスト", grade: "中3" },
+      sections: [
+        { label: "一", passageType: "言語知識" },
+        { label: "五", passageType: "評論・説明文" },
+        { label: "五", passageType: "小説・随筆" },
+      ],
+    });
+    const secA = JSON.stringify({ label: "一", questions: [] });
+    const secB = JSON.stringify({ label: "五", questions: [] });
+    const secC = JSON.stringify({ label: "五", questions: [] });
+    const client = makeClient([dupOutline, secA, secB, secC]);
+    const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { client });
+    expect(res.status).toBe(200);
+
+    // フェーズ1(1回) + 大問3つ(3回) = 4回
+    expect(client.messages.create).toHaveBeenCalledTimes(4);
+
+    // 各フェーズ2コールの末尾指示に、出現順とラベルが一意に含まれる
+    const tailOf = (call: CreateParams) => {
+      const content = call.messages[0].content as Array<{ type: string; text?: string }>;
+      return content[content.length - 1].text ?? "";
+    };
+    const t1 = tailOf(client.calls[1]);
+    const t2 = tailOf(client.calls[2]);
+    const t3 = tailOf(client.calls[3]);
+    expect(t1).toContain("1 番目");
+    expect(t1).toContain("「一」");
+    expect(t2).toContain("2 番目");
+    expect(t2).toContain("「五」");
+    expect(t3).toContain("3 番目");
+    expect(t3).toContain("「五」");
+    // 対象の一意化なので、2番目と3番目で指示文が異なる(同じ「五」でも別コール)
+    expect(t2).not.toBe(t3);
+
+    // 最終結果は3 sections、五が2つ、出現順を保持
+    const ex = (res.json as { extraction: import("../../src/model/schema").ExtractionResult }).extraction;
+    expect(ex.sections.map((s) => s.label)).toEqual(["一", "五", "五"]);
+  });
+});
+
+describe("phase2Instruction 単体", () => {
+  it("重複時に全ラベルを出現順で列挙し、対象を出現順N番目で一意指定する", () => {
+    const labels = ["一", "五", "五"];
+    const t = phase2Instruction({ label: "五", passageType: "評論・説明文", index: 1, labels });
+    // 全大問を出現順で列挙(重複も原文のまま)
+    expect(t).toContain("1番目「一」");
+    expect(t).toContain("2番目「五」");
+    expect(t).toContain("3番目「五」");
+    // 対象は出現順2番目
+    expect(t).toContain("2 番目");
+    expect(t).toContain("「五」");
+    expect(t).toContain("評論・説明文");
+    // 断り書きを出さない旨を明記
+    expect(t).toContain("説明や断り書き");
+  });
+
+  it("passageType が null でも壊れない(passageType の記載を省く)", () => {
+    const t = phase2Instruction({ label: "一", passageType: null, index: 0, labels: ["一", "二"] });
+    expect(t).toContain("1 番目");
+    expect(t).toContain("「一」");
+    // null の場合 passageType の語を含めない
+    expect(t).not.toContain("passageType");
   });
 });
