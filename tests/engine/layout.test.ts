@@ -56,6 +56,39 @@ describe("layoutSheet 最小ケース(choice 2マス)の手計算検証", () => 
   });
 });
 
+describe("自由枠(box)の prefix/suffix 固定印字(F14-4)", () => {
+  // 生徒記入部分 n=4・suffix「べからず。」(5文字)の box。
+  // 枠の上端に prefix・下端に suffix を printed テキストで置き、内側区切り(点線)は引かない。
+  const boxDoc: EditorDoc = {
+    version: 1, title: "B",
+    sections: [{ id: "s1", label: "一", questions: [
+      { id: "qb", label: "問一", children: [],
+        block: { ...defaultBlock(), type: "box", n: 4, prefix: "", suffix: "べからず。", kanten: "thinking" } },
+    ]}],
+  };
+  const L = layoutSheet(boxDoc, config, S);
+  const reg = L.regions.find((r) => r.blockId === "qb")!.rects[0];
+  const bodyTop = reg.y + S.line + S.label; // 上枠 line + ラベル帯 label の下
+
+  it("suffix の各文字が printed テキストとして出る", () => {
+    const printed = L.texts.filter((t) => t.kind === "printed");
+    const contents = printed.map((t) => t.content).join("");
+    expect(contents).toBe("べからず。");
+  });
+  it("suffix は枠の下端(生徒記入部分の下)に置かれる", () => {
+    const printed = L.texts.filter((t) => t.kind === "printed").sort((a, b) => a.y - b.y);
+    // 5文字の suffix。先頭の suffix 文字は n(4)マスの直後 = bodyTop + 4*cell。
+    expect(printed[0].y).toBe(bodyTop + 4 * S.cell);
+    // 連続配置(1文字=1マス)
+    for (let i = 1; i < printed.length; i++) {
+      expect(printed[i].y).toBe(printed[i - 1].y + S.cell);
+    }
+  });
+  it("box は内側の区切り線(点線)を引かない", () => {
+    expect(L.segments.filter((s) => s.style === "dashed").length).toBe(0);
+  });
+});
+
 describe("観点表(rubric)の疎なマス描画と網掛け", () => {
   // 3列: 知識のみ / 思考のみ / 混在(2 piece・別観点) を別 section で作り、
   // それぞれ単一 col unit になるようにする(H=21 に十分収まる小さいブロック)。
@@ -165,6 +198,43 @@ describe("端点抜き出しの 終 マーカー上線(要件§5.3: 境界線は
       (s) => s.kind === "h" && s.style === "solid" && s.y === bodyTop && s.x === regionX && s.len === HW,
     );
     expect(at.length).toBe(1);
+  });
+});
+
+describe("自由枠(box)のカラムまたぎ時の prefix/suffix(F14-4)", () => {
+  // H=21。box n=25・prefix「はじめ」(3)・suffix「べからず。」(5)= 33文字ぶんの高さ。
+  // labels=1 なので chunkSize = H-1 = 20。chunks=[20,13]。またぎになる。
+  // prefix は全体先頭(第1チャンクの先頭)、suffix は全体末尾(最終チャンクの末尾)に付く。
+  const spanBoxDoc: EditorDoc = {
+    version: 1, title: "SB",
+    sections: [{ id: "s1", label: "一", questions: [
+      { id: "qsb", label: "問一", children: [],
+        block: { ...defaultBlock(), type: "box", n: 25, prefix: "はじめ", suffix: "べからず。", kanten: "thinking" } },
+    ]}],
+  };
+  const L = layoutSheet(spanBoxDoc, config, S);
+  const printed = L.texts.filter((t) => t.kind === "printed");
+  it("span になり、prefix と suffix の全文字が printed で出る", () => {
+    // またぎで span unit(rects が帯 + 各列)になっていること
+    const reg = L.regions.find((r) => r.blockId === "qsb")!;
+    expect(reg.rects.length).toBeGreaterThan(2);
+    const contents = printed.map((t) => t.content).sort().join("");
+    expect(contents).toBe([..."はじめべからず。"].sort().join(""));
+  });
+  it("prefix は先頭列(右端の列)の先頭に付く", () => {
+    // 座標系は右端からの距離(左向きに増加)。右端=第1チャンクの列は x が最小。
+    const minX = Math.min(...printed.map((t) => t.x));
+    const rightCol = printed.filter((t) => t.x === minX).sort((a, b) => a.y - b.y);
+    expect(rightCol.slice(0, 3).map((t) => t.content).join("")).toBe("はじめ");
+  });
+  it("suffix は最終列(左端の列)の末尾に付く", () => {
+    // 左端=最終チャンクの列は x が最大。
+    const maxX = Math.max(...printed.map((t) => t.x));
+    const leftCol = printed.filter((t) => t.x === maxX).sort((a, b) => a.y - b.y);
+    expect(leftCol.slice(-5).map((t) => t.content).join("")).toBe("べからず。");
+  });
+  it("box は内側の区切り線(点線)を引かない(またぎでも)", () => {
+    expect(L.segments.filter((s) => s.style === "dashed").length).toBe(0);
   });
 });
 

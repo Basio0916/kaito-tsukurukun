@@ -12,6 +12,12 @@ describe("blockCells", () => {
     expect(blockCells(b({ type: "box", n: 4 }))).toBe(4);
     expect(blockCells(b({ type: "box", n: 0 }))).toBe(8);
   });
+  it("box は prefix/suffix ぶんも高さに足す(F14-4)", () => {
+    // 生徒記入部分 n + prefix + suffix の字数。n 未指定は既定8。
+    expect(blockCells(b({ type: "box", n: 8, suffix: "べからず。" }))).toBe(13);
+    expect(blockCells(b({ type: "box", n: 0, suffix: "べからず。" }))).toBe(13);
+    expect(blockCells(b({ type: "box", n: 4, prefix: "例", suffix: "こと。" }))).toBe(8);
+  });
   it("endpoints は 始n + 終n + マーカー2", () => {
     expect(blockCells(b({ type: "endpoints", nStart: 5, nEnd: 3 }))).toBe(10);
   });

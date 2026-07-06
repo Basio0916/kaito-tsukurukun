@@ -145,8 +145,15 @@ function cellRuns(b: Block): Run[] {
     ];
   }
   if (b.type === "box") {
-    // 自由枠: 内部区切りなしの1run
-    return [{ kind: "cells", chars: Array(b.n || 8).fill(null) }];
+    // 自由枠: 内部区切りなしの1run。上端に prefix・下端に suffix を固定印字する
+    // (F14-4)。生徒記入部分は n(既定8)マス。印字は emitRun が isFree で区切り線を
+    // 引かないまま printed テキストとして出す。
+    const chars: (string | null)[] = [
+      ...[...b.prefix],
+      ...Array(b.n || 8).fill(null),
+      ...[...b.suffix],
+    ];
+    return [{ kind: "cells", chars }];
   }
   if (b.type === "choice") {
     return [{ kind: "cells", chars: Array(b.count).fill(null) }];
@@ -367,12 +374,16 @@ function emitSpan(
 function chunkChars(b: Block, chunks: number[], ci: number, nCells: number): (string | null)[] {
   // またぎになる型は主に composition / cells。
   // prefix は全体先頭に、suffix は全体末尾に付く。チャンク境界で通し番号を割る。
-  if (b.type === "box" || b.type === "choice" || b.type === "endpoints") {
+  if (b.type === "choice" || b.type === "endpoints") {
     return Array(nCells).fill(null);
   }
+  // box は生徒記入部分の既定が8。cells 系は b.n(既定0)。prefix は全体先頭、
+  // suffix は全体末尾に付き、チャンク境界で通し番号を割る(F14-4: box もまたぎ時に
+  // prefix=先頭列先頭・suffix=最終列末尾)。
+  const body = b.type === "box" ? (b.n || 8) : (b.n || 0);
   const full: (string | null)[] = [
     ...[...b.prefix],
-    ...Array(b.n || 0).fill(null),
+    ...Array(body).fill(null),
     ...[...b.suffix],
   ];
   const start = chunks.slice(0, ci).reduce((a, c) => a + c, 0);

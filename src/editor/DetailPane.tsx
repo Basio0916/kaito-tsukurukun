@@ -226,7 +226,7 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
               />
             </label>
           )}
-          {block.type === "cells" && (
+          {(block.type === "cells" || block.type === "box") && (
             <>
               <label>
                 書き出しの固定文字
