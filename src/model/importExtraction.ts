@@ -49,7 +49,33 @@ function toBlock(af: ExAnswerField, qConf: number): Block {
   };
 }
 
+// 丸数字ラベル①〜⑳。⑳を超えたら素の数字(21, 22, …)にフォールバックする。
+const CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
+const enumLabel = (i: number): string => (i < CIRCLED.length ? CIRCLED[i] : String(i + 1));
+
+// choice/ordering(記号)は count 欄1ブロックで描くので展開しない。それ以外の
+// answerField で answerCount>1 かつ children 未列挙のとき、モデルが小問を圧縮したと
+// みなして answerCount 個の子(ラベル ①②③…)に展開する(F17 の安全網)。
+function shouldExpand(q: ExQuestion): boolean {
+  const af = q.answerField;
+  return (
+    !!af &&
+    (q.children?.length ?? 0) === 0 &&
+    af.type !== "choice" &&
+    af.type !== "ordering" &&
+    (af.answerCount ?? 1) > 1
+  );
+}
+
 function toQNode(q: ExQuestion): QNode {
+  if (shouldExpand(q)) {
+    const af = q.answerField!;
+    const children: QNode[] = Array.from({ length: af.answerCount }, (_, i) => ({
+      id: newId(), label: enumLabel(i), children: [],
+      block: toBlock(af, q.confidence),
+    }));
+    return { id: newId(), label: q.label, children, block: undefined };
+  }
   return {
     id: newId(), label: q.label,
     children: (q.children ?? []).map(toQNode),

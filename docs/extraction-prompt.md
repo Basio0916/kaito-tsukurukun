@@ -14,6 +14,7 @@ Artifact実行環境の max_tokens 制約を回避するため、大問単位の
 
 {"meta":{"title":string|null,"grade":string|null},"sections":[{"label":string,"passageType":string|null}]}
 
+- sections は紙面の出現順(ページ順)で列挙する。番号順への並べ替えはしない(紙面が 一,二,三,五,五,四 の順なら出力もその順)
 - label は大問番号を原文の表記(漢数字等)のまま
 - passageType は "評論・説明文"|"小説・随筆"|"詩歌"|"古文"|"漢文"|"言語知識"|null
 - 設問の詳細はこの段階では不要
@@ -45,6 +46,7 @@ label は原文表記(漢数字等)のままにし、他の大問は無視して
 - 「最初と最後の◯字を抜き出せ」型は extractionFormat.style = "endpoints"
 - 「『〜べからず』となるように」等の固定文字指定は fixedParts に格納
 - 各 answerField で kanten(観点)を出力する。知識・技能(漢字/文法/語彙/記号の知識問題)は "knowledge"、思考・判断・表現(読解/記述/作文)は "thinking"。判断に迷えば null
+- 紙面で①②③…等の番号が振られた小問は、必ず questions の children として1つずつ個別に列挙する。answerCount による圧縮は、1つの設問に対して解答欄が複数ある場合(例: 記号で2つ選べ)に限る
 - 自信がない箇所は confidence を下げる(0.7未満は要人間確認)
 - 出力は整形なしの最小JSON。null・空配列・既定値フィールドは省略する
 - マークダウンのコードフェンスや説明文は一切含めない

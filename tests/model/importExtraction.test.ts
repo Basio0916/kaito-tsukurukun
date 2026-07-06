@@ -93,3 +93,90 @@ describe("importExtraction(合成データ)", () => {
     expect(() => blockOf(af({ type: "unknown_type" }))).toThrow("未対応の解答欄タイプ: unknown_type");
   });
 });
+
+describe("importExtraction answerCount 展開の安全網", () => {
+  const af = (over: object): ExAnswerField => ({
+    type: "description", kanten: null, charLimit: null, extractionFormat: null,
+    fixedParts: null, answerCount: 1, points: null, note: null, confidence: 1, ...over,
+  } as unknown as ExAnswerField);
+  const wrap = (q: object): ExtractionResult => ({
+    meta: { title: null, grade: null, overallConfidence: null },
+    sections: [{ label: "一", passageType: null, questions: [q] }],
+  } as unknown as ExtractionResult);
+  const qOf = (ex: ExtractionResult) => importExtraction(ex).sections[0].questions[0];
+
+  it("(a) kanji_reading + answerCount:9 → 親1 + 子9(①〜⑨、全子が box n=4)に展開", () => {
+    const q = qOf(wrap({
+      label: "問一", children: [],
+      answerField: af({ type: "kanji_reading", answerCount: 9 }), confidence: 1,
+    }));
+    expect(q.block).toBeUndefined(); // 親はブロックを持たない
+    expect(q.children).toHaveLength(9);
+    expect(q.children.map((c) => c.label)).toEqual(
+      ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"],
+    );
+    for (const c of q.children) {
+      expect(c.block?.type).toBe("box");
+      expect(c.block?.n).toBe(4);
+    }
+  });
+
+  it("(a') ⑳を超える answerCount は数字ラベルにフォールバックする", () => {
+    const q = qOf(wrap({
+      label: "問一", children: [],
+      answerField: af({ type: "kanji_writing", answerCount: 21 }), confidence: 1,
+    }));
+    expect(q.children).toHaveLength(21);
+    expect(q.children[19].label).toBe("⑳");
+    expect(q.children[20].label).toBe("21");
+  });
+
+  it("(a'') 低 confidence は各子ブロックに投影される", () => {
+    const q = qOf(wrap({
+      label: "問一", children: [],
+      answerField: af({ type: "kanji_reading", answerCount: 3, confidence: 0.7 }), confidence: 1,
+    }));
+    for (const c of q.children) expect(c.block?.low).toBe(true);
+  });
+
+  it("(b) choice + answerCount:2 → 従来通り count=2 の choice 1ブロック(展開しない)", () => {
+    const q = qOf(wrap({
+      label: "問一", children: [],
+      answerField: af({ type: "choice", answerCount: 2 }), confidence: 1,
+    }));
+    expect(q.children).toHaveLength(0);
+    expect(q.block?.type).toBe("choice");
+    expect(q.block?.count).toBe(2);
+  });
+
+  it("(b') ordering + answerCount:2 も展開しない(count に入る)", () => {
+    const q = qOf(wrap({
+      label: "問一", children: [],
+      answerField: af({ type: "ordering", answerCount: 2 }), confidence: 1,
+    }));
+    expect(q.children).toHaveLength(0);
+    expect(q.block?.type).toBe("choice");
+    expect(q.block?.count).toBe(2);
+  });
+
+  it("(c) answerCount:1 は展開しない", () => {
+    const q = qOf(wrap({
+      label: "問一", children: [],
+      answerField: af({ type: "kanji_reading", answerCount: 1 }), confidence: 1,
+    }));
+    expect(q.children).toHaveLength(0);
+    expect(q.block?.type).toBe("box");
+  });
+
+  it("(d) children を既に持つ設問は展開しない(モデルが列挙済み=正常系)", () => {
+    const q = qOf(wrap({
+      label: "問一",
+      children: [
+        { label: "①", children: [], answerField: af({ type: "kanji_reading" }), confidence: 1 },
+      ],
+      answerField: af({ type: "kanji_reading", answerCount: 9 }), confidence: 1,
+    }));
+    expect(q.children).toHaveLength(1);
+    expect(q.children[0].label).toBe("①");
+  });
+});

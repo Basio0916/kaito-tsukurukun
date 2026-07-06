@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { extractHandler, phase2Instruction } from "../../src/server/extractHandler";
+import { extractHandler, phase2Instruction, PHASE1_INSTRUCTION, SHARED_SYSTEM } from "../../src/server/extractHandler";
 import type { AnthropicLike, CreateParams } from "../../src/server/extractHandler";
 
 // 有効な最小PDF(base64)。デコード可能でサイズが小さいもの。
@@ -352,6 +352,17 @@ describe("extractHandler 大問ラベル重複(作問側の番号被り)", () =>
     // 最終結果は3 sections、五が2つ、出現順を保持
     const ex = (res.json as { extraction: import("../../src/model/schema").ExtractionResult }).extraction;
     expect(ex.sections.map((s) => s.label)).toEqual(["一", "五", "五"]);
+  });
+});
+
+describe("プロンプト文言(F17)", () => {
+  it("PHASE1_INSTRUCTION は大問を紙面の出現順で列挙する旨を明記する", () => {
+    expect(PHASE1_INSTRUCTION).toContain("出現順");
+  });
+
+  it("SHARED_SYSTEM は番号付き小問を children として個別列挙する旨を明記する", () => {
+    expect(SHARED_SYSTEM).toContain("children");
+    expect(SHARED_SYSTEM).toContain("answerCount");
   });
 });
 
