@@ -25,7 +25,7 @@
 決定事項:
 
 - **後方互換なし**。未リリースのため旧タイプ名の変換レイヤーは作らない(旧 localStorage / 書き出し JSON は捨てる前提)。
-- `box` は prefix / suffix を使わない(UI にも出さない)。`blockCells(box) = n || 8`。
+- `box` の prefix / suffix: **印字する**(2026-07-06 改訂。当初は「使わない」としたが、case01 大問六問二の「べからず。」がお手本では枠末尾に印字されており、ユーザー判断で印字対応を追加)。枠の上端に prefix・下端に suffix を固定印字し、高さは `blockCells(box) = (n || 8) + prefix.length + suffix.length`(n は生徒記入部分)。内側の区切り線は引かない。UI(DetailPane)でも box に prefix/suffix 入力を表示する。
 - `defaultBlock()` は `type: "cells"`(従来の extraction 相当、n=10 のまま)。
 - **AI 取り込みマッピング**(抽出スキーマ側は変更なし):
   - `kanji_reading` / `kanji_writing` → `box`(高さ 4)
