@@ -62,12 +62,16 @@ function commandExists(cmd: string): boolean {
   return dirs.some((d) => d && existsSync(join(d, cmd)));
 }
 
+// ── モデル指定(--model haiku 等。既定 sonnet=本番と同じ)──────────────
+const modelFlagAt = process.argv.indexOf("--model");
+const MODEL = modelFlagAt !== -1 ? (process.argv[modelFlagAt + 1] ?? "sonnet") : "sonnet";
+
 // ── claude -p を1コール実行し、標準出力(テキスト)を返す ──────────────
 function runClaude(prompt: string): Promise<string> {
   return new Promise((resolveP, rejectP) => {
     const child = spawn(
       "claude",
-      ["-p", prompt, "--model", "sonnet", "--allowedTools", "Read", "--output-format", "text"],
+      ["-p", prompt, "--model", MODEL, "--allowedTools", "Read", "--output-format", "text"],
       { stdio: ["ignore", "pipe", "pipe"] },
     );
     let out = "";
@@ -103,7 +107,8 @@ function phasePrompt(instruction: string): string {
 
 async function main() {
   const pdfArg = process.argv[2];
-  if (!pdfArg) fail("使い方: node scripts/extract-local.ts <PDFパス>");
+  if (!pdfArg || pdfArg.startsWith("--"))
+    fail("使い方: node scripts/extract-local.ts <PDFパス> [--model haiku|sonnet|opus]");
   const pdfAbs = isAbsolute(pdfArg) ? pdfArg : resolvePath(process.cwd(), pdfArg);
   if (!existsSync(pdfAbs)) fail(`PDF が見つかりません: ${pdfAbs}`);
 
@@ -118,15 +123,16 @@ async function main() {
     );
   }
 
-  // 出力先: eval/experiments/<PDF名>-<連番>/(既存があれば連番を進める)
+  // 出力先: eval/experiments/<PDF名>[-<モデル>]-<連番>/(既存があれば連番を進める)
   const pdfName = basename(pdfAbs).replace(/\.pdf$/i, "");
+  const nameBase = MODEL === "sonnet" ? pdfName : `${pdfName}-${MODEL}`;
   const expRoot = resolvePath(process.cwd(), "eval", "experiments");
   mkdirSync(expRoot, { recursive: true });
   let seq = 1;
-  let outDir = join(expRoot, `${pdfName}-${seq}`);
+  let outDir = join(expRoot, `${nameBase}-${seq}`);
   while (existsSync(outDir)) {
     seq += 1;
-    outDir = join(expRoot, `${pdfName}-${seq}`);
+    outDir = join(expRoot, `${nameBase}-${seq}`);
   }
   mkdirSync(outDir, { recursive: true });
   console.log(`出力先: ${outDir}`);
