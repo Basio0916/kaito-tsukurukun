@@ -12,6 +12,44 @@ const q = (label: string, block?: Block): QNode => ({
   block,
 });
 
+// テンプレートから新規ブロックを作る。type/n/nStart/nEnd/count/colLen/kanten は
+// 引き継ぎ、設問固有・状態フィールドはリセットする。
+const blockFromTemplate = (tpl: Block): Block => ({
+  ...tpl,
+  prefix: "",
+  suffix: "",
+  low: false,
+  reviewed: false,
+});
+
+// ツリーを深さ優先(末尾優先)で走査し、最後に現れる break 以外のブロックを返す。
+const lastBlockInTree = (nodes: QNode[]): Block | undefined => {
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    const inChildren = lastBlockInTree(n.children);
+    if (inChildren) return inChildren;
+    if (n.block && n.block.type !== "break") return n.block;
+  }
+  return undefined;
+};
+
+// addBlock 用テンプレート: 対象大問→前の大問…と遡り、最後のブロックを探す。
+const templateForAddBlock = (sections: SectionNode[], sectionIndex: number): Block => {
+  for (let i = sectionIndex; i >= 0; i--) {
+    const tpl = lastBlockInTree(sections[i].questions);
+    if (tpl) return blockFromTemplate(tpl);
+  }
+  return defaultBlock();
+};
+
+// addChild 用テンプレート: 既存の最後の子ブロック→対象ノード自身のブロック。
+const templateForAddChild = (node: QNode): Block => {
+  const fromChild = lastBlockInTree(node.children);
+  if (fromChild) return blockFromTemplate(fromChild);
+  if (node.block && node.block.type !== "break") return blockFromTemplate(node.block);
+  return defaultBlock();
+};
+
 export type DocAction =
   | { type: "update"; id: string; label?: string; block?: Partial<Block> }
   | { type: "removeNode"; id: string }
@@ -83,7 +121,7 @@ export function docReducer(doc: EditorDoc, action: DocAction): EditorDoc {
       };
 
     case "addBlock": {
-      const nq = q("問", defaultBlock());
+      const nq = q("問", templateForAddBlock(doc.sections, action.sectionIndex));
       return {
         ...doc,
         sections: doc.sections.map((s, i) =>
@@ -141,7 +179,7 @@ export function docReducer(doc: EditorDoc, action: DocAction): EditorDoc {
                   ...x,
                   children: [
                     ...x.children,
-                    q(CHILD_LABELS[x.children.length] ?? "問", defaultBlock()),
+                    q(CHILD_LABELS[x.children.length] ?? "問", templateForAddChild(x)),
                   ],
                 }
               : x,

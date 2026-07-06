@@ -103,4 +103,117 @@ describe("docReducer", () => {
     d = docReducer(d, { type: "moveNode", id: brkId, dir: -1 });
     expect(d.sections[0].questions.map((q) => q.id)).toEqual(["a", brkId, "b"]);
   });
+
+  describe("addBlock: テンプレート引き継ぎ", () => {
+    it("(a) 大問内の最後のブロックを引き継ぎ、prefix/low はリセットする", () => {
+      const d0: EditorDoc = {
+        version: 1, title: "T",
+        sections: [{ id: "s1", label: "一", questions: [
+          { id: "a", label: "問一", children: [], block: {
+            type: "box", n: 6, prefix: "あ", suffix: "い", count: 1,
+            kanten: "knowledge", low: true, reviewed: true,
+          } },
+        ]}],
+      };
+      const d1 = docReducer(d0, { type: "addBlock", sectionIndex: 0 });
+      const added = d1.sections[0].questions[1].block!;
+      expect(added.type).toBe("box");
+      expect(added.n).toBe(6);
+      expect(added.kanten).toBe("knowledge");
+      expect(added.prefix).toBe("");
+      expect(added.suffix).toBe("");
+      expect(added.low).toBe(false);
+      expect(added.reviewed).toBe(false);
+    });
+    it("(b) 大問が空なら前の大問の最後のブロックを引き継ぐ", () => {
+      const d0: EditorDoc = {
+        version: 1, title: "T",
+        sections: [
+          { id: "s1", label: "一", questions: [
+            { id: "a", label: "問一", children: [], block: {
+              ...defaultBlock(), type: "choice", count: 3,
+            } },
+          ]},
+          { id: "s2", label: "二", questions: [] },
+        ],
+      };
+      const d1 = docReducer(d0, { type: "addBlock", sectionIndex: 1 });
+      const added = d1.sections[1].questions[0].block!;
+      expect(added.type).toBe("choice");
+      expect(added.count).toBe(3);
+    });
+    it("(c) どこにもブロックが無ければ defaultBlock", () => {
+      const d0: EditorDoc = {
+        version: 1, title: "T",
+        sections: [{ id: "s1", label: "一", questions: [] }],
+      };
+      const d1 = docReducer(d0, { type: "addBlock", sectionIndex: 0 });
+      expect(d1.sections[0].questions[0].block).toEqual(defaultBlock());
+    });
+    it("(d) 大問末尾が break ならその前のブロックを引き継ぐ", () => {
+      const d0: EditorDoc = {
+        version: 1, title: "T",
+        sections: [{ id: "s1", label: "一", questions: [
+          { id: "a", label: "問一", children: [], block: {
+            ...defaultBlock(), type: "box", n: 7,
+          } },
+          { id: "brk", label: "改行", children: [], block: {
+            ...defaultBlock(), type: "break",
+          } },
+        ]}],
+      };
+      const d1 = docReducer(d0, { type: "addBlock", sectionIndex: 0 });
+      const added = d1.sections[0].questions[2].block!;
+      expect(added.type).toBe("box");
+      expect(added.n).toBe(7);
+    });
+  });
+
+  describe("addChild: テンプレート引き継ぎ", () => {
+    it("(a) 既存の子の最後のブロックを引き継ぐ", () => {
+      const d0: EditorDoc = {
+        version: 1, title: "T",
+        sections: [{ id: "s1", label: "一", questions: [
+          { id: "p", label: "問一", block: undefined, children: [
+            { id: "c1", label: "①", children: [], block: {
+              ...defaultBlock(), type: "cells", n: 15,
+            } },
+          ] },
+        ]}],
+      };
+      const d1 = docReducer(d0, { type: "addChild", id: "p" });
+      const p = findQ(d1.sections[0].questions, "p")!;
+      const added = p.children[1].block!;
+      expect(added.type).toBe("cells");
+      expect(added.n).toBe(15);
+    });
+    it("(b) 子が無ければ対象ノード自身のブロックを引き継ぐ", () => {
+      const d0: EditorDoc = {
+        version: 1, title: "T",
+        sections: [{ id: "s1", label: "一", questions: [
+          { id: "p", label: "問一", children: [], block: {
+            ...defaultBlock(), type: "box", n: 4, prefix: "X", low: true,
+          } },
+        ]}],
+      };
+      const d1 = docReducer(d0, { type: "addChild", id: "p" });
+      const p = findQ(d1.sections[0].questions, "p")!;
+      const added = p.children[0].block!;
+      expect(added.type).toBe("box");
+      expect(added.n).toBe(4);
+      expect(added.prefix).toBe("");
+      expect(added.low).toBe(false);
+    });
+    it("(c) 子も自身のブロックも無ければ defaultBlock", () => {
+      const d0: EditorDoc = {
+        version: 1, title: "T",
+        sections: [{ id: "s1", label: "一", questions: [
+          { id: "p", label: "問一", block: undefined, children: [] },
+        ]}],
+      };
+      const d1 = docReducer(d0, { type: "addChild", id: "p" });
+      const p = findQ(d1.sections[0].questions, "p")!;
+      expect(p.children[0].block).toEqual(defaultBlock());
+    });
+  });
 });
