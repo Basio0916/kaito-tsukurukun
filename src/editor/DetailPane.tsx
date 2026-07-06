@@ -138,19 +138,19 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
               <option value="thinking">思考・判断・表現</option>
             </select>
           </label>
-          {block.type === "kanji" && (
+          {block.type === "box" && (
             <label>
-              枠の高さ(字数換算・既定4)
+              枠の高さ(字数換算・既定8)
               <input
                 type="number"
                 min="1"
                 value={block.n}
-                onChange={(e) => onUpdate(node.id, { block: { n: +e.target.value || 4 } })}
+                onChange={(e) => onUpdate(node.id, { block: { n: +e.target.value || 8 } })}
                 style={inp}
               />
             </label>
           )}
-          {["extraction", "description", "term"].includes(block.type) && (
+          {block.type === "cells" && (
             <label>
               字数
               <input
@@ -226,7 +226,7 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
               />
             </label>
           )}
-          {["extraction", "description"].includes(block.type) && (
+          {block.type === "cells" && (
             <>
               <label>
                 書き出しの固定文字

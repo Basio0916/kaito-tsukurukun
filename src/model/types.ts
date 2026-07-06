@@ -1,12 +1,15 @@
 export type BlockType =
-  | "choice" | "kanji" | "term" | "extraction"
-  | "description" | "endpoints" | "composition"
-  | "break"; // 改行(改列): pack が消費し、次ブロックを新しい列の先頭へ送る
+  | "choice"      // 記号: 解答数 count ぶんの正方形枠
+  | "cells"       // マス目: 字数 n・prefix/suffix・count。内側点線区切りあり
+  | "box"         // 自由枠: 高さ n(マス数換算・既定8)。内側区切りなし。マスなし記述もこれ
+  | "endpoints"   // 端点: 始 nStart・終 nEnd
+  | "composition" // 作文: 総字数 n・行字数 colLen
+  | "break";      // 改行(改列): pack が消費し、次ブロックを新しい列の先頭へ送る
 export type Kanten = "knowledge" | "thinking";
 
 export interface Block {
   type: BlockType;
-  n: number;                // 字数。kanji は高さ(字数換算・既定4)。choice では未使用
+  n: number;                // 字数。box は高さ(字数換算・既定8)。choice では未使用
   nStart?: number;          // endpoints: 始めの字数
   nEnd?: number;            // endpoints: 終わりの字数
   prefix: string;           // 固定印字(書き出し)
@@ -30,6 +33,6 @@ export interface LayoutConfig {
 }
 export const PAPERS = { A4: { w: 297, h: 210 }, B4: { w: 364, h: 257 }, A3: { w: 420, h: 297 } } as const;
 export const defaultBlock = (): Block => ({
-  type: "extraction", n: 10, prefix: "", suffix: "", count: 1,
+  type: "cells", n: 10, prefix: "", suffix: "", count: 1,
   kanten: "thinking", low: false, reviewed: false,
 });

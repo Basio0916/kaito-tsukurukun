@@ -144,14 +144,14 @@ function cellRuns(b: Block): Run[] {
       { kind: "cells", chars: Array(ne).fill(null) },
     ];
   }
-  if (b.type === "kanji") {
-    // 自由記述枠: 内部区切りなしの1run
-    return [{ kind: "cells", chars: Array(b.n || 4).fill(null) }];
+  if (b.type === "box") {
+    // 自由枠: 内部区切りなしの1run
+    return [{ kind: "cells", chars: Array(b.n || 8).fill(null) }];
   }
   if (b.type === "choice") {
     return [{ kind: "cells", chars: Array(b.count).fill(null) }];
   }
-  // その他(extraction/description/term): prefix文字 + 空n個 + suffix文字
+  // その他(cells): prefix文字 + 空n個 + suffix文字
   const chars: (string | null)[] = [
     ...[...b.prefix],
     ...Array(b.n || 0).fill(null),
@@ -167,7 +167,7 @@ function runH(run: Run, s: Scale): number {
 
 // 1本の縦列(右辺 X)に run を上から y に配置する。
 // 縦線・上枠・底線は emitCol/emitSpan 側が所有するので、ここでは内部の点線区切り・
-// マーカーテキスト/実線下線・印字文字のみを出す。kanji は内部区切りを描かない。
+// マーカーテキスト/実線下線・印字文字のみを出す。box は内部区切りを描かない。
 // hLen: マーカー実線h線の角重ね長。呼び出し元(emitCol)の実線h線と揃える
 // (section 最左 unit では左角も覆うため +line される)。
 function emitRun(
@@ -193,7 +193,7 @@ function emitRun(
     return;
   }
   const n = run.chars.length;
-  const isFree = b.type === "kanji";
+  const isFree = b.type === "box";
   let cy = y;
   for (let i = 0; i < n; i++) {
     const ch = run.chars[i];
@@ -204,7 +204,7 @@ function emitRun(
       });
     }
     cy += s.cell;
-    // セル区切り(点線)。最後のセルの下は描かない(底線が受ける)。kanji は区切りなし。
+    // セル区切り(点線)。最後のセルの下は描かない(底線が受ける)。box は区切りなし。
     // dashed は正規化対象外なので縦線間精度(innerX〜innerX+cell)を維持する。
     if (!isFree && i < n - 1) {
       out.segments.push({ kind: "h", x: xInner, y: cy, len: s.cell, style: "dashed" });
@@ -365,9 +365,9 @@ function emitSpan(
 
 // span の各チャンクのセル内容(印字文字を最終列 suffix / 先頭列 prefix に割り当てる)
 function chunkChars(b: Block, chunks: number[], ci: number, nCells: number): (string | null)[] {
-  // またぎになる型は主に composition / description / extraction。
+  // またぎになる型は主に composition / cells。
   // prefix は全体先頭に、suffix は全体末尾に付く。チャンク境界で通し番号を割る。
-  if (b.type === "kanji" || b.type === "choice" || b.type === "endpoints") {
+  if (b.type === "box" || b.type === "choice" || b.type === "endpoints") {
     return Array(nCells).fill(null);
   }
   const full: (string | null)[] = [

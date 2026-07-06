@@ -13,9 +13,9 @@ describe("importExtraction(case01)", () => {
     expect(doc.title).toBe("令和八年度前期中間テスト（三年国語）");
     expect(doc.version).toBe(1);
   });
-  it("kanji_reading/writing は kanji(n=4) に統合される", () => {
+  it("kanji_reading/writing は box(n=4) に統合される", () => {
     const q1 = doc.sections[0].questions[0]; // 問一(親)
-    expect(q1.children[0].block?.type).toBe("kanji");
+    expect(q1.children[0].block?.type).toBe("box");
     expect(q1.children[0].block?.n).toBe(4);
   });
   it("confidence<0.85 は low=true に投影される", () => {
@@ -55,14 +55,39 @@ describe("importExtraction(合成データ)", () => {
     expect(b.nStart).toBe(5);
     expect(b.nEnd).toBe(3);
   });
-  it("fixedParts は prefix/suffix に写す", () => {
+  it("charLimit あり description は cells(fixedParts を prefix/suffix に写す)", () => {
     const b = blockOf(af({ charLimit: { min: null, max: 22, approximate: false, includesPunctuation: null },
       fixedParts: { prefix: null, suffix: "べからず。" } }));
+    expect(b.type).toBe("cells");
     expect(b.suffix).toBe("べからず。");
     expect(b.n).toBe(22);
   });
-  it("charLimit なし description は n=8", () => {
-    expect(blockOf(af({})).n).toBe(8);
+  it("charLimit なし description は box(n=8)", () => {
+    const b = blockOf(af({}));
+    expect(b.type).toBe("box");
+    expect(b.n).toBe(8);
+  });
+  it("charLimit なし extraction(全文)は box(n=8)", () => {
+    const b = blockOf(af({ type: "extraction" }));
+    expect(b.type).toBe("box");
+    expect(b.n).toBe(8);
+  });
+  it("charLimit あり extraction(全文)は cells(n)", () => {
+    const b = blockOf(af({ type: "extraction",
+      charLimit: { min: null, max: 15, approximate: false, includesPunctuation: null } }));
+    expect(b.type).toBe("cells");
+    expect(b.n).toBe(15);
+  });
+  it("term/fill_in は cells(n 既定4)", () => {
+    expect(blockOf(af({ type: "term" })).type).toBe("cells");
+    expect(blockOf(af({ type: "term" })).n).toBe(4);
+    expect(blockOf(af({ type: "fill_in" })).type).toBe("cells");
+  });
+  it("kanten 既定は抽出タイプ基準(term/kanji/choice → 知技, description → 思表)", () => {
+    expect(blockOf(af({ type: "term" })).kanten).toBe("knowledge");
+    expect(blockOf(af({ type: "kanji_writing" })).kanten).toBe("knowledge");
+    expect(blockOf(af({ type: "ordering" })).kanten).toBe("knowledge");
+    expect(blockOf(af({})).kanten).toBe("thinking"); // description
   });
   it("未対応の解答欄タイプは例外を投げる", () => {
     expect(() => blockOf(af({ type: "unknown_type" }))).toThrow("未対応の解答欄タイプ: unknown_type");

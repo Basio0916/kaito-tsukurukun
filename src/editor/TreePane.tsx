@@ -4,12 +4,10 @@ import type { BlockType, QNode, SectionNode } from "../model/types";
 // break は種類 select に出さない(TreeNode/DetailPane で特別扱い)ため除外する。
 export const TYPES: Record<Exclude<BlockType, "break">, string> = {
   choice: "記号",
-  kanji: "漢字(自由枠)",
-  term: "語句",
-  extraction: "マス目(抜き出し)",
-  description: "マス目(記述)",
-  endpoints: "端点(始〜終)",
-  composition: "作文(原稿用紙)",
+  cells: "マス目",
+  box: "自由枠",
+  endpoints: "端点",
+  composition: "作文",
 };
 
 const arrowBtn = {

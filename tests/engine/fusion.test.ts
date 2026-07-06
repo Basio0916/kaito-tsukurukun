@@ -127,7 +127,7 @@ describe("Item C: col と span の継ぎ目 v 線も1本共有(span の右端 ed
       { id: "a", label: "問一", children: [],
         block: { ...defaultBlock(), type: "choice", count: 5, kanten: "knowledge" } },
       { id: "b", label: "問二", children: [],
-        block: { ...defaultBlock(), type: "extraction", n: 25, kanten: "thinking" } },
+        block: { ...defaultBlock(), type: "cells", n: 25, kanten: "thinking" } },
     ]}],
   };
   const L = layoutSheet(doc, config, S);
