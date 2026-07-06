@@ -22,15 +22,21 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join, resolve as resolvePath } from "node:path";
 
-// ── src/ の拡張子なし相対 import(./normalize 等)を Node の型ストリップ実行でも
-//    解決できるよう、.ts を補う resolve フックを data: URL で登録する。 ─────────
+// ── src/ の相対 import を Node の型ストリップ実行でも解決できるようにする resolve フック。
+//    拡張子なし → .ts を補う / .js → 同名の .ts に読み替え(Vercel 向けに .js 拡張子付き
+//    import を使っているため。api/extract.ts のコメント参照)。 ─────────────────────
 const HOOK_SOURCE = `
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 export async function resolve(specifier, context, next) {
-  if ((specifier.startsWith("./") || specifier.startsWith("../")) && !/\\.[a-z0-9]+$/i.test(specifier)) {
-    const url = new URL(specifier + ".ts", context.parentURL);
-    if (existsSync(fileURLToPath(url))) return { url: url.href, shortCircuit: true };
+  if (specifier.startsWith("./") || specifier.startsWith("../")) {
+    const candidate = /\\.js$/.test(specifier)
+      ? specifier.replace(/\\.js$/, ".ts")
+      : !/\\.[a-z0-9]+$/i.test(specifier) ? specifier + ".ts" : null;
+    if (candidate) {
+      const url = new URL(candidate, context.parentURL);
+      if (existsSync(fileURLToPath(url))) return { url: url.href, shortCircuit: true };
+    }
   }
   return next(specifier, context);
 }`;

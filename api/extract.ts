@@ -1,6 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { extractHandler, type AnthropicLike } from "../src/server/extractHandler";
-import { handleExtractRequest } from "../src/server/vercelAdapter";
+// 相対importは .js 拡張子必須: Vercel の Node ESM 実行はバンドルせず素の ESM 解決を行うため、
+// 拡張子なしだと ERR_MODULE_NOT_FOUND になる(TS/Vite は .js 指定を .ts に読み替える)。
+import { extractHandler, type AnthropicLike } from "../src/server/extractHandler.js";
+import { handleExtractRequest } from "../src/server/vercelAdapter.js";
 
 // Vercel Node 関数(@vercel/node)。型パッケージを持ち込まず、使う分だけ構造的に受ける。
 // req.body は Vercel が Content-Type: application/json のとき自動でパース済み。

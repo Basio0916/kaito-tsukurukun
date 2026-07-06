@@ -17,9 +17,14 @@ const HOOK_SOURCE = `
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 export async function resolve(specifier, context, next) {
-  if ((specifier.startsWith("./") || specifier.startsWith("../")) && !/\\.[a-z0-9]+$/i.test(specifier)) {
-    const url = new URL(specifier + ".ts", context.parentURL);
-    if (existsSync(fileURLToPath(url))) return { url: url.href, shortCircuit: true };
+  if (specifier.startsWith("./") || specifier.startsWith("../")) {
+    const candidate = /\\.js$/.test(specifier)
+      ? specifier.replace(/\\.js$/, ".ts")
+      : !/\\.[a-z0-9]+$/i.test(specifier) ? specifier + ".ts" : null;
+    if (candidate) {
+      const url = new URL(candidate, context.parentURL);
+      if (existsSync(fileURLToPath(url))) return { url: url.href, shortCircuit: true };
+    }
   }
   return next(specifier, context);
 }`;

@@ -1,5 +1,6 @@
 import type { ExtractionResult } from "../model/schema";
-import { normalizeExtraction } from "./normalize";
+// .js 拡張子は Vercel(素のNode ESM)での実行時解決のため必須(api/extract.ts のコメント参照)
+import { normalizeExtraction } from "./normalize.js";
 
 // ── Anthropic クライアントの最小注入インタフェース ──────────────────
 // テストはこの形のモックで完結する(実 SDK は @anthropic-ai/sdk の
