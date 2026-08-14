@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { track } from "@vercel/analytics/react";
 import type { EditorDoc, LayoutConfig } from "../model/types";
 import { PAPERS } from "../model/types";
 import { docReducer } from "./reducer";
@@ -152,9 +153,13 @@ export default function App() {
 
   // 印刷/PDF保存時のヘッダ・ファイル名は document.title を使う。印刷中だけ解答用紙の
   // タイトルに差し替え、印刷後に元へ戻す(印刷ボタン・Cmd+P どちらでも効くよう購読方式)。
+  // 計測(track "print")もこの購読に相乗り: ツールバーの印刷ボタン以外(Cmd+P・
+  // ブラウザメニュー)からの印刷も取りこぼさないため、window の beforeprint を単一の
+  // 計測ポイントにする(onPrint 単体だと打鍵経由の印刷が漏れる)。
   useEffect(() => {
     const original = document.title;
     const onBefore = () => {
+      track("print");
       if (doc.title) document.title = doc.title;
     };
     const onAfter = () => {
@@ -196,6 +201,7 @@ export default function App() {
       return;
     }
     setAiState("running");
+    track("pdf_upload");
     toBase64(file)
       .then((pdf) =>
         fetch("/api/extract", {
@@ -218,6 +224,7 @@ export default function App() {
         const body = (await res.json()) as { extraction: ExtractionResult };
         dispatch({ type: "loadDoc", doc: importExtraction(body.extraction) });
         setAiState("done");
+        track("pdf_generate_complete");
       })
       .catch((err: unknown) => {
         setAiState("idle");
