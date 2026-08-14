@@ -11,7 +11,7 @@
 - Phase 1 は `main` にマージ済み。push は `main` をそのまま行う。
 - APIキー `ANTHROPIC_API_KEY` は **サーバー環境変数のみ**に置く。コード・リポジトリ・
   クライアントに一切含めない(`VITE_` プレフィックスも付けない)。
-- `vercel.json` は `api/extract.ts` の `maxDuration` を 60 秒に設定済み。
+- `vercel.json` は `api/extract.ts` の `maxDuration` を 300 秒に設定済み。
 
 ---
 
@@ -62,9 +62,9 @@ gh repo create Basio0916/kaito-tsukurukun --private --source=. --push
 2. **Framework Preset** は `Vite` が自動検出される(そのままでよい)。
 3. **Root Directory** はリポジトリ直下(変更不要)。
 4. **Build & Output** はデフォルトのまま(`vite build` / `dist`)。追加設定は不要。
-5. `vercel.json` により `api/extract.ts` の実行時間上限は 60 秒に設定される。
-   - Hobby(無料)プランでも 60 秒までは使える前提。抽出は大問ごとの詳細取得を
-     並列(Promise.all)で行うため、通常はこの範囲に収まる。
+5. `vercel.json` により `api/extract.ts` の実行時間上限は 300 秒に設定される。
+   - Hobby(無料)プランで利用する場合は、300 秒の実行時間に対応する Fluid Compute が
+     有効であることを確認する。
 
 ---
 
@@ -121,5 +121,5 @@ Vercel プロジェクトの **Settings → Environment Variables** で登録す
 - **500(抽出に失敗しました)**: `ANTHROPIC_API_KEY` が未設定、または Anthropic 側の
   支出上限に達している可能性。Vercel の環境変数と Workspace の Spend limit を確認する。
 - **413(PDFが大きすぎます)**: PDFのデコード後サイズが上限 3MB を超えている。PDFを軽くする。
-- **60秒でタイムアウト**: 大問数が多い等で実行時間が超過。ページ数の少ないPDFで試す
-  (Vercel の関数上限は `vercel.json` の `maxDuration` = 60 秒)。
+- **300秒でタイムアウト**: 大問数が多い等で実行時間が超過。ページ数の少ないPDFで試す
+  (Vercel の関数上限は `vercel.json` の `maxDuration` = 300 秒)。
