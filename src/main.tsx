@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Analytics } from '@vercel/analytics/react'
 import './index.css'
 import App from './editor/App.tsx'
 import { SheetView } from './render/SheetView'
@@ -40,9 +41,12 @@ if (fixture === 'case01' && print) {
     </StrictMode>,
   )
 } else {
+  // Vercel Web Analytics は通常ルートのみ(e2e用の fixture/print ルートには計測を混ぜない)。
+  // 本番(Vercel)以外では計測エンドポイントが無いため実質no-op。
   root.render(
     <StrictMode>
       <App />
+      <Analytics />
     </StrictMode>,
   )
 }
