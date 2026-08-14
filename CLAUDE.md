@@ -30,7 +30,7 @@
 - `src/engine/` — レイアウトエンジン(scale/blocks/pack/layout)。実寸導出→ブロック化→パッキング→線分リスト出力。
 - `src/render/` — 描画層(SheetView/PrintSheet/print.css)。線分リストを置くだけの縦書き・マス目・またぎ描画。
 - `src/editor/` — 作成画面(App/Toolbar/TreePane/DetailPane/reducer)。3ペイン構成の手動エディタ。
-- `src/server/` — AI抽出のフレームワーク非依存ハンドラ(extractHandler/normalize/vercelAdapter)。2フェーズ抽出と後処理の正本。
+- `src/server/` — AI抽出のフレームワーク非依存ハンドラ(extractHandler/prompts/extractors/normalize/vercelAdapter)。プロンプト正本は prompts.ts、モデル呼び出しは Strategy(extractors.ts): AnthropicExtractor=Sonnet 4.6×2フェーズ(既定) / GeminiExtractor=gemini-3.6-flash×1コール。環境変数 EXTRACT_PROVIDER(anthropic|gemini)・EXTRACT_MODEL・EXTRACT_MEDIA_RESOLUTION で切替。
 - `api/` — Vercel サーバーレス関数(`extract.ts`)。`src/server/` を本番 `/api/extract` として公開する薄いラッパー。
 - `scripts/` — 補助スクリプト(make-sample-pdf=合成問題用紙生成 / smoke-extract=ライブ疎通スモーク)。
 - `e2e/` — Playwright 検証(ink-check=全実線のインク照合 / compare=お手本との並置画像生成)。
