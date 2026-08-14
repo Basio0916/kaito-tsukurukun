@@ -1,4 +1,4 @@
-import type { AnthropicLike } from "./extractHandler";
+import type { Extractor } from "./extractors.js";
 
 // extractHandler と同じ戻り値形。ラッパーはこの形に統一して各実行環境へ返す。
 export interface HandlerResult {
@@ -8,38 +8,17 @@ export interface HandlerResult {
 
 type ExtractHandler = (
   body: unknown,
-  deps: { client: AnthropicLike },
+  deps: { extractor: Extractor },
 ) => Promise<HandlerResult>;
 
 export interface HandleExtractArgs {
   method: string | undefined;
   body: unknown;
-  apiKey: string | undefined;
-  makeClient: (apiKey: string) => AnthropicLike;
+  // makeExtractor(extractors.ts)で構築したストラテジ。キー未設定の検証は
+  // ストラテジ側が「実際にモデル呼び出しへ到達したとき」に行う(API契約:
+  // 不正リクエストは 400/413 が優先、キー未設定は 500)。
+  extractor: Extractor;
   extractHandler: ExtractHandler;
-}
-
-/**
- * APIキー未設定を「実際にモデル呼び出しへ到達したとき」だけ表面化させる遅延クライアント。
- * こうすることで extractHandler のリクエスト検証(pdf欠落→400、3MB超→413)が
- * キーの有無より先に働く(API契約: 不正リクエストは 400/413 が優先、キー未設定は 500)。
- * messages.create が呼ばれた時点でキーが無ければ throw し、
- * extractHandler の try/catch が汎用500へ落とす(キー名も値もクライアントには出さない)。
- */
-function lazyClient(apiKey: string | undefined, makeClient: (k: string) => AnthropicLike): AnthropicLike {
-  let real: AnthropicLike | null = null;
-  return {
-    messages: {
-      create(params) {
-        if (!apiKey) {
-          // サーバーログにはキー名のみ。値は保持していないため漏洩の余地は無い。
-          throw new Error("ANTHROPIC_API_KEY が未設定です");
-        }
-        if (!real) real = makeClient(apiKey);
-        return real.messages.create(params);
-      },
-    },
-  };
 }
 
 /**
@@ -52,12 +31,11 @@ function lazyClient(apiKey: string | undefined, makeClient: (k: string) => Anthr
  *   検証を通過した正当なリクエストがモデル呼び出しへ到達した時点でキー未設定なら 500。
  */
 export async function handleExtractRequest(args: HandleExtractArgs): Promise<HandlerResult> {
-  const { method, body, apiKey, makeClient, extractHandler } = args;
+  const { method, body, extractor, extractHandler } = args;
 
   if (method !== "POST") {
     return { status: 405, json: { error: "Method Not Allowed" } };
   }
 
-  const client = lazyClient(apiKey, makeClient);
-  return extractHandler(body, { client });
+  return extractHandler(body, { extractor });
 }

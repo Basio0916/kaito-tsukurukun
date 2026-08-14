@@ -1,8 +1,8 @@
 /// <reference types="vitest/config" />
-import { defineConfig, type PluginOption } from 'vite'
+import { defineConfig, loadEnv, type PluginOption } from 'vite'
 import react from '@vitejs/plugin-react'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { AnthropicLike } from './src/server/extractHandler'
+import type { AnthropicLike } from './src/server/extractors'
 
 // serve(dev)モード限定のミドルウェアプラグイン。
 // 本番は api/extract.ts(Vercel関数)が担うため、ビルド成果物には一切含めない
@@ -17,6 +17,7 @@ function devExtractApi(): PluginOption {
       const { config } = await import('dotenv')
       config()
       const { extractHandler } = await import('./src/server/extractHandler')
+      const { makeExtractor } = await import('./src/server/extractors')
       const { handleExtractRequest } = await import('./src/server/vercelAdapter')
       const Anthropic = (await import('@anthropic-ai/sdk')).default
 
@@ -33,12 +34,15 @@ function devExtractApi(): PluginOption {
                 body = undefined // 不正JSONは extractHandler 側で400
               }
             }
+            // プロバイダは EXTRACT_PROVIDER で切替(anthropic 既定 | gemini)。extractors.ts 参照。
+            const extractor = makeExtractor(process.env, {
+              // 実SDKは構造的に AnthropicLike へ適合するが content 型の反変で弾かれるため注入境界でキャスト
+              makeAnthropicClient: (apiKey: string) => new Anthropic({ apiKey }) as unknown as AnthropicLike,
+            })
             const result = await handleExtractRequest({
               method: req.method,
               body,
-              apiKey: process.env.ANTHROPIC_API_KEY,
-              // 実SDKは構造的に AnthropicLike へ適合するが content 型の反変で弾かれるため注入境界でキャスト
-              makeClient: (apiKey: string) => new Anthropic({ apiKey }) as unknown as AnthropicLike,
+              extractor,
               extractHandler,
             })
             res.statusCode = result.status
@@ -52,10 +56,21 @@ function devExtractApi(): PluginOption {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), devExtractApi()],
-  // e2e/ は Playwright 専用(npm run e2e)。vitest の対象から除外する
-  test: {
-    exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
-  },
+export default defineConfig(({ mode }) => {
+  // 抽出プロバイダ(サーバー側 EXTRACT_PROVIDER と同一の値)をビルド時にクライアントへ埋め込む。
+  // PDF送信ダイアログの文言(データ取り扱い)がプロバイダで変わるため(src/editor/App.tsx)。
+  // ローカルは .env(loadEnv)、Vercel は環境変数(process.env)から取る。env 変更は再デプロイで
+  // ビルドと関数の両方に同時反映されるので、表示と実挙動が食い違わない。
+  const fileEnv = loadEnv(mode, process.cwd(), '')
+  const provider = process.env.EXTRACT_PROVIDER ?? fileEnv.EXTRACT_PROVIDER ?? 'anthropic'
+  return {
+    plugins: [react(), devExtractApi()],
+    define: {
+      __EXTRACT_PROVIDER__: JSON.stringify(provider),
+    },
+    // e2e/ は Playwright 専用(npm run e2e)。vitest の対象から除外する
+    test: {
+      exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
+    },
+  }
 })
