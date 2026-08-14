@@ -100,7 +100,7 @@ export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onCo
           letterSpacing: ".12em",
         }}
       >
-        解答用紙をつくる
+        解答用紙つくるくん
       </div>
       <input
         value={title}
@@ -206,7 +206,7 @@ export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onCo
         style={{ display: "none" }}
       />
       <button style={ioBtn} onClick={onExport}>
-        書き出し
+        保存
       </button>
       <button style={ioBtn} onClick={() => fileRef.current?.click()}>
         読み込み
