@@ -20,7 +20,13 @@ interface CapturedRequest {
 
 /** 応答テキストを順に返すモック fetch(リクエストを記録する) */
 function makeFetch(
-  responses: Array<{ text?: string; usage?: Record<string, number>; status?: number; parts?: unknown[] }>,
+  responses: Array<{
+    text?: string;
+    usage?: Record<string, number>;
+    status?: number;
+    parts?: unknown[];
+    finishReason?: string;
+  }>,
 ): { fetchFn: typeof fetch; captured: CapturedRequest[] } {
   const captured: CapturedRequest[] = [];
   let i = 0;
@@ -38,7 +44,7 @@ function makeFetch(
     const parts = spec.parts ?? [{ text: spec.text }];
     return new Response(
       JSON.stringify({
-        candidates: [{ content: { parts } }],
+        candidates: [{ content: { parts }, finishReason: spec.finishReason ?? "STOP" }],
         usageMetadata: spec.usage,
       }),
       { status: 200, headers: { "Content-Type": "application/json" } },
@@ -95,6 +101,41 @@ describe("GeminiExtractor リクエスト形状", () => {
     expect(() => new GeminiExtractor({ apiKey: "k", mediaResolution: "ultra" })).toThrow(
       /EXTRACT_MEDIA_RESOLUTION/,
     );
+  });
+});
+
+describe("GeminiExtractor 応答が正常終了しない場合", () => {
+  it("finishReason が MAX_TOKENS なら再試行せず parse として失敗する", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // 出力が途中で切れた状態(JSON として壊れている)
+      const { fetchFn } = makeFetch([
+        {
+          text: `{"meta":{"title":"テ`,
+          finishReason: "MAX_TOKENS",
+          usage: { candidatesTokenCount: 65000, thoughtsTokenCount: 536 },
+        },
+      ]);
+      const ex = new GeminiExtractor({ apiKey: "test-key", fetchFn });
+
+      await expect(ex.extract(TINY_PDF_BASE64)).rejects.toMatchObject({ reason: "parse" });
+      // 同じ長さで切れるだけなので再試行しない(1回20〜50秒 + 課金を無駄にしない)
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      // 「パースできなかった」ではなく「切れた」と分かる形でログに残す
+      const logged = errorSpy.mock.calls.flat().map(String).join(" ");
+      expect(logged).toContain("MAX_TOKENS");
+      expect(logged).toContain("65536");
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("finishReason が STOP なら通常どおり処理する", async () => {
+    const { fetchFn } = makeFetch([{ text: okBody, finishReason: "STOP" }]);
+    const ex = new GeminiExtractor({ apiKey: "test-key", fetchFn });
+
+    const out = await ex.extract(TINY_PDF_BASE64);
+    expect(out.sections).toHaveLength(1);
   });
 });
 

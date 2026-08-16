@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { extractHandler, phase2Instruction, PHASE1_INSTRUCTION, SHARED_SYSTEM } from "../../src/server/extractHandler";
+import { ExtractError } from "../../src/server/extractError";
 import type { Extractor, ExtractOutcome } from "../../src/server/extractHandler";
 
 // 有効な最小PDF(base64)。デコード可能でサイズが小さいもの。
@@ -84,9 +85,37 @@ describe("extractHandler 委譲と正規化", () => {
       };
       const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { extractor });
       expect(res.status).toBe(500);
-      expect(res.json).toEqual({ error: "抽出に失敗しました" });
+      // 種別は返すが、内部メッセージは返さない
+      expect(res.json).toEqual({ error: "抽出に失敗しました", reason: "upstream" });
       const logged = errorSpy.mock.calls.flat().map(String).join(" ");
       expect(logged).toContain("upstream boom");
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  // 失敗の種別ごとに、先生に伝えるべきこと(再試行が効くのか、手動へ進むのか)が
+  // 違う。クライアントがそれを出し分けられるよう reason を返す。
+  it.each([
+    ["config", "GEMINI_API_KEY が未設定です"],
+    ["upstream", "Gemini API error: HTTP 503"],
+    ["parse", "single: finishReason=MAX_TOKENS"],
+  ] as const)("ExtractError(%s) は同じ種別を返す", async (reason, message) => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const extractor: Extractor = {
+        extract: vi.fn(async () => {
+          throw new ExtractError(reason, message);
+        }),
+      };
+      const res = await extractHandler({ pdf: TINY_PDF_BASE64 }, { extractor });
+
+      expect(res.status).toBe(500);
+      expect(res.json).toEqual({ error: "抽出に失敗しました", reason });
+      // 内部メッセージがクライアントへ漏れない
+      expect(JSON.stringify(res.json)).not.toContain(message);
+      // ログには残す(原因追跡のため)
+      expect(errorSpy.mock.calls.flat().map(String).join(" ")).toContain(message);
     } finally {
       errorSpy.mockRestore();
     }

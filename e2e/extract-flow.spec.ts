@@ -77,3 +77,63 @@ test("キャンセル経路: confirm拒否ではリクエストが飛ばない",
   await page.waitForTimeout(300);
   expect(hits).toBe(0);
 });
+
+test.describe("自動作成が失敗したとき", () => {
+  // 先生がここで手を止めると、そのまま帰ってしまう。エディタは単体で解答用紙を
+  // 作れるので、失敗しても「手動で作れる」ことが必ず伝わる必要がある。
+  const cases = [
+    { reason: "parse", expect: "うまく読み取れませんでした" },
+    { reason: "upstream", expect: "もう一度お試し" },
+    { reason: "config", expect: "設定に問題がある" },
+  ];
+
+  for (const c of cases) {
+    test(`${c.reason}: 種別に応じた説明と、手動で作れる案内が画面に残る`, async ({ page }) => {
+      await page.route("**/api/extract", (route) =>
+        route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "抽出に失敗しました", reason: c.reason }),
+        }),
+      );
+      page.on("dialog", (d) => d.accept());
+
+      await seedEditorTest(page);
+      await page.goto(`/tests/${E2E_TEST_ID}`);
+
+      const chooserPromise = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: "PDFから自動作成" }).click();
+      (await chooserPromise).setFiles(dummyPdf);
+
+      const alert = page.getByRole("alert");
+      await expect(alert).toContainText(c.expect);
+      // どの種別でも手動作成へ導く
+      await expect(alert).toContainText("手動でも作成できます");
+      // アラートと違い、画面に残って読み返せる
+      await expect(alert).toBeVisible();
+      // 元の内容は壊れていない(失敗しても解答用紙は残る)
+      await expect(page.getByRole("button", { name: "印刷" })).toBeVisible();
+    });
+  }
+
+  test("閉じるとメッセージが消え、編集を続けられる", async ({ page }) => {
+    await page.route("**/api/extract", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "抽出に失敗しました", reason: "parse" }),
+      }),
+    );
+    page.on("dialog", (d) => d.accept());
+
+    await seedEditorTest(page);
+    await page.goto(`/tests/${E2E_TEST_ID}`);
+    const chooserPromise = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "PDFから自動作成" }).click();
+    (await chooserPromise).setFiles(dummyPdf);
+
+    await expect(page.getByRole("alert")).toBeVisible();
+    await page.getByRole("alert").getByRole("button", { name: "閉じる" }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+});

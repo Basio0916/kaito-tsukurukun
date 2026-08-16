@@ -52,6 +52,19 @@ const OPT_IN_CONFIRM =
       "AIの学習に利用されることもありません(API提供元でも受信から30日以内に自動削除されます)。\n" +
       "いま開いているテストの現在の内容は置き換わります。よろしいですか?";
 
+// 抽出が失敗したときに先生へ出す文言。種別ごとに「次にとる行動」が違う。
+// どのケースでも最後に手動作成へ導く: エディタは単体で解答用紙を作れる作りなので
+// (要件§1「人間が必ず直せる」)、抽出の失敗はこのサービスの失敗ではない。
+// ここで手が止まると、その先生はそのまま帰ってしまう。
+const FAILURE_MESSAGE: Record<string, string> = {
+  config: "サービス側の設定に問題があるため、いまは自動作成をご利用いただけません。時間をおいてお試しください。",
+  upstream: "AIの読み取りが混み合っているようです。もう一度お試しいただくと成功することがあります。",
+  parse: "この問題用紙は、AIがうまく読み取れませんでした。",
+};
+const FAILURE_FALLBACK = "自動作成に失敗しました。";
+const FAILURE_MANUAL_HINT =
+  "解答用紙は手動でも作成できます。左の「＋ ブロックを追加」から、問と解答欄を追加していってください。";
+
 // File を data:プレフィックスなしの base64 に変換する。
 const toBase64 = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -86,6 +99,8 @@ export default function App() {
   const [sel, setSel] = useState<string | null>(null);
   const [config, setConfig] = useState<LayoutConfig>(defaultLayoutConfig);
   const [aiState, setAiState] = useState<"idle" | "running" | "done">("idle");
+  // 抽出の失敗はアラートではなく画面に残す(押した瞬間に消えると読み返せない)。
+  const [aiError, setAiError] = useState<string | null>(null);
 
   // 開いているテストを読み込む。存在しなければ管理画面へ戻す。
   // 前回保存できずに残った下書きの方が新しければ、そちらを採用する。
@@ -274,10 +289,11 @@ export default function App() {
   const runAI = (file: File) => {
     if (!window.confirm(OPT_IN_CONFIRM)) return;
     if (file.size > MAX_PDF_BYTES) {
-      window.alert("PDFが大きすぎます(上限3MB)");
+      setAiError(`このPDFは大きすぎます(上限3MB)。\n${FAILURE_MANUAL_HINT}`);
       return;
     }
     setAiState("running");
+    setAiError(null);
     track("pdf_upload");
     // note で配っているサンプルPDFかどうかをこの場で判定して控える(送信はしない)。
     void file
@@ -299,14 +315,9 @@ export default function App() {
       )
       .then(async (res) => {
         if (!res.ok) {
-          let message = "抽出に失敗しました。";
-          if (res.status === 413) {
-            message = "PDFが大きすぎます(上限3MB)";
-          } else {
-            const body = (await res.json().catch(() => null)) as { error?: string } | null;
-            if (body?.error) message = body.error;
-          }
-          throw new Error(message);
+          if (res.status === 413) throw new Error("このPDFは大きすぎます(上限3MB)。");
+          const body = (await res.json().catch(() => null)) as { reason?: string } | null;
+          throw new Error(FAILURE_MESSAGE[body?.reason ?? ""] ?? FAILURE_FALLBACK);
         }
         const body = (await res.json()) as { extraction: ExtractionResult };
         dispatch({ type: "loadDoc", doc: importExtraction(body.extraction) });
@@ -315,7 +326,8 @@ export default function App() {
       })
       .catch((err: unknown) => {
         setAiState("idle");
-        window.alert(err instanceof Error ? err.message : "抽出に失敗しました。");
+        const head = err instanceof Error ? err.message : FAILURE_FALLBACK;
+        setAiError(`${head}\n${FAILURE_MANUAL_HINT}`);
       });
   };
 
@@ -398,6 +410,35 @@ export default function App() {
           }}
           onClick={() => setSel(null)}
         >
+          {aiError && (
+            <div
+              role="alert"
+              style={{
+                marginBottom: 10,
+                maxWidth: 620,
+                fontSize: 13,
+                color: "#8a1f1f",
+                background: "#fdf0f0",
+                border: "1px solid #e7c2c2",
+                borderRadius: 6,
+                padding: "10px 14px",
+                lineHeight: 1.8,
+                whiteSpace: "pre-wrap",
+                display: "flex",
+                alignItems: "start",
+                gap: 10,
+              }}
+            >
+              <span style={{ flex: 1 }}>{aiError}</span>
+              <button
+                onClick={() => setAiError(null)}
+                aria-label="閉じる"
+                style={{ background: "none", border: "none", cursor: "pointer", color: "#8a1f1f", fontSize: 15, lineHeight: 1 }}
+              >
+                ×
+              </button>
+            </div>
+          )}
           {overflow && (
             <div
               style={{

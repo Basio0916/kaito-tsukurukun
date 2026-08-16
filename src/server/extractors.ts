@@ -7,6 +7,7 @@
 // - GeminiExtractor   : gemini-3.6-flash × 1コール(2026-08 検証: case01 総合96%/再現率100%、
 //   2フェーズはコール毎に思考トークンが乗り高コストかつ低精度だったため1コール固定)
 // 相対importの .js 拡張子は Vercel の素のESM解決のため必須(api/extract.ts のコメント参照)
+import { ExtractError } from "./extractError.js";
 import {
   SHARED_SYSTEM,
   PHASE1_INSTRUCTION,
@@ -155,7 +156,7 @@ export class AnthropicExtractor implements Extractor {
         `extract: ${stage} のモデル応答がJSONとしてパース不能(attempt ${attempt}/2): ${text.slice(0, 200)}`,
       );
     }
-    throw new Error(`${stage}: model response was not parseable JSON after retry`);
+    throw new ExtractError("parse", `${stage}: model response was not parseable JSON after retry`);
   }
 
   async extract(pdfBase64: string): Promise<ExtractOutcome> {
@@ -224,7 +225,10 @@ interface GeminiUsageMetadata {
   cachedContentTokenCount?: number;
 }
 interface GeminiResponse {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+    finishReason?: string;
+  }>;
   usageMetadata?: GeminiUsageMetadata;
 }
 
@@ -246,7 +250,7 @@ export class GeminiExtractor implements Extractor {
     this.model = opts.model ?? GEMINI_MODEL_ID;
     const res = opts.mediaResolution ?? "medium";
     if (!MEDIA_RESOLUTION_ENUM[res]) {
-      throw new Error(`EXTRACT_MEDIA_RESOLUTION が不正です: ${res}(low|medium|high)`);
+      throw new ExtractError("config", `EXTRACT_MEDIA_RESOLUTION が不正です: ${res}(low|medium|high)`);
     }
     this.mediaResolution = MEDIA_RESOLUTION_ENUM[res];
     this.fetchFn = opts.fetchFn ?? fetch;
@@ -255,9 +259,9 @@ export class GeminiExtractor implements Extractor {
   private async generate(
     instruction: string,
     pdfBase64: string,
-  ): Promise<{ text: string; usage: GeminiUsageMetadata }> {
+  ): Promise<{ text: string; usage: GeminiUsageMetadata; finishReason: string | undefined }> {
     // キー検証は呼出時(リクエスト検証 400/413 がキー未設定 500 より先というAPI契約を保つ)
-    if (!this.apiKey) throw new Error("GEMINI_API_KEY が未設定です");
+    if (!this.apiKey) throw new ExtractError("config", "GEMINI_API_KEY が未設定です");
     const body = {
       systemInstruction: { parts: [{ text: SHARED_SYSTEM }] },
       contents: [
@@ -287,20 +291,29 @@ export class GeminiExtractor implements Extractor {
     );
     if (!res.ok) {
       // 応答ボディにキーは含まれないが、念のため先頭断片のみログ対象にする(呼び出し側でログ)
-      throw new Error(`Gemini API error: HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      throw new ExtractError("upstream", `Gemini API error: HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
     }
     const data = (await res.json()) as GeminiResponse;
-    const parts = data.candidates?.[0]?.content?.parts ?? [];
+    const candidate = data.candidates?.[0];
+    const parts = candidate?.content?.parts ?? [];
     const text = parts
       .filter((p) => !p.thought && typeof p.text === "string")
       .map((p) => p.text)
       .join("");
-    return { text, usage: data.usageMetadata ?? {} };
+    return { text, usage: data.usageMetadata ?? {}, finishReason: candidate?.finishReason };
   }
 
   async extract(pdfBase64: string): Promise<ExtractOutcome> {
     for (let attempt = 1; attempt <= 2; attempt += 1) {
-      const { text, usage } = await this.generate(SINGLE_CALL_INSTRUCTION, pdfBase64);
+      const { text, usage, finishReason } = await this.generate(SINGLE_CALL_INSTRUCTION, pdfBase64);
+      // 出力が途中で切れた場合、JSON は必ず壊れている。再試行しても同じ長さで
+      // 切れるだけなので、ここで打ち切る(1回 20〜50 秒 + 課金を無駄にしない)。
+      // 「パースできなかった」と混ざると原因追跡が難しくなるため、切れは切れとして記録する。
+      if (finishReason && finishReason !== "STOP") {
+        const detail = `finishReason=${finishReason} 出力=${(usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0)}/${GEMINI_MAX_OUTPUT_TOKENS}トークン`;
+        console.error(`extract: モデル応答が正常終了しませんでした(${detail})`);
+        throw new ExtractError("parse", `single: ${detail}`);
+      }
       const parsed = lenientParse(text) as { meta?: unknown; sections?: unknown } | null;
       if (parsed !== null) {
         // 思考トークンは出力側課金なので output_tokens に合算する。
@@ -322,7 +335,7 @@ export class GeminiExtractor implements Extractor {
         `extract: single のモデル応答がJSONとしてパース不能(attempt ${attempt}/2): ${text.slice(0, 200)}`,
       );
     }
-    throw new Error("single: model response was not parseable JSON after retry");
+    throw new ExtractError("parse", "single: model response was not parseable JSON after retry");
   }
 }
 
@@ -362,7 +375,7 @@ export function makeExtractor(
         create(params) {
           if (!apiKey) {
             // サーバーログにはキー名のみ。値は保持していないため漏洩の余地は無い。
-            throw new Error("ANTHROPIC_API_KEY が未設定です");
+            throw new ExtractError("config", "ANTHROPIC_API_KEY が未設定です");
           }
           if (!real) real = deps.makeAnthropicClient(apiKey);
           return real.messages.create(params);
@@ -374,7 +387,7 @@ export function makeExtractor(
   // 不正な設定は呼出時に表面化させる(リクエスト検証 400/413 を先に働かせる)
   return {
     async extract() {
-      throw new Error(`EXTRACT_PROVIDER が不正です: ${provider}(anthropic|gemini)`);
+      throw new ExtractError("config", `EXTRACT_PROVIDER が不正です: ${provider}(anthropic|gemini)`);
     },
   };
 }

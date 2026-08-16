@@ -2,6 +2,7 @@ import type { ExtractionResult } from "../model/schema";
 // .js 拡張子は Vercel(素のNode ESM)での実行時解決のため必須(api/extract.ts のコメント参照)
 import { normalizeExtraction } from "./normalize.js";
 import type { CallUsage, Extractor } from "./extractors.js";
+import { reasonOf } from "./extractError.js";
 
 // プロンプト・型の再エクスポート(scripts/ と既存テストの import 互換のため)。
 // プロンプト正本は prompts.ts、ストラテジ実装は extractors.ts。
@@ -65,9 +66,12 @@ export async function extractHandler(
     const usage: CallUsage[] = outcome.usage;
     return { status: 200, json: { extraction: merged, usage } };
   } catch (err) {
-    // 詳細はサーバーログのみに記録し、クライアントには汎用500を返す
-    // (APIキー・PDF本体はログに含めない)
-    console.error("extract: 抽出に失敗しました:", err);
-    return { status: 500, json: { error: "抽出に失敗しました" } };
+    // 詳細(メッセージ)はサーバーログのみ。クライアントには種別だけを返す
+    // (APIキー・PDF本体・モデル出力はログにもレスポンスにも含めない)。
+    // 種別を返すのは、先生に伝えるべきことが種別ごとに違うため:
+    // 再試行して直るのか、手動作成へ進むべきなのかで、次の行動が変わる。
+    const reason = reasonOf(err);
+    console.error(`extract: 抽出に失敗しました(reason=${reason}):`, err);
+    return { status: 500, json: { error: "抽出に失敗しました", reason } };
   }
 }
