@@ -16,7 +16,8 @@
 **Non-Goals:**
 - フィードバックを閲覧・集計する管理画面(Supabase ダッシュボードで読む)。
 - 送信者の識別・ログイン(`accounts-and-sync`。`user_id` 列だけ先に nullable で用意する)。
-- 評価スコア(星・NPS)。自由記述 2 問と任意連絡先に絞る。
+- 評価スコア(星・NPS)。所要時間の選択式 1 問・自由記述 2 問・連絡同意チェックに絞る。
+- 作成時間の自動計測(テストの createdAt→印刷までの実時間)。作りかけで放置した時間と区別できず、自己申告の方が実態に近い。
 - スパム対策の本格実装(長さ制限と 1 テスト 1 回の抑制のみ)。
 
 ## Decisions
@@ -25,8 +26,17 @@
 anon キーはクライアント公開前提の設計で、RLS を「anon は `feedback` に insert のみ可・select 不可」にすれば読み出しはできない。関数を挟むと隠せるのはスキーマ程度で、検証は DB の CHECK 制約(各欄の最大長)で代替できる。`accounts-and-sync` でテスト CRUD も同じ方式(クライアント直 + RLS)にする予定なので、ここで型を揃える。
 代替: `/api/feedback` 関数 + service role キー → 却下(関数を増やす割に得るものが少ない)。
 
-### D2. テーブルは `feedback` 1 つ。列: `id, user_id(null 可), test_id(null 可), trigger('after_print'|'manual'), usability(text), pain(text), contact(text, null 可), user_agent, app_version, created_at`
-`user_id` は `accounts-and-sync` が埋める前提で先に置く(後から NOT NULL にはしない。ゲスト送信を残すため)。`test_id` はテストの id をそのまま(ローカル id も UUID なので移送後も一致)。`usability` / `pain` は各 2000 文字、`contact` は 200 文字の CHECK。空送信は弾く(いずれか 1 欄は必須)。
+### D2. テーブルは `feedback` 1 つ。列: `id, user_id(null 可), test_id(null 可), trigger('after_print'|'manual'), minutes(text, null 可), usability(text), pain(text), contact_ok(boolean), user_agent, app_version, created_at`
+`user_id` は `accounts-and-sync` が埋める前提で先に置く(後から NOT NULL にはしない。ゲスト送信を残すため)。`test_id` はテストの id をそのまま(ローカル id も UUID なので移送後も一致)。`usability` / `pain` は各 2000 文字の CHECK。空送信は弾く(`minutes` / `usability` / `pain` のいずれか 1 つは必須。`contact_ok` だけの送信は受けない)。
+
+### D11. 作成時間は選択式で聞く。区分は 5 分以下 / 5〜15 分 / 15〜30 分 / 30 分〜1 時間 / 1 時間以上
+「Excel で 1 時間 → つくるくんで 5 分」という価値仮説を数字で確かめるための質問。分単位の自由入力は答えるのが面倒で、答えても精度は上がらない(体感の丸め)。区分は仮説の両端(5 分以下 / 1 時間以上)を必ず拾える粒度にする。
+DB には表示文言ではなく安定したコード(`lte5` / `5to15` / `15to30` / `30to60` / `gt60`)で入れ、CHECK で縛る。文言を変えても過去データと突き合わせられる。
+カードの先頭に置く: 1 クリックで答えられる質問を最初に出すと、そこで離脱しても最低限の定量データが残る。
+
+### D12. 連絡先は自由記述をやめ、「アカウントへの連絡を許可する」チェックにする
+メールアドレスの手入力は、書く側の心理的ハードルが高く、こちらも個人情報を預かる責任が増える。`accounts-and-sync` でアカウント(メールアドレス)を持つので、連絡経路はそれに一本化し、フィードバック側は同意の有無(`contact_ok`)だけを持つ。誰かは `user_id` で分かる。
+未ログインで送られた場合、`user_id` が無いため実際には連絡できない。チェック自体は受け付けて記録し(後でアカウントを作る人もいる)、`accounts-and-sync` で「未ログイン時はチェックの代わりにアカウント作成の案内を出す」を足す。
 
 ### D3. 表示は「1 テストにつき 1 回」。判定はテストの記録の `feedbackAskedAt`
 印刷は同じテストで何度も行われる(試し刷り・修正後の再印刷)ので、印刷ごとに出すと嫌われる。表示した時点で `feedbackAskedAt` を書く(送信でも閉じるでも同じ)。テストを複製すると `feedbackAskedAt` は引き継がない(新しいテストとして 1 回聞く)。

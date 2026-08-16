@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { track } from "@vercel/analytics/react";
-import { hasAnyInput, submitFeedback, type FeedbackTrigger } from "./submitFeedback";
+import {
+  MINUTES_OPTIONS,
+  hasAnyInput,
+  submitFeedback,
+  type FeedbackTrigger,
+  type MinutesCode,
+} from "./submitFeedback";
 
 type Props = {
   trigger: FeedbackTrigger;
@@ -25,17 +31,18 @@ const label = { fontSize: 12, color: "#5f5a4f", display: "block", marginBottom: 
 // 印刷直後(after_print)と常設ボタン(manual)から開く共通フォーム。
 // 非ブロッキング: 画面の隅に出るだけで、編集や再印刷を妨げない。
 export function FeedbackCard({ trigger, testId, onClose }: Props) {
+  const [minutes, setMinutes] = useState<MinutesCode | "">("");
   const [usability, setUsability] = useState("");
   const [pain, setPain] = useState("");
-  const [contact, setContact] = useState("");
+  const [contactOk, setContactOk] = useState(false);
   const [state, setState] = useState<"editing" | "sending" | "failed" | "done">("editing");
 
-  const canSend = hasAnyInput({ usability, pain, contact });
+  const canSend = hasAnyInput({ minutes, usability, pain });
 
   const onSubmit = () => {
     if (!canSend || state === "sending") return;
     setState("sending");
-    submitFeedback({ usability, pain, contact, trigger, testId })
+    submitFeedback({ minutes, usability, pain, contactOk, trigger, testId })
       .then(() => {
         track("feedback_submitted", { trigger });
         setState("done");
@@ -91,6 +98,34 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
       ) : (
         <>
           <div style={{ marginBottom: 10 }}>
+            <span style={label}>この解答用紙を作るのに、どのくらいかかりましたか?</span>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {MINUTES_OPTIONS.map((o) => {
+                const on = minutes === o.value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setMinutes(on ? "" : o.value)}
+                    style={{
+                      background: on ? "#9b1c1c" : "#fff",
+                      color: on ? "#fff" : "#1f1d1a",
+                      border: on ? "1px solid #9b1c1c" : "1px solid #ccc6b8",
+                      borderRadius: 999,
+                      padding: "5px 11px",
+                      fontSize: 12,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 10 }}>
             <label style={label} htmlFor="fb-usability">
               つくるくんで使いにくかったところ・足りなかったところ
             </label>
@@ -119,18 +154,28 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
             />
           </div>
 
-          <div style={{ marginBottom: 10 }}>
-            <label style={label} htmlFor="fb-contact">
-              お話を聞かせていただける場合、連絡先(任意)
-            </label>
+          <label
+            style={{
+              display: "flex",
+              alignItems: "start",
+              gap: 7,
+              marginBottom: 10,
+              fontSize: 12,
+              color: "#5f5a4f",
+              lineHeight: 1.6,
+              cursor: "pointer",
+            }}
+          >
             <input
-              id="fb-contact"
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-              maxLength={200}
-              style={field}
+              type="checkbox"
+              checked={contactOk}
+              onChange={(e) => setContactOk(e.target.checked)}
+              style={{ marginTop: 2 }}
             />
-          </div>
+            <span>
+              後日くわしくお話を伺うことがあります。アカウントに登録したメールアドレスへの連絡を許可します
+            </span>
+          </label>
 
           <div style={{ fontSize: 11, color: "#8a8578", lineHeight: 1.6, marginBottom: 10 }}>
             送信内容はサービス改善のために保存します。個人情報や生徒の情報は書かないでください。

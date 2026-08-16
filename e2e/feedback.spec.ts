@@ -85,6 +85,10 @@ test.describe("フィードバックの送信", () => {
 
     await expect(submit).toBeDisabled();
 
+    // 連絡の同意チェックだけでは送れない(中身が無いため)
+    await card.getByRole("checkbox").check();
+    await expect(submit).toBeDisabled();
+
     await card.getByLabel("定期テストや普段の国語の仕事で", { exact: false }).fill("採点後の集計が嫌です");
     await expect(submit).toBeEnabled();
     await submit.click();
@@ -93,7 +97,31 @@ test.describe("フィードバックの送信", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].pain).toBe("採点後の集計が嫌です");
     expect(sent[0].usability).toBeNull();
+    expect(sent[0].minutes).toBeNull();
+    expect(sent[0].contact_ok).toBe(true);
     expect(sent[0].trigger).toBe("manual");
+  });
+
+  test("所要時間だけ選んでも送信でき、区分がコードで保存される", async ({ page }) => {
+    const sent = await stubSupabase(page);
+    await seedEditorTest(page);
+    await page.goto(`/tests/${E2E_TEST_ID}`);
+
+    await page.getByRole("button", { name: "ご意見" }).click();
+    const card = page.getByRole("dialog", { name: "ご意見" });
+
+    await expect(card.getByText("この解答用紙を作るのに", { exact: false })).toBeVisible();
+    await card.getByRole("button", { name: "5分以下" }).click();
+
+    const submit = card.getByRole("button", { name: "送信" });
+    await expect(submit).toBeEnabled();
+    await submit.click();
+
+    await expect(card.getByText("ありがとうございました")).toBeVisible();
+    expect(sent[0].minutes).toBe("lte5");
+    expect(sent[0].usability).toBeNull();
+    expect(sent[0].pain).toBeNull();
+    expect(sent[0].contact_ok).toBe(false);
   });
 
   test("送信に失敗しても入力は残り、再送できる", async ({ page }) => {

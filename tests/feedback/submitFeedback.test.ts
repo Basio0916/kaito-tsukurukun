@@ -15,7 +15,13 @@ let mockClient: { from: () => { insert: typeof insert } } | null = {
 
 const { submitFeedback } = await import("../../src/feedback/submitFeedback");
 
-const base = { usability: "", pain: "", contact: "", trigger: "manual" as const };
+const base = {
+  minutes: "" as const,
+  usability: "",
+  pain: "",
+  contactOk: false,
+  trigger: "manual" as const,
+};
 
 beforeEach(() => {
   insert.mockReset();
@@ -25,11 +31,14 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("hasAnyInput", () => {
-  it("全欄が空白のみなら false", () => {
-    expect(hasAnyInput({ usability: "", pain: "  ", contact: "\n" })).toBe(false);
+  it("所要時間も自由記述も空なら false", () => {
+    expect(hasAnyInput({ minutes: "", usability: "", pain: "  " })).toBe(false);
   });
-  it("1 欄でも入力があれば true", () => {
-    expect(hasAnyInput({ usability: "", pain: "採点集計が嫌", contact: "" })).toBe(true);
+  it("自由記述が 1 つでもあれば true", () => {
+    expect(hasAnyInput({ minutes: "", usability: "", pain: "採点集計が嫌" })).toBe(true);
+  });
+  it("所要時間だけ選ばれていれば true", () => {
+    expect(hasAnyInput({ minutes: "lte5", usability: "", pain: "" })).toBe(true);
   });
 });
 
@@ -39,6 +48,28 @@ describe("submitFeedback", () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
+  it("連絡の同意チェックだけでは送信しない", async () => {
+    await expect(submitFeedback({ ...base, contactOk: true })).rejects.toThrow();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("所要時間だけでも送信でき、コードで保存される", async () => {
+    await submitFeedback({ ...base, minutes: "lte5" });
+
+    const row = insert.mock.calls[0][0];
+    expect(row.minutes).toBe("lte5");
+    expect(row.pain).toBeNull();
+    expect(row.contact_ok).toBe(false);
+  });
+
+  it("連絡に同意すると contact_ok が true で入り、連絡先の文字列は送らない", async () => {
+    await submitFeedback({ ...base, pain: "x", contactOk: true });
+
+    const row = insert.mock.calls[0][0];
+    expect(row.contact_ok).toBe(true);
+    expect(row).not.toHaveProperty("contact");
+  });
+
   it("1 欄だけでも送信でき、空欄は null で入る", async () => {
     await submitFeedback({ ...base, pain: " 採点集計 " });
 
@@ -46,7 +77,7 @@ describe("submitFeedback", () => {
     const row = insert.mock.calls[0][0];
     expect(row.pain).toBe("採点集計"); // 前後の空白は落とす
     expect(row.usability).toBeNull();
-    expect(row.contact).toBeNull();
+    expect(row.minutes).toBeNull();
     expect(row.trigger).toBe("manual");
   });
 
