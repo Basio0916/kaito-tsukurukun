@@ -128,26 +128,6 @@ describe("localTestStore", () => {
     await expect(store.save(a.id, { doc: docOf("T2"), config: defaultLayoutConfig() })).rejects.toThrow();
   });
 
-  it("markFeedbackAsked は記録され、save で消えない", async () => {
-    const { store } = setup();
-    const a = await store.create({ doc: docOf("T"), config: defaultLayoutConfig() });
-
-    await store.markFeedbackAsked(a.id, "2026-09-01T10:00:00.000Z");
-    await store.save(a.id, { doc: docOf("T2"), config: defaultLayoutConfig() });
-
-    expect((await store.get(a.id))?.feedbackAskedAt).toBe("2026-09-01T10:00:00.000Z");
-  });
-
-  it("duplicate は feedbackAskedAt を引き継がない(複製先では改めて聞く)", async () => {
-    const { store } = setup();
-    const a = await store.create({ doc: docOf("T"), config: defaultLayoutConfig() });
-    await store.markFeedbackAsked(a.id, "2026-09-01T10:00:00.000Z");
-
-    const copy = await store.duplicate(a.id);
-    expect(copy.feedbackAskedAt).toBeUndefined();
-    expect((await store.get(copy.id))?.feedbackAskedAt).toBeUndefined();
-  });
-
   it("壊れたレコードは list から除外し、他のテストを巻き添えにしない", async () => {
     const { storage, store } = setup();
     await store.create({ doc: docOf("無事"), config: defaultLayoutConfig() });

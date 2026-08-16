@@ -31,4 +31,4 @@
 - `src/editor/Toolbar.tsx`: 書き出し/読み込みボタンを削除。「一覧に戻る」導線を追加。
 - 新規: 管理画面コンポーネントとルーティング(依存追加の要否は design で判断)。
 - `e2e/`: 入口が変わるため既存 e2e の起点 URL / 手順を更新。
-- 後続 change への影響: `accounts-and-sync` は `TestStore` のリモート実装と「未ログイン時は新規作成 1 件まで」の delta を、`feedback-collection` はテスト単位の `feedbackAskedAt` を、それぞれこの単位の上に載せる。
+- 後続 change への影響: `accounts-and-sync` が `TestStore` のリモート実装と「未ログイン時は新規作成 1 件まで」の delta を、この単位の上に載せる。

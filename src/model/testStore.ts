@@ -10,6 +10,4 @@ export interface TestStore {
   save(id: string, patch: { doc: EditorDoc; config: LayoutConfig }): Promise<void>;
   duplicate(id: string): Promise<SavedTest>;
   remove(id: string): Promise<void>;
-  // フィードバックカードを出したことを記録する(1 テスト 1 回に抑えるため)。
-  markFeedbackAsked(id: string, at: string): Promise<void>;
 }

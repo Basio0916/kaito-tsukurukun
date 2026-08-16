@@ -5,7 +5,7 @@
 - 保存は `src/model/persist.ts` の単一キー(`kaito-tsukurukun:doc`、旧 `toan:doc` を読み込みフォールバック)。`App.tsx` が 500ms デバウンスで `saveLocal(doc)` を呼ぶ。
 - `LayoutConfig` は `App.tsx` の `useState` に閉じており、保存も書き出しもされない。
 - アプリは単一画面(3 ペインのエディタ)でルーティングを持たない。依存は react / react-dom / @vercel/analytics / @anthropic-ai/sdk のみ。
-- 後続 change `accounts-and-sync` が同じ画面構成の下にリモート保存(Supabase)を差し込む。`feedback-collection` はテスト単位のメタ(`feedbackAskedAt`)を持たせる。この change の保存層はその差し込み口になる。
+- 後続 change `accounts-and-sync` が同じ画面構成の下にリモート保存(Supabase)を差し込む。この change の保存層はその差し込み口になる。
 
 ## Goals / Non-Goals
 

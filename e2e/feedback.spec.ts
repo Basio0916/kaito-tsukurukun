@@ -54,7 +54,7 @@ test.describe("印刷後のフィードバックカード", () => {
     await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
   });
 
-  test("複製したテストでは改めて出る", async ({ page }) => {
+  test("別のテストを作って印刷しても 2 回目は出ない", async ({ page }) => {
     await page.goto("/");
     // サンプルを開いて印刷 → カードを閉じる
     await page.getByText("前期中間テスト(三年国語)").click();
@@ -64,11 +64,21 @@ test.describe("印刷後のフィードバックカード", () => {
       .getByRole("button", { name: "閉じる", exact: true })
       .click();
 
+    // 別のテストを新規作成して印刷しても出ない(利用者ごとに 1 回だけ)
+    await page.getByRole("button", { name: "← 一覧" }).click();
+    await page.getByRole("button", { name: "新規作成" }).click();
+    await firePrintDone(page);
+    await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
+
+    // 複製したテストでも出ない
     await page.getByRole("button", { name: "← 一覧" }).click();
     await page.getByRole("button", { name: "複製" }).first().click();
-    await page.getByText("前期中間テスト(三年国語)(コピー)").click();
-
+    await page.getByText("(コピー)", { exact: false }).click();
     await firePrintDone(page);
+    await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
+
+    // 常設「ご意見」からはいつでも開ける
+    await page.getByRole("button", { name: "ご意見" }).click();
     await expect(page.getByRole("dialog", { name: "ご意見" })).toBeVisible();
   });
 });

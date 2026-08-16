@@ -22,7 +22,7 @@
 
 - [ ] 4.1 `src/model/remoteTestStore.ts`: `TestStore` を `tests` テーブルで実装(list はサマリ列だけ select、`updated_at` 降順)。vitest は Supabase クライアントをモックして 6 メソッドをカバー
 - [ ] 4.2 `useTestStore()`: セッションの有無で local / remote を返す。切替時に管理画面が一覧を読み直す(design D3)
-- [ ] 4.3 引き継ぎ `migrateLocalToRemote()`: ログイン成立直後に 1 回、ローカル全件を remote へ(同 id は `updatedAt` 新しい方)、`feedbackAskedAt` も運ぶ、成功後にローカルを削除、件数を通知(design D4)。vitest でカバー
+- [ ] 4.3 引き継ぎ `migrateLocalToRemote()`: ログイン成立直後に 1 回、ローカル全件を remote へ(同 id は `updatedAt` 新しい方)、成功後にローカルを削除、件数を通知(design D4)。vitest でカバー
 - [ ] 4.4 ログアウト時にローカルのテストと下書きを消す(design D4 / 共用 PC 対策)
 
 ## 5. 未ログイン時の制限と管理画面

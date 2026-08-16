@@ -2,7 +2,7 @@
 
 動機は proposal.md - Why。前提となる状態:
 
-- `test-library` で、管理画面・エディタは `TestStore`(非同期 IF: list / get / create / save / duplicate / remove)の上で動き、ローカル実装(`localTestStore`)だけがある。テストのレコードは `{ id, doc, config, createdAt, updatedAt, feedbackAskedAt? }`、id は UUID。
+- `test-library` で、管理画面・エディタは `TestStore`(非同期 IF: list / get / create / save / duplicate / remove)の上で動き、ローカル実装(`localTestStore`)だけがある。テストのレコードは `{ id, doc, config, createdAt, updatedAt }`、id は UUID。
 - `feedback-collection` で Supabase プロジェクト・`@supabase/supabase-js`・`feedback` テーブル(`user_id` nullable)・service role キー・週次ヘルスチェックが入っている。
 - 4 原則: 先生個人で完結 / 生徒の個人情報不要 / 私物スマホを学校で使わなくても成立 / 学校システム不要。加えて「未実施テストの内容(問題 PDF)は保存しない」。ログイン方式の選択と預かるデータの線引きはこの原則から導く。
 
@@ -27,7 +27,7 @@
 代替: マジックリンクのみ → 却下(上記)。Google のみ → 却下(個人 Google を持たない/使いたくない先生を排除する)。
 
 ### D2. `tests` テーブルはローカルのレコードと同じ形。RLS で `user_id = auth.uid()` の行だけ読み書き可
-列: `id uuid pk, user_id uuid not null, doc jsonb, config jsonb, feedback_asked_at timestamptz null, created_at, updated_at`。`doc` / `config` の中身は DB で解釈しない(スキーマ進化はアプリ側の責務。`EditorDoc.version` で判別)。一覧はサマリ用に `doc->>'title'`, `doc->>'gradeLabel'`, `updated_at` を select する。
+列: `id uuid pk, user_id uuid not null, doc jsonb, config jsonb, created_at, updated_at`。`doc` / `config` の中身は DB で解釈しない(スキーマ進化はアプリ側の責務。`EditorDoc.version` で判別)。一覧はサマリ用に `doc->>'title'`, `doc->>'gradeLabel'`, `updated_at` を select する。
 クライアントから直接アクセスし、Vercel 関数は挟まない(`feedback-collection` D1 と同じ方針)。
 
 ### D3. `RemoteStore` は `TestStore` をそのまま実装し、UI は「いまのストア」を 1 つのフックから受け取る
@@ -36,7 +36,7 @@
 ### D4. ローカル → アカウントの引き継ぎは「ログイン成立直後に 1 回、ローカルにテストがあれば全件を移す(コピー後にローカルを削除)」
 - 登録直後でもログイン直後でも同じ処理。移す件数を通知する(「このブラウザのテスト N 件をアカウントに引き継ぎました」)。
 - id は UUID なので衝突しない前提だが、万一同 id が既にリモートにあれば `updated_at` の新しい方を残す。
-- 移した後にローカルを空にする理由: 残すと次回ログイン時に二重に見える/再移送する判断が要る。ローカルの `feedbackAskedAt` も一緒に運ぶ。
+- 移した後にローカルを空にする理由: 残すと次回ログイン時に二重に見える/再移送する判断が要る。
 - ログアウトするとローカルは空(=未ログイン 0 件)から始まる。ログアウト前のリモートデータは端末に残さない(職員室の共用 PC を想定)。
 代替: ローカルをキャッシュとして残す → 却下(共用 PC への残留と二重表示)。
 
@@ -57,7 +57,7 @@
 代替: クライアントから直接 → 不可(ユーザー削除は service role が必要)。
 
 ### D8. 規約・ポリシーは Markdown をビルド時に取り込む静的ページ。登録フォームに「同意して登録」の 1 チェック
-預かるもの: メールアドレス、テストの構造(設問ツリー)と紙面設定、フィードバックの本文と任意連絡先。預からないもの: 問題用紙 PDF(抽出のため一時的に送るだけ)、生徒の氏名・成績。退会でテストは削除、フィードバックは匿名化。第三者提供なし。解析(Vercel Analytics)の記載。改定時の周知方法。
+預かるもの: メールアドレス、テストの構造(設問ツリー)と紙面設定、フィードバックの本文と連絡可否。預からないもの: 問題用紙 PDF(抽出のため一時的に送るだけ)、生徒の氏名・成績。退会でテストは削除、フィードバックは匿名化。第三者提供なし。解析(Vercel Analytics)の記載。改定時の周知方法。
 本文は開発者が書き、妻さんに「先生の目で気になる表現」をレビューしてもらう。
 
 ### D9. ルートは `/login` `/signup` `/reset-password` `/terms` `/privacy` を追加。管理画面ヘッダにログイン状態と入口

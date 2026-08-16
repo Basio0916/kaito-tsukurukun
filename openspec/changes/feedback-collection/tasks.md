@@ -7,10 +7,10 @@
 
 ## 2. フィードバック送信
 
-- [x] 2.1 `src/model/types.ts` の `SavedTest` に `feedbackAskedAt?: string` を追加し、`localTestStore` の複製で引き継がないようにする(vitest でカバー)
+- [x] 2.1 `src/feedback/askedOnce.ts` に、印刷後カードを表示済みかを localStorage の単一キーで記録する読み書きを書く(vitest でカバー)
 - [x] 2.2 `src/feedback/submitFeedback.ts` を書く: 3 欄 + trigger + testId + userAgent + appVersion を `feedback` に insert。全欄空は投げる前に弾く(vitest でカバー)
 - [x] 2.3 `src/feedback/FeedbackCard.tsx` を作る: 3 欄・注意書き(design D9)・送信 / 閉じる・失敗時の保持と再送(design D6)
-- [x] 2.4 `App.tsx` の `afterprint` 購読で、`feedbackAskedAt` が無いテストならカードを表示し、その時点で `feedbackAskedAt` を保存する(design D3 / D4)
+- [x] 2.4 `App.tsx` の `afterprint` 購読で、まだ表示していなければカードを出し、その時点で表示済みを記録する(design D3 / D4)
 - [x] 2.5 `Toolbar.tsx` と管理画面のヘッダに「ご意見」ボタンを置き、`trigger: 'manual'` で同じカードを開く
 
 ## 3. 休止防止

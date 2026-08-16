@@ -173,7 +173,7 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
               style={{ marginTop: 2 }}
             />
             <span>
-              後日くわしくお話を伺うことがあります。アカウントに登録したメールアドレスへの連絡を許可します
+              後日詳しくお話を伺うことがあります。アカウントに登録したメールアドレスへの連絡を許可します
             </span>
           </label>
 

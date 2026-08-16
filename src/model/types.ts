@@ -47,9 +47,6 @@ export interface SavedTest {
   config: LayoutConfig;
   createdAt: string; // ISO8601
   updatedAt: string; // ISO8601
-  // フィードバックカードを出した時刻。1 テストにつき 1 回だけ出すための記録。
-  // 複製では引き継がない(複製先では改めて 1 回聞く)。
-  feedbackAskedAt?: string;
 }
 export interface TestSummary {
   id: string;
