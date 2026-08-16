@@ -17,7 +17,17 @@ interface ResponseLike {
 export default async function handler(_req: RequestLike, res: ResponseLike): Promise<void> {
   const admin = createAdminClient(process.env);
   if (!admin) {
-    res.status(500).json({ ok: false, error: "Supabase の環境変数が設定されていません" });
+    // どの変数が足りないかを名前だけ返す(値は返さない)。
+    // 設定漏れの切り分けに毎回デプロイし直すのは高くつくので、ここで分かるようにする。
+    const missing = [
+      process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ? null : "VITE_SUPABASE_URL",
+      process.env.SUPABASE_SERVICE_ROLE_KEY ? null : "SUPABASE_SERVICE_ROLE_KEY",
+    ].filter(Boolean);
+    res.status(500).json({
+      ok: false,
+      error: "Supabase の環境変数が設定されていません",
+      missing,
+    });
     return;
   }
 
