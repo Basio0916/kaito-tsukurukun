@@ -21,7 +21,7 @@ test("case01 印刷PDF: エンジンの全実線が紙面に描画され、最�
 }) => {
   // 固定ルート(?fixture=case01&print=1)で PrintSheet を直接マウントし、
   // page.pdf({preferCSSPageSize}) で @page size(=用紙実寸)通りに1枚出す。
-  await page.goto("/?fixture=case01&print=1");
+  await page.goto("/app?fixture=case01&print=1");
   await page.emulateMedia({ media: "print" });
   await page.locator(".print-sheet #sheet").waitFor();
 

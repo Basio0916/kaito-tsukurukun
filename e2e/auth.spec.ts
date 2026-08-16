@@ -77,7 +77,7 @@ test.describe("規約とポリシー", () => {
   });
 
   test("管理画面のフッターから両方へ行ける", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByRole("link", { name: "利用規約" }).click();
     await expect(page).toHaveURL(/\/terms$/);
   });
@@ -126,7 +126,7 @@ test.describe("ログイン中の振る舞い", () => {
       );
     });
 
-    await page.goto("/");
+    await page.goto("/app");
 
     await expect(page.getByText("アカウントに引き継ぎました", { exact: false })).toBeVisible();
     expect(sent.some((r) => r.user_id === USER.id)).toBe(true);
@@ -141,7 +141,7 @@ test.describe("ログイン中の振る舞い", () => {
     await remoteTests(page);
     await signedIn(page);
 
-    await page.goto("/");
+    await page.goto("/app");
 
     await expect(page.getByText(USER.email)).toBeVisible();
     await expect(page.getByRole("button", { name: "ログアウト" })).toBeVisible();
@@ -156,7 +156,7 @@ test.describe("ログイン中の振る舞い", () => {
     ]);
     await signedIn(page);
 
-    await page.goto("/");
+    await page.goto("/app");
     await expect(page.getByText("既存1")).toBeVisible();
 
     await page.getByRole("button", { name: "新規作成" }).click();
@@ -168,7 +168,7 @@ test.describe("ログイン中の振る舞い", () => {
     await remoteTests(page);
     await signedIn(page);
 
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByRole("button", { name: "ご意見" }).click();
 
     const card = page.getByRole("dialog", { name: "ご意見" });
@@ -179,7 +179,7 @@ test.describe("ログイン中の振る舞い", () => {
 
 test.describe("保存状態", () => {
   test("編集すると保存中になり、保存済みに戻る", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByText("前期中間テスト(三年国語)").click();
 
     const state = page.locator("text=保存済み");

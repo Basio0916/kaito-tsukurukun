@@ -224,9 +224,9 @@ Supabase 無料プランは一定期間アクセスが無いとプロジェク�
 
 本番URL(Vercel が払い出す `https://kaito-tsukurukun-***.vercel.app` 等)で確認する。
 
-- [ ] トップで**テスト管理画面**が表示され、サンプルが1件ある。
-- [ ] 「新規作成」でエディタ(`/tests/...`)が開き、「← 一覧」で戻れる。
-- [ ] ブラウザで直接 `/tests/<id>` を開いても 404 にならない(SPA rewrite が効いている)。
+- [ ] トップ(`/`)で**紹介ページ**が表示される(未ログイン)。`/app` で**テスト管理画面**が表示され、サンプルが1件ある。
+- [ ] 「新規作成」でエディタ(`/tests/...`)が開き、「← 一覧」で `/app` に戻れる。
+- [ ] ブラウザで直接 `/tests/<id>` `/login` `/terms` を開いても 404 にならない(`app.html` への rewrite が効いている)。
 - [ ] 「PDFから自動作成」で `eval/smoke/sample-question.pdf` を選び、抽出が走る。
   - [ ] 大問が2つ入る。
   - [ ] confidence が低い箇所が赤枠で可視化される。
@@ -266,10 +266,38 @@ Supabase 無料プランは一定期間アクセスが無いとプロジェク�
       自分の問題用紙で作ったときは出る。
 
 > **サンプル問題用紙を差し替えたとき**: note に貼り替えるだけでは不十分で、
-> `src/feedback/sampleTrial.ts` の `SAMPLE_PDF_SHA256` も更新する。忘れるとサンプル試用で
+> `src/feedback/sampleTrial.ts` の `SAMPLE_PDF_SHA256` と、紹介ページから配る
+> `public/sample/kaito-tsukurukun-sample.pdf` も更新する。忘れるとサンプル試用で
 > アンケートが出てしまい、1人1回の枠を使い切る(**エラーにならず静かに壊れる**)。
-> 手順: 公開するファイルを `eval/smoke/` に置き、`shasum -a 256 <ファイル>` の値を定数に反映して
-> `npm test` を通す(定数と公開ファイルのずれは vitest が検出する)。
+> 手順: 公開するファイルを `eval/smoke/` に置き、同じものを `public/sample/` にコピーし、
+> `shasum -a 256 <ファイル>` の値を定数に反映して `npm test` を通す(定数・両ファイルのずれは
+> vitest が検出する)。紹介ページの入出力画像も `node scripts/make-lp-assets.mjs --extract` で作り直す。
+
+### 紹介ページ(LP)・SEO まわり
+
+本番反映のたびに確認するもの:
+
+- [ ] 次の URL が期待どおり返る(curl でよい)。
+  - `/` → 紹介ページの HTML(本文が含まれる)。ログイン済みブラウザで開くと `/app` に送られる。
+  - `/app` `/tests/<id>` `/login` `/terms` `/privacy` → アプリ(`app.html`)。
+  - `/robots.txt` → `text/plain`、`Sitemap:` 行と `Disallow: /tests/` `/api/` がある。
+  - `/sitemap.xml` → `text/xml`、`/` `/terms` `/privacy` の絶対 URL。
+  - `/sample/kaito-tsukurukun-sample.pdf` → `application/pdf`。
+  - `/og.png` → 1200×630 の画像(**Codex で作った OG 画像を `public/og.png` に置いてから**反映する)。
+- [ ] OGP の見え方: [X Card Validator](https://cards-dev.twitter.com/validator) と LINE で `https://kaito-tsukurukun.com/` を貼り、
+      タイトル・説明・画像が出る。キャッシュが古いときは validator で再取得する。
+- [ ] 紹介ページの動画が無音で自動再生される。「サンプル PDF をダウンロード」で `サンプル問題用紙.pdf` の名前で保存される。
+
+初回公開のときだけ行うユーザー作業:
+
+- [ ] **Google Search Console** にプロパティ(`kaito-tsukurukun.com`。DNS の TXT レコードで所有権確認)を登録する。
+- [ ] Search Console の **サイトマップ** に `https://kaito-tsukurukun.com/sitemap.xml` を送信する。
+- [ ] Search Console の **URL 検査** で `https://kaito-tsukurukun.com/` を検査し、「インデックス登録をリクエスト」する。
+      (ブランド名「解答用紙つくるくん」で公式が出るまで数週間。一般語は月単位で後追い)
+- [ ] note 記事(https://note.com/basio0916/n/n1ebe1dbad536)のツール URL とサンプル PDF の配布リンクを、
+      `https://kaito-tsukurukun.com/` と `https://kaito-tsukurukun.com/sample/kaito-tsukurukun-sample.pdf` に差し替える。
+- [ ] Qiita 記事のツール URL が `https://kaito-tsukurukun.com/` を指していることを確認する。
+- [ ] X で「トップが紹介ページになり、アプリは /app から」を1本告知する(ブックマークが `/` の既存ユーザー向け)。
 
 ### アカウントまわり
 

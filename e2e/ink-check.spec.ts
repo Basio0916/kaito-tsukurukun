@@ -8,7 +8,7 @@ import { PNG } from "pngjs";
 test.use({ deviceScaleFactor: 2 });
 
 test("case01: エンジンが出した全実線の位置にインクがある", async ({ page }) => {
-  await page.goto("/?fixture=case01");
+  await page.goto("/app?fixture=case01");
   const layout = (await page.evaluate(() => window.__sheetLayout))!;
   const scale = (await page.evaluate(() => window.__scale))!;
   const pxPerMm = (await page.evaluate(() => window.__pxPerMm))!;

@@ -2,12 +2,439 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // ログイン済みのブラウザは紹介ページを見せずにアプリ(/app)へ。
+      // Supabase Auth のセッションは localStorage の sb-<ref>-auth-token に入る。
+      // 判定できないときは何もしない(紹介ページを表示し、ヘッダから進める)。
+      (function () {
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (!k || !/^sb-.+-auth-token$/.test(k)) continue;
+            var v = JSON.parse(localStorage.getItem(k) || "null");
+            if (v && typeof v === "object" && v.access_token) {
+              location.replace("/app");
+              return;
+            }
+          }
+        } catch (e) {
+          /* 紹介ページを表示 */
+        }
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>解答用紙つくるくん｜国語の縦書き解答用紙をかんたん作成</title>
+    <meta
+      name="description"
+      content="問題用紙のPDFを入れると、国語の縦書き解答用紙のたたき台がAIで数十秒ででき、画面で直してそのまま実寸印刷。マス目・記号・記述・抜き出し・観点別欄に対応。中学・高校の国語の先生向け、無料。"
+    />
+    <link rel="canonical" href="https://kaito-tsukurukun.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="解答用紙つくるくん" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:url" content="https://kaito-tsukurukun.com/" />
+    <meta property="og:title" content="解答用紙つくるくん｜国語の縦書き解答用紙をかんたん作成" />
+    <meta
+      property="og:description"
+      content="問題用紙のPDFを入れると、国語の縦書き解答用紙のたたき台が数十秒。画面で直して実寸印刷。Excelで約1時間かかっていた作業が約5分に。無料。"
+    />
+    <meta property="og:image" content="https://kaito-tsukurukun.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="解答用紙つくるくん｜国語の縦書き解答用紙をかんたん作成" />
+    <meta
+      name="twitter:description"
+      content="問題用紙のPDFを入れると、国語の縦書き解答用紙のたたき台が数十秒。画面で直して実寸印刷。無料。"
+    />
+    <meta name="twitter:image" content="https://kaito-tsukurukun.com/og.png" />
+    <link rel="stylesheet" href="/src/lp/lp.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "解答用紙つくるくん",
+        "url": "https://kaito-tsukurukun.com/",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "ja",
+        "description": "問題用紙のPDFから、国語の縦書き解答用紙のたたき台をAIで作り、画面で直して実寸印刷できるWebサービス。中学・高校の国語の先生向け。",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "JPY" },
+        "audience": { "@type": "EducationalAudience", "educationalRole": "teacher" }
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "ExcelやWordで作っていた解答用紙から乗り換えられますか?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "はい。セル結合や罫線引きの代わりに、設問の一覧(大問・小問・解答欄の種類)を画面で組むだけで、縦書きの紙面はツールが自動で配置します。既存のExcelファイルを読み込む機能はありませんが、問題用紙のPDFがあればそこから作れます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "縦書きのマス目は実寸で印刷できますか?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "できます。マス目は既定10mm四方(8〜12mmで変更可)の実寸固定で、A3・B4・A4のどれを選んでもマスは縮みません。紙を大きくすると入る量が増える、という考え方です。ブラウザの印刷からそのままPDF保存や印刷ができます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "高校の国語でも使えますか?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "使えます。記号・字数指定のマス目・自由記入枠・抜き出しの始めと終わり・作文(原稿用紙)といった国語の解答欄の形は中高で共通です。観点別評価(知識・技能/思考・判断・表現)の記入欄は不要ならオフにできます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "問題用紙のPDFはどう扱われますか?保存されますか?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "PDFはAIが構成を読み取るために一時的に送られるだけで、サーバーには保存しません。生徒の氏名や成績を入力する場面もありません。保存されるのは、あなたが作った解答用紙の設問構成と紙面設定だけです(未ログインならこのブラウザの中にだけ残ります)。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "無料ですか?アカウント登録は必要ですか?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "無料です。登録なしでも1件作って印刷まで試せます。複数のテストを保存したり、自宅と職場のPCで同じ解答用紙を開いたりしたい場合は、無料のアカウントを作ってください。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "AIの読み取りが間違っていたらどうなりますか?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "AIの読み取りは完璧ではなく、あくまで初期値です。自信のない箇所は紙面に赤枠で「要確認」と示されるので、そこを重点的に見て画面で直してください。設問の追加・削除・並べ替え・解答欄の種類の変更はすべて手で行えます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "問題用紙のPDFが手元にない場合は?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "白紙から手で組めます。大問と小問を足して解答欄の種類を選ぶだけで、縦書き・マス目・実寸印刷の面倒はツールが引き受けます。まずはこのページのサンプル問題用紙PDFで、AIの読み取りを試すこともできます。"
+            }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <a class="skip" href="#main">本文へ</a>
+
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="/">
+          <span class="brand-name">解答用紙つくるくん</span>
+          <span class="brand-tag">国語の縦書き解答用紙をかんたん作成</span>
+        </a>
+        <nav class="header-nav" aria-label="ヘッダー">
+          <a class="link-quiet" href="/login">ログイン</a>
+          <a class="btn btn-solid btn-sm" href="/app" data-track="lp_cta_app" data-position="header">アプリを開く</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="kicker rise" style="--i: 0">中学・高校の国語の先生へ</p>
+            <h1 id="hero-title" class="rise" style="--i: 1">
+              問題用紙のPDFを入れると、<br />
+              <em>国語の縦書き解答用紙</em>ができる。
+            </h1>
+            <p class="lead rise" style="--i: 2">
+              AIが大問・小問・解答欄の種類を読み取って、たたき台を数十秒で用意します。
+              あとは画面で直して、マス目実寸のまま印刷するだけ。
+              Excelでセルを結合していた時間が、直す時間に変わります。
+            </p>
+            <div class="cta-row rise" style="--i: 3">
+              <a class="btn btn-solid btn-lg" href="/app" data-track="lp_cta_app" data-position="hero">無料で使ってみる</a>
+              <a class="btn btn-ghost btn-lg" href="#sample">サンプルPDFで試す</a>
+            </div>
+            <p class="fine rise" style="--i: 4">
+              登録不要・無料。問題用紙のPDFはサーバーに保存しません。
+            </p>
+          </div>
+          <figure class="hero-video rise" style="--i: 2">
+            <div class="video-frame">
+              <video
+                id="demo-video"
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="metadata"
+                poster="/media/demo-poster.jpg"
+                aria-label="PDFをアップロードして、AIが読み取り、画面で直して、印刷するまでの22秒のデモ"
+              >
+                <source src="/media/demo.mp4" type="video/mp4" />
+              </video>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <!-- Before / After -->
+      <section class="band" id="time" aria-labelledby="time-title">
+        <div class="wrap band-grid">
+          <div class="band-before">
+            <p class="band-label">Excelで</p>
+            <p class="band-num"><span class="num">約1</span><span class="unit">時間</span></p>
+            <p class="band-note">セル結合・罫線・縦書き設定・「問二だけ欄が長い」の調整。テスト前の夜がこれで潰れる。</p>
+          </div>
+          <div class="band-arrow" aria-hidden="true">→</div>
+          <div class="band-after">
+            <p class="band-label">つくるくんで</p>
+            <p class="band-num"><span class="num">約5</span><span class="unit">分</span></p>
+            <p class="band-note">PDFを入れて、赤枠を見て直して、印刷。現役の中学国語教員が定期テストで実際に使っている数字です。</p>
+          </div>
+          <h2 id="time-title" class="visually-hidden">作成時間の変化</h2>
+        </div>
+      </section>
+
+      <!-- Steps -->
+      <section class="section" id="steps" aria-labelledby="steps-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="kicker">使い方</p>
+            <h2 id="steps-title">3ステップで、印刷まで。</h2>
+          </div>
+          <ol class="steps">
+            <li class="step reveal">
+              <span class="step-num" aria-hidden="true">一</span>
+              <h3>PDFを入れる</h3>
+              <p>「PDFから自動作成」で問題用紙のPDFを選ぶだけ。AIが大問・小問の構成、記号か記述か漢字か、「二十字以内」の字数まで読み取ります。</p>
+            </li>
+            <li class="step reveal" style="--i: 1">
+              <span class="step-num" aria-hidden="true">二</span>
+              <h3>画面で直す</h3>
+              <p>読み取り結果は設問ツリーとして並び、紙面はその場で更新されます。欄の種類・字数・マスの大きさ・順番、全部あなたが決められます。</p>
+            </li>
+            <li class="step reveal" style="--i: 2">
+              <span class="step-num" aria-hidden="true">三</span>
+              <h3>実寸で印刷</h3>
+              <p>A3・B4・A4を選んで、ブラウザから印刷。マス目は10mm四方の実寸のまま。PDFに保存して校内の印刷機へ回すこともできます。</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section section-alt" id="features" aria-labelledby="features-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="kicker">できること</p>
+            <h2 id="features-title">国語の解答用紙に必要な形は、ひととおり。</h2>
+          </div>
+          <ul class="features">
+            <li class="feature reveal">
+              <span class="feature-mark mark-tate" aria-hidden="true"></span>
+              <h3>縦書き・右から左</h3>
+              <p>列は右から左へ、設問は上から下へ。1列に収まらない解答欄は隣の列へ自然につながります。</p>
+            </li>
+            <li class="feature reveal" style="--i: 1">
+              <span class="feature-mark mark-grid" aria-hidden="true"></span>
+              <h3>実寸のマス目</h3>
+              <p>既定10mm四方。8〜12mmで変更でき、紙を大きくしてもマスは縮みません。入る量が変わるだけです。</p>
+            </li>
+            <li class="feature reveal" style="--i: 2">
+              <span class="feature-mark mark-types" aria-hidden="true"></span>
+              <h3>5種類の解答欄</h3>
+              <p>記号 / 字数指定のマス目 / 自由記入枠 / 抜き出しの始めと終わり / 作文(原稿用紙・15・20・25字詰め)。書き出しや末尾の固定印字も。</p>
+            </li>
+            <li class="feature reveal" style="--i: 3">
+              <span class="feature-mark mark-kanten" aria-hidden="true"></span>
+              <h3>観点別評価の欄</h3>
+              <p>「知識・技能」「思考・判断・表現」の点数記入欄を紙面下部に自動で。設問ごとの観点は網掛けで見分けられます。不要ならオフ。</p>
+            </li>
+            <li class="feature reveal" style="--i: 4">
+              <span class="feature-mark mark-paper" aria-hidden="true"></span>
+              <h3>A3 / B4 / A4</h3>
+              <p>紙面サイズを切り替えても、マス目は実寸のまま列数と列の高さが変わります。氏名欄・合計欄つき。</p>
+            </li>
+            <li class="feature reveal" style="--i: 5">
+              <span class="feature-mark mark-hand" aria-hidden="true"></span>
+              <h3>白紙から手で組むこともできる</h3>
+              <p>AIを使わず、大問と小問を足して欄の種類を選ぶだけでも作れます。前回のテストを複製して直す使い方も。</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Honest note -->
+      <section class="section" id="honest" aria-labelledby="honest-title">
+        <div class="wrap honest">
+          <div class="honest-frame reveal">
+            <p class="kicker">先に正直に</p>
+            <h2 id="honest-title">AIは完璧ではありません。<br />でも「直すだけ」なら速い。</h2>
+            <p>
+              問題用紙のつくりによっては、小問を見落としたり、記述と抜き出しを取り違えたりします。
+              だからこのツールは、<strong>AIが自信のない箇所に赤枠をつけて教えてくれて、人が画面で直して仕上げる</strong>という設計にしています。
+              AIの出力はあくまで初期値。確定するのはいつもあなたです。
+            </p>
+            <p>
+              ゼロからExcelで組むのと、8割できたたたき台を直すのとでは、かかる時間がまったく違います。
+            </p>
+            <p class="honest-legend"><span class="legend-box" aria-hidden="true"></span> 紙面上ではこの赤枠が「要確認」の印です</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sample -->
+      <section class="section section-alt" id="sample" aria-labelledby="sample-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="kicker">サンプルで試す</p>
+            <h2 id="sample-title">この問題用紙が、この解答用紙になります。</h2>
+            <p class="section-lead">
+              手元に問題用紙のPDFがなくても試せるように、サンプルを用意しました。
+              「入力」が問題用紙、「出力」がAIの読み取りをそのまま紙面にしたものです。
+              うちのテストと似ているか、まず問題用紙のほうを見てください。
+            </p>
+          </div>
+          <div class="sample-pair">
+            <figure class="sample-card reveal">
+              <button type="button" class="sample-img" data-zoom aria-label="サンプル問題用紙を拡大して見る">
+                <img src="/lp/sample-input.png" alt="サンプル問題用紙の1ページ目。大問一は漢字、大問二は文法・言葉の設問が縦書きで並ぶ" loading="lazy" width="1754" height="1240" />
+                <span class="zoom-hint" aria-hidden="true">クリックで拡大</span>
+              </button>
+              <figcaption><span class="tag">入力</span> サンプル問題用紙(PDF・4ページ・約680KB)</figcaption>
+            </figure>
+            <div class="sample-arrow" aria-hidden="true">→</div>
+            <figure class="sample-card reveal" style="--i: 1">
+              <button type="button" class="sample-img" data-zoom aria-label="できあがった解答用紙を拡大して見る">
+                <img src="/lp/sample-output.png" alt="生成された縦書きの解答用紙。大問一〜五が右から左に並び、記号枠・マス目・記述枠・観点別欄が配置されている" loading="lazy" width="1974" height="1368" />
+                <span class="zoom-hint" aria-hidden="true">クリックで拡大</span>
+              </button>
+              <figcaption><span class="tag tag-out">出力</span> AIの読み取り結果をそのまま紙面にしたもの(手直し前)</figcaption>
+            </figure>
+          </div>
+          <div class="sample-how reveal">
+            <ol>
+              <li>
+                <a class="btn btn-solid" href="/sample/kaito-tsukurukun-sample.pdf" download="サンプル問題用紙.pdf" data-track="lp_sample_download">サンプルPDFをダウンロード</a>
+                <span class="sample-how-note">学校名や生徒情報は含みません。本文は書き下ろしとパブリックドメイン作品(太宰治「走れメロス」)です。</span>
+              </li>
+              <li>
+                <a class="btn btn-ghost" href="/app" data-track="lp_cta_app" data-position="sample">アプリを開く</a>
+                <span class="sample-how-note">「新規作成」→「PDFから自動作成」で、いま保存したPDFを選ぶ</span>
+              </li>
+              <li><span class="sample-how-note">数十秒待つと、「出力」の紙面がエディタに現れます。あとは好きに直してください。</span></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- Trust -->
+      <section class="section" id="trust" aria-labelledby="trust-title">
+        <div class="wrap trust-grid">
+          <div class="trust-col reveal">
+            <p class="kicker">実績</p>
+            <h2 id="trust-title">現役の国語教員の定期テストで、実際に使われています。</h2>
+            <p>
+              もともとは開発者の妻(中学校の国語教員)のために作ったツールです。
+              生徒に配られ、回収され、採点され、返却されるところまで、実際の定期テストで一周しています。
+              「Excelで約1時間 → 約5分」は、その現場の数字です。
+            </p>
+          </div>
+          <div class="trust-col reveal" style="--i: 1">
+            <p class="kicker">安心して使えるように</p>
+            <ul class="trust-list">
+              <li><strong>先生個人で完結</strong> — 学校のシステムや管理者の許可は要りません。ブラウザだけで動きます。</li>
+              <li><strong>生徒の個人情報は不要</strong> — 氏名も成績も入力する場面がありません。</li>
+              <li><strong>問題用紙のPDFは保存しない</strong> — AIが読み取るために一時的に送るだけです。詳しくは<a href="/privacy">プライバシーポリシー</a>へ。</li>
+              <li><strong>無料</strong> — 登録なしで1件作って印刷まで。保存や別PCでの利用は無料アカウントで。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section section-alt" id="faq" aria-labelledby="faq-title">
+        <div class="wrap faq-wrap">
+          <div class="section-head">
+            <p class="kicker">よくある質問</p>
+            <h2 id="faq-title">気になるところ、先に答えます。</h2>
+          </div>
+          <div class="faq-list">
+            <details class="faq" open>
+              <summary>ExcelやWordで作っていた解答用紙から乗り換えられますか?</summary>
+              <p>はい。セル結合や罫線引きの代わりに、設問の一覧(大問・小問・解答欄の種類)を画面で組むだけで、縦書きの紙面はツールが自動で配置します。既存のExcelファイルを読み込む機能はありませんが、問題用紙のPDFがあればそこから作れます。</p>
+            </details>
+            <details class="faq">
+              <summary>縦書きのマス目は実寸で印刷できますか?</summary>
+              <p>できます。マス目は既定10mm四方(8〜12mmで変更可)の実寸固定で、A3・B4・A4のどれを選んでもマスは縮みません。紙を大きくすると入る量が増える、という考え方です。ブラウザの印刷からそのままPDF保存や印刷ができます。</p>
+            </details>
+            <details class="faq">
+              <summary>高校の国語でも使えますか?</summary>
+              <p>使えます。記号・字数指定のマス目・自由記入枠・抜き出しの始めと終わり・作文(原稿用紙)といった国語の解答欄の形は中高で共通です。観点別評価(知識・技能/思考・判断・表現)の記入欄は不要ならオフにできます。</p>
+            </details>
+            <details class="faq">
+              <summary>問題用紙のPDFはどう扱われますか?保存されますか?</summary>
+              <p>PDFはAIが構成を読み取るために一時的に送られるだけで、サーバーには保存しません。生徒の氏名や成績を入力する場面もありません。保存されるのは、あなたが作った解答用紙の設問構成と紙面設定だけです(未ログインならこのブラウザの中にだけ残ります)。</p>
+            </details>
+            <details class="faq">
+              <summary>無料ですか?アカウント登録は必要ですか?</summary>
+              <p>無料です。登録なしでも1件作って印刷まで試せます。複数のテストを保存したり、自宅と職場のPCで同じ解答用紙を開いたりしたい場合は、無料のアカウントを作ってください。</p>
+            </details>
+            <details class="faq">
+              <summary>AIの読み取りが間違っていたらどうなりますか?</summary>
+              <p>AIの読み取りは完璧ではなく、あくまで初期値です。自信のない箇所は紙面に赤枠で「要確認」と示されるので、そこを重点的に見て画面で直してください。設問の追加・削除・並べ替え・解答欄の種類の変更はすべて手で行えます。</p>
+            </details>
+            <details class="faq">
+              <summary>問題用紙のPDFが手元にない場合は?</summary>
+              <p>白紙から手で組めます。大問と小問を足して解答欄の種類を選ぶだけで、縦書き・マス目・実寸印刷の面倒はツールが引き受けます。まずはこのページのサンプル問題用紙PDFで、AIの読み取りを試すこともできます。</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final CTA -->
+      <section class="cta-final" id="start" aria-labelledby="start-title">
+        <div class="wrap cta-final-inner">
+          <h2 id="start-title">次のテストの解答用紙、5分で。</h2>
+          <p>登録不要・無料。まず1枚、作ってみてください。</p>
+          <div class="cta-row">
+            <a class="btn btn-solid btn-lg" href="/app" data-track="lp_cta_app" data-position="footer">無料で使ってみる</a>
+            <a class="btn btn-ghost-inverse btn-lg" href="#sample">サンプルPDFで試す</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="zoom-dialog" class="zoom-dialog" aria-label="拡大表示">
+      <button type="button" class="zoom-close" data-zoom-close aria-label="閉じる">×</button>
+      <img id="zoom-image" src="" alt="" />
+    </dialog>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <div class="footer-brand">
+          <span class="brand-name">解答用紙つくるくん</span>
+          <p class="footer-note">国語の縦書き解答用紙をかんたん作成。中学・高校の国語の先生のための無料ツール。</p>
+        </div>
+        <nav class="footer-nav" aria-label="フッター">
+          <a href="/app">アプリを開く</a>
+          <a href="/login">ログイン</a>
+          <a href="/terms">利用規約</a>
+          <a href="/privacy">プライバシーポリシー</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/lp/main.ts"></script>
   </body>
 </html>

@@ -134,7 +134,7 @@ export default function App() {
   }, [id, store]);
 
   useEffect(() => {
-    if (status === "missing") navigate("/", { replace: true, state: { notFound: true } });
+    if (status === "missing") navigate("/app", { replace: true, state: { notFound: true } });
   }, [status, navigate]);
   // 既定ズームは 0.5(A3 ≈ 420mm × 3.78px/mm × 0.5 ≈ 794px)で中央ペインに全紙が
   // 余裕を持って収まる。zoom=1.0 は実寸(96px/inch のリファレンスディスプレイ)。
@@ -372,7 +372,7 @@ export default function App() {
         onConfig={setConfigPatch}
         aiState={aiState}
         onRunAI={runAI}
-        onBack={() => navigate("/")}
+        onBack={() => navigate("/app")}
         onFeedback={() => {
           track("feedback_shown", { trigger: "manual" });
           setFeedback("manual");

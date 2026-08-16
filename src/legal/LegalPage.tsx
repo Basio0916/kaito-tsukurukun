@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import terms from "./terms.md?raw";
 import privacy from "./privacy.md?raw";
 
@@ -88,8 +87,8 @@ export default function LegalPage({ doc }: { doc: "terms" | "privacy" }) {
           borderBottom: "1px solid #ddd8cc",
         }}
       >
-        <Link
-          to="/"
+        <a
+          href="/"
           style={{
             fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
             fontWeight: 600,
@@ -100,15 +99,17 @@ export default function LegalPage({ doc }: { doc: "terms" | "privacy" }) {
           }}
         >
           解答用紙つくるくん
-        </Link>
+        </a>
       </div>
 
       <div style={{ maxWidth: 720, margin: "0 auto", padding: "32px 16px 64px", fontSize: 14 }}>
         <Markdown source={doc === "terms" ? terms : privacy} />
         <div style={{ marginTop: 32, fontSize: 13 }}>
-          <Link to="/" style={{ color: "#9b1c1c" }}>
-            テスト一覧に戻る
-          </Link>
+          {/* `/` は紹介ページ(React Router の外)なので Link ではなく <a> でフルロードする。
+              ログイン済みなら紹介ページ側で /app に送られる。 */}
+          <a href="/" style={{ color: "#9b1c1c" }}>
+            トップへ戻る
+          </a>
         </div>
       </div>
     </div>

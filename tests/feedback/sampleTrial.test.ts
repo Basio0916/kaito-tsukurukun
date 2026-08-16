@@ -35,6 +35,16 @@ describe("isSamplePdf", () => {
     expect(await isSamplePdf(buf)).toBe(true);
   });
 
+  it("紹介ページから配る public/sample のコピーも同一バイト(試用判定が壊れない)", async () => {
+    // eval/smoke のサンプルを差し替えたら public/sample も更新すること。片方だけ直すとここで落ちる。
+    const served = readFileSync(
+      fileURLToPath(new URL("../../public/sample/kaito-tsukurukun-sample.pdf", import.meta.url)),
+    );
+    expect(served.equals(publishedSample)).toBe(true);
+    const buf = served.buffer.slice(served.byteOffset, served.byteOffset + served.byteLength) as ArrayBuffer;
+    expect(await isSamplePdf(buf)).toBe(true);
+  });
+
   it("別のPDF(先生自身の問題用紙)はサンプルとみなさない", async () => {
     const other = readFileSync(
       fileURLToPath(new URL("../../eval/smoke/sample-question.pdf", import.meta.url)),

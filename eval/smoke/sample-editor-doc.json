@@ -1,0 +1,729 @@
+{
+  "doc": {
+    "version": 1,
+    "title": "令和八年度前期中間テスト（三年国語）サンプル問題用紙",
+    "sections": [
+      {
+        "id": "q3_od88x",
+        "label": "一",
+        "questions": [
+          {
+            "id": "q4_l8pfd",
+            "label": "問一",
+            "children": [
+              {
+                "id": "q5_7uf3u",
+                "label": "①",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 4,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q6_39t0h",
+                "label": "②",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 4,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q7_6uyro",
+                "label": "③",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 4,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q8_rqj2o",
+                "label": "④",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 4,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q9_4mtl4",
+                "label": "⑤",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 4,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q10_0egok",
+                "label": "⑥",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 4,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q11_kz4uu",
+                "label": "⑦",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 4,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q12_wof1p",
+                "label": "⑧",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 4,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "q13_ezlwj",
+        "label": "二",
+        "questions": [
+          {
+            "id": "q14_eosfx",
+            "label": "問一",
+            "children": [
+              {
+                "id": "q15_t6iry",
+                "label": "①",
+                "children": [],
+                "block": {
+                  "type": "choice",
+                  "n": 0,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q16_013s4",
+                "label": "②",
+                "children": [],
+                "block": {
+                  "type": "choice",
+                  "n": 0,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              }
+            ]
+          },
+          {
+            "id": "q17_j9ucj",
+            "label": "問二",
+            "children": [
+              {
+                "id": "q18_ir3g0",
+                "label": "①",
+                "children": [
+                  {
+                    "id": "q19_ztgd8",
+                    "label": "Ａ",
+                    "children": [],
+                    "block": {
+                      "type": "choice",
+                      "n": 0,
+                      "prefix": "",
+                      "suffix": "",
+                      "count": 1,
+                      "kanten": "knowledge",
+                      "low": false,
+                      "reviewed": false
+                    }
+                  },
+                  {
+                    "id": "q20_tk395",
+                    "label": "Ｂ",
+                    "children": [],
+                    "block": {
+                      "type": "choice",
+                      "n": 0,
+                      "prefix": "",
+                      "suffix": "",
+                      "count": 1,
+                      "kanten": "knowledge",
+                      "low": false,
+                      "reviewed": false
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "q21_zbxe8",
+                "label": "②",
+                "children": [
+                  {
+                    "id": "q22_oomil",
+                    "label": "Ａ",
+                    "children": [],
+                    "block": {
+                      "type": "choice",
+                      "n": 0,
+                      "prefix": "",
+                      "suffix": "",
+                      "count": 1,
+                      "kanten": "knowledge",
+                      "low": false,
+                      "reviewed": false
+                    }
+                  },
+                  {
+                    "id": "q23_k4r5a",
+                    "label": "Ｂ",
+                    "children": [],
+                    "block": {
+                      "type": "choice",
+                      "n": 0,
+                      "prefix": "",
+                      "suffix": "",
+                      "count": 1,
+                      "kanten": "knowledge",
+                      "low": false,
+                      "reviewed": false
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "q24_j1dk9",
+                "label": "③",
+                "children": [
+                  {
+                    "id": "q25_lq87n",
+                    "label": "Ａ",
+                    "children": [],
+                    "block": {
+                      "type": "choice",
+                      "n": 0,
+                      "prefix": "",
+                      "suffix": "",
+                      "count": 1,
+                      "kanten": "knowledge",
+                      "low": false,
+                      "reviewed": false
+                    }
+                  },
+                  {
+                    "id": "q26_jz2le",
+                    "label": "Ｂ",
+                    "children": [],
+                    "block": {
+                      "type": "choice",
+                      "n": 0,
+                      "prefix": "",
+                      "suffix": "",
+                      "count": 1,
+                      "kanten": "knowledge",
+                      "low": false,
+                      "reviewed": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "q27_qvhn6",
+            "label": "問三",
+            "children": [
+              {
+                "id": "q28_rmavz",
+                "label": "①",
+                "children": [],
+                "block": {
+                  "type": "choice",
+                  "n": 0,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q29_t3lp2",
+                "label": "②",
+                "children": [],
+                "block": {
+                  "type": "choice",
+                  "n": 0,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q30_l556i",
+                "label": "③",
+                "children": [],
+                "block": {
+                  "type": "choice",
+                  "n": 0,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q31_pc2xn",
+                "label": "④",
+                "children": [],
+                "block": {
+                  "type": "choice",
+                  "n": 0,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "q32_alld8",
+        "label": "三",
+        "questions": [
+          {
+            "id": "q33_a3b4u",
+            "label": "問一",
+            "children": [],
+            "block": {
+              "type": "cells",
+              "n": 5,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "knowledge",
+              "low": false,
+              "reviewed": false
+            }
+          },
+          {
+            "id": "q34_4y22j",
+            "label": "問二",
+            "children": [],
+            "block": {
+              "type": "choice",
+              "n": 0,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          },
+          {
+            "id": "q38_m11m7",
+            "label": "問三",
+            "children": [
+              {
+                "id": "q35_tbksd",
+                "label": "①",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 8,
+                  "prefix": "",
+                  "suffix": "音",
+                  "count": 3,
+                  "kanten": "thinking",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q36_dasd3",
+                "label": "②",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 8,
+                  "prefix": "",
+                  "suffix": "音",
+                  "count": 3,
+                  "kanten": "thinking",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q37_0eskq",
+                "label": "③",
+                "children": [],
+                "block": {
+                  "type": "box",
+                  "n": 8,
+                  "prefix": "",
+                  "suffix": "音",
+                  "count": 3,
+                  "kanten": "thinking",
+                  "low": false,
+                  "reviewed": false
+                }
+              }
+            ]
+          },
+          {
+            "id": "q39_salr8",
+            "label": "問四",
+            "children": [],
+            "block": {
+              "type": "choice",
+              "n": 0,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          },
+          {
+            "id": "q40_izikq",
+            "label": "問五",
+            "children": [],
+            "block": {
+              "type": "cells",
+              "n": 40,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          },
+          {
+            "id": "q41_0uwj4",
+            "label": "問六",
+            "children": [],
+            "block": {
+              "type": "choice",
+              "n": 0,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "q42_unz2f",
+        "label": "四",
+        "questions": [
+          {
+            "id": "q43_g1teq",
+            "label": "問一",
+            "children": [],
+            "block": {
+              "type": "choice",
+              "n": 0,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          },
+          {
+            "id": "q44_capms",
+            "label": "問二",
+            "children": [
+              {
+                "id": "q45_slvrs",
+                "label": "Ⅰ",
+                "children": [],
+                "block": {
+                  "type": "cells",
+                  "n": 2,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "thinking",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q46_di3by",
+                "label": "Ⅱ",
+                "children": [],
+                "block": {
+                  "type": "cells",
+                  "n": 2,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "thinking",
+                  "low": false,
+                  "reviewed": false
+                }
+              }
+            ]
+          },
+          {
+            "id": "q47_yngst",
+            "label": "問三",
+            "children": [],
+            "block": {
+              "type": "cells",
+              "n": 29,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          },
+          {
+            "id": "q48_dl3uz",
+            "label": "問四",
+            "children": [
+              {
+                "id": "q49_illz0",
+                "label": "(1)",
+                "children": [],
+                "block": {
+                  "type": "cells",
+                  "n": 9,
+                  "prefix": "",
+                  "suffix": "行動。",
+                  "count": 1,
+                  "kanten": "thinking",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q50_kypl3",
+                "label": "(2)",
+                "children": [],
+                "block": {
+                  "type": "cells",
+                  "n": 15,
+                  "prefix": "",
+                  "suffix": "ことがある。",
+                  "count": 1,
+                  "kanten": "thinking",
+                  "low": false,
+                  "reviewed": false
+                }
+              }
+            ]
+          },
+          {
+            "id": "q51_j3tbo",
+            "label": "問五",
+            "children": [],
+            "block": {
+              "type": "cells",
+              "n": 50,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "q52_ljtyx",
+        "label": "五",
+        "questions": [
+          {
+            "id": "q53_r1qt3",
+            "label": "問一",
+            "children": [
+              {
+                "id": "q54_qj4ki",
+                "label": "Ａ",
+                "children": [],
+                "block": {
+                  "type": "choice",
+                  "n": 0,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              },
+              {
+                "id": "q55_jj8lx",
+                "label": "Ｂ",
+                "children": [],
+                "block": {
+                  "type": "choice",
+                  "n": 0,
+                  "prefix": "",
+                  "suffix": "",
+                  "count": 1,
+                  "kanten": "knowledge",
+                  "low": false,
+                  "reviewed": false
+                }
+              }
+            ]
+          },
+          {
+            "id": "q56_556zz",
+            "label": "問二",
+            "children": [],
+            "block": {
+              "type": "choice",
+              "n": 0,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          },
+          {
+            "id": "q57_bqv11",
+            "label": "問三",
+            "children": [],
+            "block": {
+              "type": "cells",
+              "n": 5,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          },
+          {
+            "id": "q58_v0457",
+            "label": "問四",
+            "children": [],
+            "block": {
+              "type": "cells",
+              "n": 11,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          },
+          {
+            "id": "q59_13kp5",
+            "label": "問五",
+            "children": [],
+            "block": {
+              "type": "composition",
+              "n": 100,
+              "colLen": 20,
+              "prefix": "",
+              "suffix": "",
+              "count": 1,
+              "kanten": "thinking",
+              "low": false,
+              "reviewed": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "config": {
+    "paperSize": "B4",
+    "cellSizeMm": 10,
+    "showRubricBoxes": true,
+    "rubricCategories": [
+      "知・技",
+      "思・表"
+    ]
+  }
+}

@@ -29,7 +29,7 @@ export default function LoginPage() {
           setError("メールアドレスまたはパスワードが正しくありません。");
           return;
         }
-        navigate("/");
+        navigate("/app");
       })
       .catch(() => {
         setBusy(false);

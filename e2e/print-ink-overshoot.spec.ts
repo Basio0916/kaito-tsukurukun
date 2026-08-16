@@ -26,7 +26,7 @@ test("case01 印刷PDF: 被覆マップ外に dark 画素が無い(罫線はみ�
     process.platform !== "darwin",
     "qlmanage(macOS Quick Look)依存のため。他OSでは pdftoppm/mutool 等 ≥9px/mm のラスタライザで代替可",
   );
-  await page.goto("/?fixture=case01&print=1");
+  await page.goto("/app?fixture=case01&print=1");
   await page.emulateMedia({ media: "print" });
   await page.locator(".print-sheet #sheet").waitFor();
 

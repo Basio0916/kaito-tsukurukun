@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 
 // ログイン/登録/再設定で共通の外枠。管理画面と同じ配色にそろえる。
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
@@ -22,8 +21,8 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
           borderBottom: "1px solid #ddd8cc",
         }}
       >
-        <Link
-          to="/"
+        <a
+          href="/"
           style={{
             fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
             fontWeight: 600,
@@ -34,7 +33,7 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
           }}
         >
           解答用紙つくるくん
-        </Link>
+        </a>
       </div>
 
       <div style={{ maxWidth: 420, margin: "0 auto", padding: "32px 16px 48px" }}>

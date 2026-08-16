@@ -58,7 +58,7 @@ export default function ResetPasswordPage() {
           setError("パスワードを変更できませんでした。リンクの有効期限が切れている可能性があります。");
           return;
         }
-        navigate("/");
+        navigate("/app");
       })
       .catch(() => {
         setBusy(false);

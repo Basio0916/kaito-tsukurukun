@@ -1,12 +1,14 @@
 import type { SavedTest } from "../model/types";
 
-// note で公開しているサンプル問題用紙(eval/smoke/サンプル問題用紙.pdf)の SHA-256。
-// アプリの主な入口は note からの流入で、多くの人はまずこのサンプルPDFで試す。
+// 公開しているサンプル問題用紙(eval/smoke/サンプル問題用紙.pdf)の SHA-256。
+// 紹介ページ(/)から public/sample/kaito-tsukurukun-sample.pdf として配り、note でも同じ
+// ものを配っている。多くの人はまずこのサンプルPDFで試す。
 // アンケートは 1 ブラウザにつき 1 回しか出さないので、その 1 回を「試し」ではなく
 // 「自分の解答用紙を作った瞬間」に温存する。
 //
-// !! サンプルPDFを作り直して note に貼り替えたら、この定数も更新すること。
-//    忘れると静かに壊れる(試用でアンケートが出て、1 回を使い切る)。
+// !! サンプルPDFを作り直したら、この定数と public/sample/ のコピーの両方を更新し、
+//    note の配布リンクも差し替えること。忘れると静かに壊れる(試用でアンケートが出て、
+//    1 回を使い切る)。tests/feedback/sampleTrial.test.ts が同一バイトを照合している。
 //    取得: shasum -a 256 <公開するPDF>
 export const SAMPLE_PDF_SHA256 = "c0444787cca994a2f0566e7feaad71b46d9c720ea5b05ad85823122a1f20c409";
 

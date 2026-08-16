@@ -7,7 +7,7 @@ const SAMPLE_TITLE = "前期中間テスト(三年国語)";
 // 初回起動の挙動(サンプルのシード / 旧データ移行)はそのまま観測できる。
 
 test("初回起動でサンプルが 1 件シードされる", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
 
   await expect(page.getByRole("heading", { name: "テスト一覧" })).toBeVisible();
   await expect(page.getByText(SAMPLE_TITLE)).toHaveCount(1);
@@ -28,7 +28,7 @@ test("旧バージョンの保存データがあればそれを引き継ぎ、�
     );
   });
 
-  await page.goto("/");
+  await page.goto("/app");
 
   await expect(page.getByText("旧データのテスト")).toBeVisible();
   await expect(page.getByText("二年")).toBeVisible();
@@ -36,7 +36,7 @@ test("旧バージョンの保存データがあればそれを引き継ぎ、�
 });
 
 test("新規作成でエディタが開き、一覧に戻ると先頭に出る", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByRole("button", { name: "新規作成" }).click();
 
   // エディタ(/tests/:id)へ遷移する
@@ -50,7 +50,7 @@ test("新規作成でエディタが開き、一覧に戻ると先頭に出る",
 });
 
 test("複製すると(コピー)が増え、元は残る", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
   await expect(page.getByText(SAMPLE_TITLE)).toHaveCount(1);
 
   await page.getByRole("button", { name: "複製" }).first().click();
@@ -60,7 +60,7 @@ test("複製すると(コピー)が増え、元は残る", async ({ page }) => {
 });
 
 test("未ログインでは自分で作れるのは1件まで(初回のサンプルは数に入らない)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
   // サンプルがある状態でも 1 件目は作れる
   await page.getByRole("button", { name: "新規作成" }).click();
   await expect(page).toHaveURL(/\/tests\/[^/]+$/);
@@ -68,7 +68,7 @@ test("未ログインでは自分で作れるのは1件まで(初回のサンプ
   await page.getByRole("button", { name: "← 一覧" }).click();
   // 2 件目はアカウント作成の案内になる
   await page.getByRole("button", { name: "新規作成" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText("保存できるテストは1件まで", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: "アカウントを作る" }).first()).toBeVisible();
 
@@ -78,7 +78,7 @@ test("未ログインでは自分で作れるのは1件まで(初回のサンプ
 });
 
 test("削除は確認を求め、承認すると消えて再読み込みでも復活しない", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
 
   // まず取り消す(残る)
   page.once("dialog", (d) => d.dismiss());
@@ -96,7 +96,7 @@ test("削除は確認を求め、承認すると消えて再読み込みでも�
 });
 
 test("紙面設定はテストごとに保存され、再読み込みで復元される", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByText(SAMPLE_TITLE).click();
   await expect(page).toHaveURL(/\/tests\/[^/]+$/);
 
@@ -116,6 +116,6 @@ test("存在しないテストの URL は管理画面へ戻され、その旨が
 
   await page.goto("/tests/does-not-exist");
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText("見つかりませんでした", { exact: false })).toBeVisible();
 });

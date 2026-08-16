@@ -78,7 +78,7 @@ const firePrintDone = async (page: Page) => {
 
 test.describe("サンプル試用ではアンケートを出さない", () => {
   test("初回に置かれたサンプルを、編集せず印刷しただけでは出ない", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByText("前期中間テスト(三年国語)").click();
 
     await firePrintDone(page);
@@ -86,7 +86,7 @@ test.describe("サンプル試用ではアンケートを出さない", () => {
   });
 
   test("サンプルを編集してから印刷すれば出る(書き換えて使う人は本番利用)", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByText("前期中間テスト(三年国語)").click();
     await expect(page.getByRole("button", { name: "印刷" })).toBeVisible();
 
@@ -108,7 +108,7 @@ test.describe("サンプル試用ではアンケートを出さない", () => {
     );
     page.on("dialog", (d) => d.accept());
 
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByRole("button", { name: "新規作成" }).click();
     await expect(page.getByRole("button", { name: "PDFから自動作成" })).toBeVisible();
 
@@ -140,7 +140,7 @@ test.describe("サンプル試用ではアンケートを出さない", () => {
     );
     page.on("dialog", (d) => d.accept());
 
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByRole("button", { name: "新規作成" }).click();
     await expect(page.getByRole("button", { name: "PDFから自動作成" })).toBeVisible();
 
@@ -165,7 +165,7 @@ test.describe("印刷後のフィードバックカード", () => {
     // 再読み込みを挟むため、addInitScript で毎回入れ直される固定フィクスチャではなく
     // 実際に作ったテストを使う(記録が残ることまで見る)。サンプルは対象外なので
     // 自分で 1 件作ってから印刷する。
-    await page.goto("/");
+    await page.goto("/app");
     await page.getByRole("button", { name: "新規作成" }).click();
 
     await firePrintDone(page);
@@ -186,7 +186,7 @@ test.describe("印刷後のフィードバックカード", () => {
   });
 
   test("別のテストを印刷しても 2 回目は出ない", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/app");
     // 自分で作ったテストを印刷 → カードを閉じる
     await page.getByRole("button", { name: "新規作成" }).click();
     await firePrintDone(page);

@@ -9,7 +9,7 @@
 - **ルート `/` を紹介ページ(LP)にする**。本文は HTML に静的に乗せる(JS 描画に頼らない)。ログイン済みのブラウザで `/` を開いた場合は管理画面へ自動で送る。**BREAKING**: 管理画面(テスト一覧)は `/` から `/app` へ移る。エディタ・認証・規約ページの URL は変えない。
 - **LP の内容**: Hero(1 文の価値提案 + X 投稿用の 22 秒動画を無音自動再生 + 「無料で使ってみる」「サンプル PDF で試す」)/ Before-After(Excel で約 1 時間 → 約 5 分)/ 3 ステップ(PDF を入れる → 画面で直す → 実寸で印刷)/ できること(縦書き・実寸マス目 8〜12mm・記号/記述/抜き出し/作文・観点別欄・A3/B4/A4・カラムまたぎ)/ 正直な注記(AI は初期値、自信のない箇所は赤枠、直せば速い)/ 実績(現役の国語教員が定期テストで実際に使用)/ 安心(先生個人で完結・生徒の個人情報不要・問題 PDF はサーバーに保存しない・無料)/ FAQ(検索語をそのまま質問文にした SEO の受け皿)/ CTA。文体は note 記事の「正直に書く」トーンを引き継ぐ。
 - **サンプル PDF の配布をサービス本体に持つ**: `eval/smoke/サンプル問題用紙.pdf`(note で配っているものと同一バイト。アプリの試用判定ハッシュ `SAMPLE_PDF_SHA256` と一致)を固定 URL で配信し、LP から「ダウンロードして自分でアップロードする」導線を置く。入力(サンプル問題用紙の 1 ページ目)と出力(できあがった解答用紙)を並置して見せ、「うちのテストと似ているか」を先生が自分で判断できるようにする。1 クリックで抽出を走らせる方式は採らない(API 費用と、問題感を自分で確かめたいという要望のため)。
-- **SEO の土台**: meta description / canonical / OGP(`summary_large_image` 用の 1200×630 画像)/ JSON-LD(`SoftwareApplication` + `FAQPage`)/ `robots.txt` / `sitemap.xml`。note・Qiita 記事へのリンクを LP に置き、相互リンクにする。Search Console への登録と note 側の配布リンク差し替えはユーザー作業として手順に残す。
+- **SEO の土台**: meta description / canonical / OGP(`summary_large_image` 用の 1200×630 画像)/ JSON-LD(`SoftwareApplication` + `FAQPage`)/ `robots.txt` / `sitemap.xml`。Search Console への登録と note 側の配布リンク差し替え(note → LP の被リンク)はユーザー作業として手順に残す。LP から記事へのリンクは置かない。
 - **計測**: LP の CTA クリック(アプリへ / サンプル DL)を既存の Vercel Analytics のイベント体系で記録する。
 
 ## Capabilities

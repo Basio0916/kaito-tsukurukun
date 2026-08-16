@@ -29,7 +29,8 @@
 - `src/model/` — データモデル(types/tree/schema/importExtraction)と保存層(testStore/localTestStore/remoteTestStore/bootstrap/draft/migrateLocalToRemote)。React に依存させない(eslint で禁止)。schema-v0.4 準拠の型と親子ツリー操作。保存単位は「テスト」= `EditorDoc` + `LayoutConfig` + メタ。`TestStore` は非同期インタフェースで、実装は localStorage 版のみ(将来アカウント保存を差し込む口)。
 - `src/engine/` — レイアウトエンジン(scale/blocks/pack/layout)。実寸導出→ブロック化→パッキング→線分リスト出力。
 - `src/render/` — 描画層(SheetView/PrintSheet/print.css)。線分リストを置くだけの縦書き・マス目・またぎ描画。
-- `src/library/` — テスト管理画面(LibraryPage)。アプリの入口(`/`)。一覧・新規作成・開く・複製・削除・アカウント表示。
+- `index.html` + `src/lp/` — 紹介ページ(LP)。ルート `/` で配信する静的 HTML(本文・OGP・JSON-LD を直書き)+ `lp.css` + 少量の `main.ts`(Analytics・CTA計測・reduced-motion)。ログイン済みブラウザは `<head>` のインラインスクリプトで `/app` へ送る。React アプリの HTML エントリは `app.html`(Vite 複数ページ構成。`/` 以外の HTML 要求は `app.html` に rewrite: `vercel.json` / `vite.config.ts` の `appRoutes`)。サンプル PDF・動画・入出力画像・robots/sitemap は `public/`。入出力画像は `scripts/make-lp-assets.mjs` で再生成。
+- `src/library/` — テスト管理画面(LibraryPage)。アプリの入口(`/app`)。一覧・新規作成・開く・複製・削除・アカウント表示。
 - `src/auth/` — 認証(SessionProvider/session/LoginPage/SignupPage/ResetPasswordPage)。Supabase Auth(メール+パスワード / Google)。
 - `src/store/` — `useTestStore`。ログイン状態で localTestStore / remoteTestStore を切り替える(UI は違いを知らない)。
 - `src/legal/` — 利用規約・プライバシーポリシー(Markdown をビルド時に取り込む)。
@@ -38,8 +39,8 @@
 - `src/editor/` — 作成画面(App/Toolbar/TreePane/DetailPane/reducer)。3ペイン構成の手動エディタ。`/tests/:id` 配下で 1 件のテストの上で動く。
 - `src/server/` — AI抽出のフレームワーク非依存ハンドラ(extractHandler/prompts/extractors/normalize/vercelAdapter)。プロンプト正本は prompts.ts、モデル呼び出しは Strategy(extractors.ts): AnthropicExtractor=Sonnet 4.6×2フェーズ(既定) / GeminiExtractor=gemini-3.6-flash×1コール。環境変数 EXTRACT_PROVIDER(anthropic|gemini)・EXTRACT_MODEL・EXTRACT_MEDIA_RESOLUTION で切替。
 - `api/` — Vercel サーバーレス関数(`extract.ts` / `health.ts` / `account-delete.ts`)。`src/server/` を薄く公開する。service role キーを使うのはこの層だけ。
-- `scripts/` — 補助スクリプト(make-sample-pdf=合成問題用紙生成 / smoke-extract=ライブ疎通スモーク)。
-- `e2e/` — Playwright 検証(ink-check=全実線のインク照合 / compare=お手本との並置画像生成 / library=テスト管理画面 / extract-flow=PDF自動作成)。エディタを開く検証は `e2e/fixtures.ts` の `seedEditorTest` で localStorage に固定 id のテストを投入してから `/tests/<id>` へ遷移する。
+- `scripts/` — 補助スクリプト(make-sample-pdf=合成問題用紙生成 / smoke-extract=ライブ疎通スモーク / make-lp-assets=紹介ページの入出力画像生成)。
+- `e2e/` — Playwright 検証(ink-check=全実線のインク照合 / compare=お手本との並置画像生成 / library=テスト管理画面 / extract-flow=PDF自動作成 / lp=紹介ページの静的本文・メタ情報・導線)。エディタを開く検証は `e2e/fixtures.ts` の `seedEditorTest` で localStorage に固定 id のテストを投入してから `/tests/<id>` へ遷移する。
 
 ## 実装順序(推奨)
 
@@ -50,7 +51,7 @@
 3. **スクリーンショット検証ループの整備**(Playwright)。以降のプレビュー実装はすべて「レンダリング→スクショ→目視/比較」で確認する。罫線バグはこれ無しでは検出できない(モック開発で実証済み)。**実装済み(Phase 0)**
 4. **プレビュー描画**(縦書き / マス目 / カラムまたぎ / 氏名欄 / 観点欄)。罫線は線分リスト方式。`eval/case01/teacher-made.pdf` と `prototype/editor-mock.jsx` を目標にする。**実装済み(Phase 0)**
 5. **手動エディタ**(親子ツリーの編集: 追加・分割(親化)・子追加・削除・並べ替え)。editor-mock の操作体系を踏襲。**実装済み(Phase 0)**
-6. ~~JSON読込~~ → **テスト管理画面**(入口。テスト単位の保存・一覧・複製・削除)。**実装済み(2026-08、change `test-library`)**
+6. ~~JSON読込~~ → **テスト管理画面**(アプリの入口 `/app`。テスト単位の保存・一覧・複製・削除)。**実装済み(2026-08、change `test-library`)**。ルート `/` は紹介ページ(**実装済み(2026-08、change `landing-page`)**)。
 7. **LayoutConfig UI**(A3/B4/A4・マス寸8〜12mm・観点欄トグル)。**実装済み(Phase 0)**
 8. **観点別点数記入欄**の描画(解答列のレイアウト結果から導出する=unitsの射影として実装)。**実装済み(Phase 0)**
 9. **AI抽出**(オプトイン。`docs/extraction-prompt.md`)。**実装済み(Phase 1)**

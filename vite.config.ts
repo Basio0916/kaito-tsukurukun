@@ -2,6 +2,7 @@
 import { defineConfig, loadEnv, type PluginOption } from 'vite'
 import react from '@vitejs/plugin-react'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { fileURLToPath } from 'node:url'
 import type { AnthropicLike } from './src/server/extractors'
 
 // serve(dev)モード限定のミドルウェアプラグイン。
@@ -55,6 +56,39 @@ function devExtractApi(): PluginOption {
   }
 }
 
+// ルーティング(dev / preview)。本番の vercel.json と同じ規則をローカルで再現する:
+//   `/`(index.html=紹介ページ)と拡張子つきの静的ファイルはそのまま、
+//   それ以外の HTML 要求(`/app` `/tests/:id` `/login` …)は `app.html`(React アプリ)へ。
+// Vite 標準の SPA フォールバックは index.html にしか落ちないので自前で書き換える。
+// `/api/*` は上の devExtractApi(dev)が受ける。
+function appRoutes(): PluginOption {
+  const toApp = (req: IncomingMessage) => {
+    const url = req.url ?? '/'
+    const q = url.indexOf('?')
+    const pathname = q === -1 ? url : url.slice(0, q)
+    const search = q === -1 ? '' : url.slice(q)
+    if (pathname === '/' || pathname.startsWith('/api/') || pathname.startsWith('/@')) return
+    if (/\.[a-z0-9]+$/i.test(pathname)) return // 静的ファイル・モジュール
+    if (!(req.headers.accept ?? '').includes('text/html')) return
+    req.url = '/app.html' + search
+  }
+  return {
+    name: 'kaito-tsukurukun-app-routes',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        toApp(req)
+        next()
+      })
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        toApp(req)
+        next()
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // 抽出プロバイダ(サーバー側 EXTRACT_PROVIDER と同一の値)をビルド時にクライアントへ埋め込む。
@@ -66,7 +100,17 @@ export default defineConfig(({ mode }) => {
   // フィードバックに添えるアプリのバージョン。Vercel はビルド時にコミットSHAを渡す。
   const appVersion = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev'
   return {
-    plugins: [react(), devExtractApi()],
+    plugins: [react(), devExtractApi(), appRoutes()],
+    // 2 エントリ: index.html=紹介ページ(静的本文)、app.html=React アプリ。
+    // Vercel はファイルシステム優先で rewrite するため、紹介ページは index.html でなければならない。
+    build: {
+      rollupOptions: {
+        input: {
+          index: fileURLToPath(new URL('./index.html', import.meta.url)),
+          app: fileURLToPath(new URL('./app.html', import.meta.url)),
+        },
+      },
+    },
     define: {
       __EXTRACT_PROVIDER__: JSON.stringify(provider),
       __APP_VERSION__: JSON.stringify(appVersion),

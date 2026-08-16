@@ -50,20 +50,22 @@ if (fixture === 'case01' && print) {
 } else {
   // Vercel Web Analytics は通常ルートのみ(e2e用の fixture/print ルートには計測を混ぜない)。
   // 本番(Vercel)以外では計測エンドポイントが無いため実質no-op。
-  // 入口はテスト管理画面(/)。エディタは個別のテスト(/tests/:id)で開く。
+  // `/` は紹介ページ(index.html、React 外)。アプリの入口はテスト管理画面(/app)。
+  // エディタは個別のテスト(/tests/:id)で開く。この HTML(app.html)は `/` 以外の
+  // 全パスに rewrite される(vercel.json / vite.config.ts の appRoutes)。
   root.render(
     <StrictMode>
       <BrowserRouter>
         <SessionProvider>
           <Routes>
-            <Route path="/" element={<LibraryPage />} />
+            <Route path="/app" element={<LibraryPage />} />
             <Route path="/tests/:id" element={<App />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/terms" element={<LegalPage doc="terms" />} />
             <Route path="/privacy" element={<LegalPage doc="privacy" />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/app" replace />} />
           </Routes>
         </SessionProvider>
       </BrowserRouter>
