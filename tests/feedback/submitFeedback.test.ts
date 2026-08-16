@@ -16,12 +16,16 @@ let mockClient: { from: () => { insert: typeof insert } } | null = {
 const { submitFeedback } = await import("../../src/feedback/submitFeedback");
 
 const base = {
-  minutes: "" as const,
+  usageKind: "" as const,
+  minutesUsual: "" as const,
+  minutesNow: "" as const,
   usability: "",
   pain: "",
   contactOk: false,
   trigger: "manual" as const,
 };
+
+const empty = { usageKind: "" as const, minutesUsual: "" as const, minutesNow: "" as const, usability: "", pain: "" };
 
 beforeEach(() => {
   insert.mockReset();
@@ -31,14 +35,20 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("hasAnyInput", () => {
-  it("所要時間も自由記述も空なら false", () => {
-    expect(hasAnyInput({ minutes: "", usability: "", pain: "  " })).toBe(false);
+  it("選択式も自由記述も空なら false", () => {
+    expect(hasAnyInput({ ...empty, pain: "  " })).toBe(false);
   });
   it("自由記述が 1 つでもあれば true", () => {
-    expect(hasAnyInput({ minutes: "", usability: "", pain: "採点集計が嫌" })).toBe(true);
+    expect(hasAnyInput({ ...empty, pain: "採点集計が嫌" })).toBe(true);
   });
-  it("所要時間だけ選ばれていれば true", () => {
-    expect(hasAnyInput({ minutes: "lte5", usability: "", pain: "" })).toBe(true);
+  it("本番利用の選択だけでも true", () => {
+    expect(hasAnyInput({ ...empty, usageKind: "real" })).toBe(true);
+  });
+  it("普段の時間だけでも true", () => {
+    expect(hasAnyInput({ ...empty, minutesUsual: "gt60" })).toBe(true);
+  });
+  it("今回の時間だけでも true", () => {
+    expect(hasAnyInput({ ...empty, minutesNow: "lte5" })).toBe(true);
   });
 });
 
@@ -53,13 +63,27 @@ describe("submitFeedback", () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it("所要時間だけでも送信でき、コードで保存される", async () => {
-    await submitFeedback({ ...base, minutes: "lte5" });
+  it("普段と今回の時間を別々の列に、コードで保存する(短縮幅を集計できる)", async () => {
+    await submitFeedback({ ...base, minutesUsual: "gt60", minutesNow: "lte5" });
 
     const row = insert.mock.calls[0][0];
-    expect(row.minutes).toBe("lte5");
+    expect(row.minutes_usual).toBe("gt60");
+    expect(row.minutes_now).toBe("lte5");
+  });
+
+  it("本番利用の区分を保存する", async () => {
+    await submitFeedback({ ...base, usageKind: "real" });
+    expect(insert.mock.calls[0][0].usage_kind).toBe("real");
+  });
+
+  it("答えなかった選択式は null で入る", async () => {
+    await submitFeedback({ ...base, minutesNow: "lte5" });
+
+    const row = insert.mock.calls[0][0];
+    expect(row.usage_kind).toBeNull();
+    expect(row.minutes_usual).toBeNull();
+    expect(row.usability).toBeNull();
     expect(row.pain).toBeNull();
-    expect(row.contact_ok).toBe(false);
   });
 
   it("連絡に同意すると contact_ok が true で入り、連絡先の文字列は送らない", async () => {
@@ -70,14 +94,12 @@ describe("submitFeedback", () => {
     expect(row).not.toHaveProperty("contact");
   });
 
-  it("1 欄だけでも送信でき、空欄は null で入る", async () => {
+  it("自由記述 1 欄だけでも送信でき、前後の空白は落とす", async () => {
     await submitFeedback({ ...base, pain: " 採点集計 " });
 
     expect(insert).toHaveBeenCalledTimes(1);
     const row = insert.mock.calls[0][0];
-    expect(row.pain).toBe("採点集計"); // 前後の空白は落とす
-    expect(row.usability).toBeNull();
-    expect(row.minutes).toBeNull();
+    expect(row.pain).toBe("採点集計");
     expect(row.trigger).toBe("manual");
   });
 

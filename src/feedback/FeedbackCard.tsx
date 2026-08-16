@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { track } from "@vercel/analytics/react";
 import {
-  MINUTES_OPTIONS,
+  NOW_MINUTES_OPTIONS,
+  USAGE_OPTIONS,
+  USUAL_MINUTES_OPTIONS,
   hasAnyInput,
   submitFeedback,
   type FeedbackTrigger,
-  type MinutesCode,
+  type NowMinutes,
+  type UsageKind,
+  type UsualMinutes,
 } from "./submitFeedback";
 
 type Props = {
@@ -26,23 +30,79 @@ const field = {
   resize: "vertical" as const,
 };
 
-const label = { fontSize: 12, color: "#5f5a4f", display: "block", marginBottom: 4 } as const;
+const label = { fontSize: 12, color: "#5f5a4f", display: "block", marginBottom: 5 } as const;
+const note = { fontSize: 11, color: "#8a8578", lineHeight: 1.6 } as const;
+
+// 選択式の 1 問。同じ選択肢をもう一度押すと解除できる(誤タップの逃げ道)。
+function ChipGroup<T extends string>({
+  question,
+  options,
+  value,
+  onChange,
+}: {
+  question: string;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  value: T | "";
+  onChange: (v: T | "") => void;
+}) {
+  return (
+    <div style={{ marginBottom: 11 }}>
+      <span style={label}>{question}</span>
+      <div role="group" aria-label={question} style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+        {options.map((o) => {
+          const on = value === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? "" : o.value)}
+              style={{
+                background: on ? "#9b1c1c" : "#fff",
+                color: on ? "#fff" : "#1f1d1a",
+                border: on ? "1px solid #9b1c1c" : "1px solid #ccc6b8",
+                borderRadius: 999,
+                padding: "4px 10px",
+                fontSize: 12,
+                lineHeight: 1.5,
+                cursor: "pointer",
+              }}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 // 印刷直後(after_print)と常設ボタン(manual)から開く共通フォーム。
 // 非ブロッキング: 画面の隅に出るだけで、編集や再印刷を妨げない。
 export function FeedbackCard({ trigger, testId, onClose }: Props) {
-  const [minutes, setMinutes] = useState<MinutesCode | "">("");
+  const [usageKind, setUsageKind] = useState<UsageKind | "">("");
+  const [minutesUsual, setMinutesUsual] = useState<UsualMinutes | "">("");
+  const [minutesNow, setMinutesNow] = useState<NowMinutes | "">("");
   const [usability, setUsability] = useState("");
   const [pain, setPain] = useState("");
   const [contactOk, setContactOk] = useState(false);
   const [state, setState] = useState<"editing" | "sending" | "failed" | "done">("editing");
 
-  const canSend = hasAnyInput({ minutes, usability, pain });
+  const canSend = hasAnyInput({ usageKind, minutesUsual, minutesNow, usability, pain });
 
   const onSubmit = () => {
     if (!canSend || state === "sending") return;
     setState("sending");
-    submitFeedback({ minutes, usability, pain, contactOk, trigger, testId })
+    submitFeedback({
+      usageKind,
+      minutesUsual,
+      minutesNow,
+      usability,
+      pain,
+      contactOk,
+      trigger,
+      testId,
+    })
       .then(() => {
         track("feedback_submitted", { trigger });
         setState("done");
@@ -65,7 +125,7 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
         right: 16,
         bottom: 16,
         zIndex: 50,
-        width: 360,
+        width: 380,
         maxWidth: "calc(100vw - 32px)",
         maxHeight: "calc(100vh - 32px)",
         overflowY: "auto",
@@ -78,7 +138,7 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
         color: "#1f1d1a",
       }}
     >
-      <div style={{ display: "flex", alignItems: "start", gap: 8, marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "start", gap: 8, marginBottom: 4 }}>
         <strong style={{ fontSize: 14, flex: 1 }}>
           {state === "done" ? "ありがとうございました" : "よろしければ教えてください"}
         </strong>
@@ -97,35 +157,30 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
         </div>
       ) : (
         <>
-          <div style={{ marginBottom: 10 }}>
-            <span style={label}>この解答用紙を作るのに、どのくらいかかりましたか?</span>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {MINUTES_OPTIONS.map((o) => {
-                const on = minutes === o.value;
-                return (
-                  <button
-                    key={o.value}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setMinutes(on ? "" : o.value)}
-                    style={{
-                      background: on ? "#9b1c1c" : "#fff",
-                      color: on ? "#fff" : "#1f1d1a",
-                      border: on ? "1px solid #9b1c1c" : "1px solid #ccc6b8",
-                      borderRadius: 999,
-                      padding: "5px 11px",
-                      fontSize: 12,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {o.label}
-                  </button>
-                );
-              })}
-            </div>
+          <div style={{ ...note, marginBottom: 12 }}>
+            答えられるところだけで構いません。送信せず閉じても、作った解答用紙には影響しません。
           </div>
 
-          <div style={{ marginBottom: 10 }}>
+          <ChipGroup
+            question="今回は実際の定期テストで使いましたか?"
+            options={USAGE_OPTIONS}
+            value={usageKind}
+            onChange={setUsageKind}
+          />
+          <ChipGroup
+            question="普段、解答用紙を作るのにどのくらいかかりますか?"
+            options={USUAL_MINUTES_OPTIONS}
+            value={minutesUsual}
+            onChange={setMinutesUsual}
+          />
+          <ChipGroup
+            question="今回、つくるくんではどのくらいかかりましたか?"
+            options={NOW_MINUTES_OPTIONS}
+            value={minutesNow}
+            onChange={setMinutesNow}
+          />
+
+          <div style={{ marginBottom: 11 }}>
             <label style={label} htmlFor="fb-usability">
               つくるくんで使いにくかったところ・足りなかったところ
             </label>
@@ -139,10 +194,10 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
             />
           </div>
 
-          <div style={{ marginBottom: 10 }}>
+          <div style={{ marginBottom: 11 }}>
             <label style={label} htmlFor="fb-pain">
-              定期テストや普段の国語の仕事で、毎回30分以上かかっていて嫌な作業はありますか?
-              それは今どうやっていますか?
+              定期テストや普段の国語の仕事で、「毎回面倒だな」「時間がかかるな」と感じている作業はありますか?
+              今はどうやっていますか?
             </label>
             <textarea
               id="fb-pain"
@@ -173,11 +228,11 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
               style={{ marginTop: 2 }}
             />
             <span>
-              後日詳しくお話を伺うことがあります。アカウントに登録したメールアドレスへの連絡を許可します
+              使い方や普段のお仕事について、メールで2〜3問おたずねしてもよい(アカウントのメールアドレス宛)
             </span>
           </label>
 
-          <div style={{ fontSize: 11, color: "#8a8578", lineHeight: 1.6, marginBottom: 10 }}>
+          <div style={{ ...note, marginBottom: 10 }}>
             送信内容はサービス改善のために保存します。個人情報や生徒の情報は書かないでください。
           </div>
 
@@ -197,7 +252,22 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
             </div>
           )}
 
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+          {/* 設問が増えて画面が低いとカードがスクロールするため、送信/閉じるは
+              最下部に貼り付けて常に押せる状態にする。 */}
+          <div
+            style={{
+              display: "flex",
+              gap: 8,
+              justifyContent: "flex-end",
+              position: "sticky",
+              bottom: -16,
+              marginBottom: -16,
+              paddingTop: 9,
+              paddingBottom: 16,
+              background: "#faf9f6",
+              borderTop: "1px solid #ece8de",
+            }}
+          >
             <button
               onClick={dismiss}
               style={{

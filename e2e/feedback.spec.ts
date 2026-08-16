@@ -107,12 +107,14 @@ test.describe("フィードバックの送信", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].pain).toBe("採点後の集計が嫌です");
     expect(sent[0].usability).toBeNull();
-    expect(sent[0].minutes).toBeNull();
+    expect(sent[0].usage_kind).toBeNull();
+    expect(sent[0].minutes_usual).toBeNull();
+    expect(sent[0].minutes_now).toBeNull();
     expect(sent[0].contact_ok).toBe(true);
     expect(sent[0].trigger).toBe("manual");
   });
 
-  test("所要時間だけ選んでも送信でき、区分がコードで保存される", async ({ page }) => {
+  test("選択式だけで送信でき、本番利用と普段/今回の時間が別々に保存される", async ({ page }) => {
     const sent = await stubSupabase(page);
     await seedEditorTest(page);
     await page.goto(`/tests/${E2E_TEST_ID}`);
@@ -120,18 +122,46 @@ test.describe("フィードバックの送信", () => {
     await page.getByRole("button", { name: "ご意見" }).click();
     const card = page.getByRole("dialog", { name: "ご意見" });
 
-    await expect(card.getByText("この解答用紙を作るのに", { exact: false })).toBeVisible();
-    await card.getByRole("button", { name: "5分以下" }).click();
+    // 同じ「5分以下」が複数の設問にあるため、設問(group)で絞り込む
+    const usage = card.getByRole("group", { name: "今回は実際の定期テストで使いましたか?" });
+    const usual = card.getByRole("group", { name: "普段、解答用紙を作るのにどのくらいかかりますか?" });
+    const now = card.getByRole("group", { name: "今回、つくるくんではどのくらいかかりましたか?" });
+
+    await usage.getByRole("button", { name: "実際のテストで使った" }).click();
+    await usual.getByRole("button", { name: "1時間以上" }).click();
+    await now.getByRole("button", { name: "5分以下" }).click();
 
     const submit = card.getByRole("button", { name: "送信" });
     await expect(submit).toBeEnabled();
     await submit.click();
 
     await expect(card.getByText("ありがとうございました")).toBeVisible();
-    expect(sent[0].minutes).toBe("lte5");
+    expect(sent[0].usage_kind).toBe("real");
+    expect(sent[0].minutes_usual).toBe("gt60");
+    expect(sent[0].minutes_now).toBe("lte5");
     expect(sent[0].usability).toBeNull();
     expect(sent[0].pain).toBeNull();
     expect(sent[0].contact_ok).toBe(false);
+  });
+
+  test("選んだ選択肢をもう一度押すと解除できる", async ({ page }) => {
+    await stubSupabase(page);
+    await seedEditorTest(page);
+    await page.goto(`/tests/${E2E_TEST_ID}`);
+
+    await page.getByRole("button", { name: "ご意見" }).click();
+    const card = page.getByRole("dialog", { name: "ご意見" });
+    const chip = card
+      .getByRole("group", { name: "今回は実際の定期テストで使いましたか?" })
+      .getByRole("button", { name: "実際のテストで使った" });
+
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByRole("button", { name: "送信" })).toBeEnabled();
+
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+    await expect(card.getByRole("button", { name: "送信" })).toBeDisabled();
   });
 
   test("送信に失敗しても入力は残り、再送できる", async ({ page }) => {
@@ -165,6 +195,8 @@ test.describe("フィードバックの送信", () => {
 
     await firePrintDone(page);
     const card = page.getByRole("dialog", { name: "ご意見" });
+    // 送信せず閉じても解答用紙に影響しない旨が見える
+    await expect(card.getByText("送信せず閉じても", { exact: false })).toBeVisible();
     await card.getByLabel("つくるくんで使いにくかったところ", { exact: false }).fill("特になし");
     await card.getByRole("button", { name: "送信" }).click();
 

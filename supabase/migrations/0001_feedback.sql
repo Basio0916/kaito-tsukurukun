@@ -10,22 +10,27 @@ create table if not exists public.feedback (
   -- 送信元のテスト。ローカルのテスト id も UUID なので、アカウント移送後も一致する。
   test_id     uuid,
   trigger     text not null check (trigger in ('after_print', 'manual')),
-  -- この解答用紙を作るのにかかった時間。表示文言ではなく安定したコードで持つ
-  -- (文言を変えても過去データと突き合わせられる)。
-  minutes     text check (minutes is null or minutes in ('lte5', '5to15', '15to30', '30to60', 'gt60')),
+  -- 今回の解答用紙が実際の定期テストで使われたものか。
+  -- 印刷まで到達した人のうち何人が本番利用者かを数えるための中心指標。
+  usage_kind  text check (usage_kind is null or usage_kind in ('real', 'planned', 'sample', 'other')),
+  -- 所要時間は「普段」と「今回」を別々に持つ。両方が揃うと同じ回答者の中で
+  -- 短縮幅(例: 1時間以上 → 5分以下)を出せる。表示文言ではなく安定コードで持つ。
+  minutes_usual text check (minutes_usual is null or minutes_usual in ('lte5', '5to15', '15to30', '30to60', 'gt60')),
+  minutes_now   text check (minutes_now   is null or minutes_now   in ('lte5', '5to15', '15to30', 'gte30')),
   -- つくるくん自体の使い勝手について
   usability   text check (usability is null or char_length(usability) <= 2000),
-  -- 他に毎回 30 分以上かかる嫌な作業と、その今のやり方
+  -- 他に面倒だと感じている作業と、その今のやり方
   pain        text check (pain is null or char_length(pain) <= 2000),
-  -- 後日アカウントのメールアドレス宛に連絡してよいか。連絡先の文字列は預からない。
+  -- アカウントのメールアドレス宛にメールで質問してよいか。連絡先の文字列は預からない。
   contact_ok  boolean not null default false,
   user_agent  text check (user_agent is null or char_length(user_agent) <= 500),
   app_version text check (app_version is null or char_length(app_version) <= 100),
   created_at  timestamptz not null default now(),
-  -- 空送信は受け付けない(所要時間か自由記述のいずれかに入力があること。
+  -- 空送信は受け付けない(選択式 3 つか自由記述 2 つのいずれかに入力があること。
   -- 連絡同意のチェックだけでは中身が無いので受けない)
   constraint feedback_not_empty check (
-    coalesce(minutes, nullif(btrim(usability), ''), nullif(btrim(pain), '')) is not null
+    coalesce(usage_kind, minutes_usual, minutes_now,
+             nullif(btrim(usability), ''), nullif(btrim(pain), '')) is not null
   )
 );
 
