@@ -152,7 +152,7 @@ export default function LibraryPage() {
         >
           解答用紙つくるくん
         </div>
-        <div style={{ fontSize: 12, color: "#888" }}>中学国語の縦書き解答用紙をかんたん作成</div>
+        <div style={{ fontSize: 12, color: "#888" }}>国語の縦書き解答用紙をかんたん作成</div>
         <div style={{ flex: 1 }} />
         <button
           style={btn}
