@@ -187,7 +187,7 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
 
           <div style={{ marginBottom: 11 }}>
             <label style={label} htmlFor="fb-usability">
-              つくるくんで使いにくかったところ・足りなかったところ
+              つくるくんで使いにくかったところ、足りなかったところはありますか?
             </label>
             <textarea
               id="fb-usability"
@@ -238,7 +238,7 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
                 style={{ marginTop: 2 }}
               />
               <span>
-                使い方や普段のお仕事について、メールで2〜3問おたずねしてもよい(アカウントのメールアドレス宛)
+                使い方や普段のお仕事について、メールで2〜3問おたずねしてもかまいません(アカウントのメールアドレス宛)
               </span>
             </label>
           )}

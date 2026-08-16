@@ -9,7 +9,7 @@ export type FeedbackTrigger = "after_print" | "manual";
 export const USAGE_OPTIONS = [
   { value: "real", label: "実際のテストで使った" },
   { value: "planned", label: "今後使う予定のテストで試した" },
-  { value: "sample", label: "サンプル・お試し" },
+  { value: "sample", label: "サンプルで試した" },
   { value: "other", label: "その他" },
 ] as const;
 export type UsageKind = (typeof USAGE_OPTIONS)[number]["value"];
