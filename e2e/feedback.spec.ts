@@ -1,5 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { E2E_TEST_ID, seedEditorTest } from "./fixtures";
+
+// note で公開しているサンプル問題用紙(=試用と判定される)と、それ以外のPDF。
+const SAMPLE_PDF_PATH = fileURLToPath(new URL("../eval/smoke/サンプル問題用紙.pdf", import.meta.url));
+const OTHER_PDF_PATH = fileURLToPath(new URL("../eval/smoke/sample-question.pdf", import.meta.url));
+
+// PDFから自動作成の応答(内容は問わない。ここで見たいのは発火条件だけ)。
+const extraction = JSON.parse(
+  readFileSync(fileURLToPath(new URL("../eval/case01/extraction.json", import.meta.url)), "utf-8"),
+);
 
 // Supabase への insert は REST(PostgREST)で /rest/v1/feedback に POST される。
 // 実際のプロジェクトを使わず、route で受けて中身を検証する。
@@ -25,17 +36,137 @@ async function stubSupabase(page: Page, opts: { fail?: boolean } = {}) {
 // 「印刷が終わった直後」を再現する(App はこのイベントを単一の起点にしている)。
 // エディタの読み込み完了(ツールバーが出る)を待ってから撃つ: 実際の印刷も
 // 読み込み後にしか起きず、App も読み込み中の afterprint は無視する。
+// 自動保存(500ms デバウンス)の完了を待つ。ツールバーの「保存済み」は初期値でもあり
+// 待機条件にならないため、保存された中身が変わったことで判定する。
+const waitSaved = async (page: Page, contains: string) => {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (needle) =>
+            Object.keys(localStorage)
+              .filter((k) => k.startsWith("kaito-tsukurukun:test:"))
+              .some((k) => (localStorage.getItem(k) ?? "").includes(needle)),
+          contains,
+        ),
+      { timeout: 5000 },
+    )
+    .toBe(true);
+};
+
+// 逆向き: 指定の文字列が保存済みデータから消えるまで待つ(上書き系の確認用)。
+const waitSavedGone = async (page: Page, needle: string) => {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (n) =>
+            Object.keys(localStorage)
+              .filter((k) => k.startsWith("kaito-tsukurukun:test:"))
+              .some((k) => (localStorage.getItem(k) ?? "").includes(n)),
+          needle,
+        ),
+      { timeout: 5000 },
+    )
+    .toBe(false);
+};
+
 const firePrintDone = async (page: Page) => {
   await expect(page.getByRole("button", { name: "印刷" })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
 };
 
+test.describe("サンプル試用ではアンケートを出さない", () => {
+  test("初回に置かれたサンプルを、編集せず印刷しただけでは出ない", async ({ page }) => {
+    await page.goto("/");
+    await page.getByText("前期中間テスト(三年国語)").click();
+
+    await firePrintDone(page);
+    await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
+  });
+
+  test("サンプルを編集してから印刷すれば出る(書き換えて使う人は本番利用)", async ({ page }) => {
+    await page.goto("/");
+    await page.getByText("前期中間テスト(三年国語)").click();
+    await expect(page.getByRole("button", { name: "印刷" })).toBeVisible();
+
+    // タイトルを書き換える = 自分の解答用紙にした
+    await page.getByRole("textbox").first().fill("前期期末テスト(三年国語)");
+    await waitSaved(page, "前期期末テスト");
+
+    await firePrintDone(page);
+    await expect(page.getByRole("dialog", { name: "ご意見" })).toBeVisible();
+  });
+
+  test("noteのサンプルPDFから作ったテストでは出ない", async ({ page }) => {
+    await page.route("**/api/extract", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ extraction }),
+      }),
+    );
+    page.on("dialog", (d) => d.accept());
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "新規作成" }).click();
+    await expect(page.getByRole("button", { name: "PDFから自動作成" })).toBeVisible();
+
+    const chooserPromise = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "PDFから自動作成" }).click();
+    (await chooserPromise).setFiles(SAMPLE_PDF_PATH);
+
+    // 抽出結果が入り、サンプルPDF由来として記録されるまで待つ
+    await expect(page.getByText("大問一", { exact: false })).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          JSON.parse(localStorage.getItem("kaito-tsukurukun:samplePdfTests") ?? "[]").length,
+        ),
+      )
+      .toBeGreaterThan(0);
+
+    await firePrintDone(page);
+    await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
+  });
+
+  test("自分のPDFから作ったテストでは出る", async ({ page }) => {
+    await page.route("**/api/extract", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ extraction }),
+      }),
+    );
+    page.on("dialog", (d) => d.accept());
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "新規作成" }).click();
+    await expect(page.getByRole("button", { name: "PDFから自動作成" })).toBeVisible();
+
+    const chooserPromise = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "PDFから自動作成" }).click();
+    (await chooserPromise).setFiles(OTHER_PDF_PATH);
+
+    await expect(page.getByText("大問一", { exact: false })).toBeVisible();
+    await waitSavedGone(page, "無題のテスト");
+    // 自分のPDFはサンプルとして記録されない
+    expect(
+      await page.evaluate(() => localStorage.getItem("kaito-tsukurukun:samplePdfTests")),
+    ).toBeNull();
+
+    await firePrintDone(page);
+    await expect(page.getByRole("dialog", { name: "ご意見" })).toBeVisible();
+  });
+});
+
 test.describe("印刷後のフィードバックカード", () => {
   test("初回の印刷後に出て、同じテストの再印刷では出ない", async ({ page }) => {
     // 再読み込みを挟むため、addInitScript で毎回入れ直される固定フィクスチャではなく
-    // 初回起動でシードされるサンプルを使う(記録が残ることまで見る)。
+    // 実際に作ったテストを使う(記録が残ることまで見る)。サンプルは対象外なので
+    // 自分で 1 件作ってから印刷する。
     await page.goto("/");
-    await page.getByText("前期中間テスト(三年国語)").click();
+    await page.getByRole("button", { name: "新規作成" }).click();
 
     await firePrintDone(page);
     const card = page.getByRole("dialog", { name: "ご意見" });
@@ -54,31 +185,23 @@ test.describe("印刷後のフィードバックカード", () => {
     await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
   });
 
-  test("別のテストを作って印刷しても 2 回目は出ない", async ({ page }) => {
+  test("別のテストを印刷しても 2 回目は出ない", async ({ page }) => {
     await page.goto("/");
-    // サンプルを開いて印刷 → カードを閉じる
-    await page.getByText("前期中間テスト(三年国語)").click();
+    // 自分で作ったテストを印刷 → カードを閉じる
+    await page.getByRole("button", { name: "新規作成" }).click();
     await firePrintDone(page);
     await page
       .getByRole("dialog", { name: "ご意見" })
       .getByRole("button", { name: "閉じる", exact: true })
       .click();
 
-    // 別のテストを新規作成して印刷しても出ない(利用者ごとに 1 回だけ)
-    await page.getByRole("button", { name: "← 一覧" }).click();
-    await page.getByRole("button", { name: "新規作成" }).click();
-    await firePrintDone(page);
-    await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
-
-    // 一覧へ戻り、最初のテストを開き直しても出ない
+    // 別のテスト(サンプルを編集して自分のものにしたもの)でも出ない
     await page.getByRole("button", { name: "← 一覧" }).click();
     await page.getByText("前期中間テスト(三年国語)").click();
+    await page.getByRole("textbox").first().fill("前期期末テスト(三年国語)");
+    await waitSaved(page, "前期期末テスト");
     await firePrintDone(page);
     await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
-
-    // 常設「ご意見」からはいつでも開ける
-    await page.getByRole("button", { name: "ご意見" }).click();
-    await expect(page.getByRole("dialog", { name: "ご意見" })).toBeVisible();
   });
 });
 
@@ -94,9 +217,8 @@ test.describe("フィードバックの送信", () => {
 
     await expect(submit).toBeDisabled();
 
-    // 未ログインでは連絡の同意チェックは出さず、アカウント作成の案内にする
+    // 未ログインでは連絡の同意そのものを出さない(アカウントの話を挟まない)
     await expect(card.getByRole("checkbox")).toHaveCount(0);
-    await expect(card.getByRole("link", { name: "アカウントを作る" })).toBeVisible();
 
     await card.getByLabel("定期テストや普段の国語の仕事で", { exact: false }).fill("採点後の集計が嫌です");
     await expect(submit).toBeEnabled();

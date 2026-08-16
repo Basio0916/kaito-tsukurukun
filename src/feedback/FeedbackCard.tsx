@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { track } from "@vercel/analytics/react";
 import { useSession } from "../auth/session";
 import {
@@ -215,7 +214,11 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
             />
           </div>
 
-          {signedIn ? (
+          {/* 連絡の同意はログイン中だけ聞く。未ログインには何も出さない:
+              このアンケートが出る場面の多くは未ログインのお試しで、その人たちは
+              アカウントを作らないと決めた人でもある。意見をもらう場でアカウントの
+              話を挟むとノイズになる(登録の導線は管理画面側にある)。 */}
+          {signedIn && (
             <label
               style={{
                 display: "flex",
@@ -238,14 +241,6 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
                 使い方や普段のお仕事について、メールで2〜3問おたずねしてもよい(アカウントのメールアドレス宛)
               </span>
             </label>
-          ) : (
-            // 未ログインでは連絡先が無いので、チェックの代わりに案内を出す
-            <div style={{ ...note, marginBottom: 10 }}>
-              <Link to="/signup" style={{ color: "#9b1c1c" }}>
-                アカウントを作る
-              </Link>
-              と、使い方や普段のお仕事について、メールで少しおたずねすることがあります。
-            </div>
           )}
 
           <div style={{ ...note, marginBottom: 10 }}>

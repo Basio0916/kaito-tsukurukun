@@ -15,6 +15,13 @@ import { clearDraft, loadDraft, pickNewer, saveDraft } from "../model/draft";
 import { FeedbackCard } from "../feedback/FeedbackCard";
 import type { FeedbackTrigger } from "../feedback/submitFeedback";
 import { hasAskedFeedback, markFeedbackAsked } from "../feedback/askedOnce";
+import {
+  isSamplePdf,
+  isTestFromSamplePdf,
+  isUntouchedSeededSample,
+  markTestFromSamplePdf,
+} from "../feedback/sampleTrial";
+import { seededSampleId } from "../model/bootstrap";
 import { SheetView } from "../render/SheetView";
 import { PrintSheet } from "../render/PrintSheet";
 import { Toolbar } from "./Toolbar";
@@ -69,7 +76,11 @@ export default function App() {
   // 保存の状態。失敗中は下書きを端末に退避し、復帰したら送り直す。
   const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
   // フィードバックカード。印刷後はこのブラウザで 1 回だけ、常設ボタンは何度でも。
+  // ただし「サンプルを試しただけ」の印刷では出さない(その 1 回は、自分の解答用紙を
+  // 作った瞬間のために取っておく)。判定に使う情報をここで控える。
   const [feedback, setFeedback] = useState<FeedbackTrigger | null>(null);
+  const testMeta = useRef<{ createdAt: string; updatedAt: string } | null>(null);
+  const editedInSession = useRef(false);
 
   const [doc, dispatch] = useReducer(docReducer, undefined, emptyDoc);
   const [sel, setSel] = useState<string | null>(null);
@@ -90,6 +101,8 @@ export default function App() {
           setStatus("missing");
           return;
         }
+        testMeta.current = { createdAt: t.createdAt, updatedAt: t.updatedAt };
+        editedInSession.current = false;
         const picked = pickNewer(t, loadDraft(id));
         dispatch({ type: "loadDoc", doc: picked.doc });
         setConfig(picked.config);
@@ -156,6 +169,7 @@ export default function App() {
     if (status !== "ready" || !store) return;
     const t = setTimeout(() => {
       setSaveState("saving");
+      editedInSession.current = true;
       void store
         .save(id, { doc, config })
         .then(() => {
@@ -218,6 +232,12 @@ export default function App() {
       // 表示した時点で記録する(送信でも閉じるでも再表示しない)。
       // 読み込み中はカードを描画しないので、記録だけ進めない(聞かずに聞いた扱いを防ぐ)。
       if (status !== "ready" || hasAskedFeedback()) return;
+      // サンプルを試しただけの印刷では出さない(1 回きりの枠を使い切らせない)。
+      const meta = testMeta.current;
+      const trial =
+        isTestFromSamplePdf(id) ||
+        (!!meta && isUntouchedSeededSample({ id, ...meta }, seededSampleId(), editedInSession.current));
+      if (trial) return;
       markFeedbackAsked(new Date().toISOString());
       track("feedback_shown", { trigger: "after_print" });
       setFeedback("after_print");
@@ -259,6 +279,16 @@ export default function App() {
     }
     setAiState("running");
     track("pdf_upload");
+    // note で配っているサンプルPDFかどうかをこの場で判定して控える(送信はしない)。
+    void file
+      .arrayBuffer()
+      .then((bytes) => isSamplePdf(bytes))
+      .then((sample) => {
+        if (sample) markTestFromSamplePdf(id);
+      })
+      .catch(() => {
+        // 判定できなくても抽出は続ける
+      });
     toBase64(file)
       .then((pdf) =>
         fetch("/api/extract", {
