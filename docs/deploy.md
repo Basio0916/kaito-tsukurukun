@@ -140,12 +140,45 @@ Supabase ダッシュボードの **Authentication** で設定する。
    これらの値は Vercel ではなく Supabase 側に置く。
 3. **URL Configuration**: Site URL に本番URL、Redirect URLs に本番・プレビュー・
    `http://localhost:5173` を追加する。
-4. **Email Templates**: 「Confirm signup」「Reset password」を**日本語**に書き換える
-   (既定は英語のまま届く)。件名の例: 「解答用紙つくるくん メールアドレスの確認」。
-5. `supabase/migrations/0002_tests.sql` を SQL Editor で実行する
-   (`tests` テーブル + RLS、`feedback.user_id` の外部キー)。
+4. **カスタム SMTP(公開前に必須)**: Supabase の内蔵メールは 1 時間に数通の上限があり、
+   開発用。このまま公開すると**確認メールが届かず、エラーも出ないまま先生が離脱する**。
+   独自ドメイン + Resend を使う(手順は下の「④.6 メール送信(Resend)」)。
+5. **Email Templates**: 「Confirm signup」「Reset password」を**日本語**に書き換える
+   (既定は英語のまま届く)。本文は `docs/email-templates.md` にあるものを貼る。
+6. マイグレーションは CLI で適用する(SQL Editor に貼ってもよい)。
 
-### 5. 休止防止(Vercel Cron)
+   ```bash
+   supabase link --project-ref <project-ref>
+   supabase db push
+   ```
+
+### 5.5 メール送信(Resend)
+
+登録の確認とパスワード再設定はメールに依存する。届かないと、その先生は自分のデータから
+締め出される。**独自ドメインで送る**こと(ドメイン認証なしの送信は迷惑メールに入りやすく、
+しかも送信側からは成功に見える)。
+
+1. **ドメインを用意する**(お名前.com / Cloudflare Registrar 等)。
+2. [resend.com](https://resend.com) に登録 → **Domains → Add Domain** でドメインを追加。
+3. 表示された **DNS レコード(MX / TXT: SPF・DKIM)** をドメインの DNS に登録し、
+   Verified になるまで待つ(数分〜数十分)。DMARC も併せて入れておくと到達率が上がる。
+4. **API Keys** で送信用のキーを発行する(Sending access のみで足りる)。
+5. Supabase の **Authentication → Emails → SMTP Settings** に入れる。
+
+   | 項目 | 値 |
+   | --- | --- |
+   | Host | `smtp.resend.com` |
+   | Port | `465` |
+   | Username | `resend` |
+   | Password | Resend の API キー |
+   | Sender email | `noreply@<自分のドメイン>` |
+   | Sender name | `解答用紙つくるくん` |
+
+6. 同じ画面の **Rate limits** で 1 時間あたりの送信上限を引き上げる(既定は低い)。
+7. 実際に自分のアドレスで新規登録し、**受信トレイに届くか**(迷惑メールに入らないか)を確認する。
+   キャリアメール(docomo/au/softbank)と Gmail の両方で試すと安心。
+
+### 6. 休止防止(Vercel Cron)
 
 Supabase 無料プランは一定期間アクセスが無いとプロジェクトが一時停止する。定期テストは
 季節利用で数か月の谷間があるため、`vercel.json` の `crons` で **毎週月曜 03:00 UTC** に
@@ -207,7 +240,9 @@ Supabase 無料プランは一定期間アクセスが無いとプロジェク�
 
 ### アカウントまわり
 
+- [ ] **カスタム SMTP が設定されている**(内蔵メールのままだと上限で届かなくなる)。
 - [ ] 新規登録 → 確認メール(**日本語**)が届く → リンクを開く → ログインできる。
+- [ ] 確認メールが**迷惑メールに入らない**(Gmail とキャリアメールで確認)。
 - [ ] ログインすると、ログイン前にこのブラウザで作ったテストが引き継がれ、
       「N件をアカウントに引き継ぎました」が出る。
 - [ ] **別のブラウザ**で同じアカウントにログインすると同じ一覧が開ける。
