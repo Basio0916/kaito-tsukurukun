@@ -128,7 +128,24 @@ Supabase ダッシュボードの **SQL Editor** に `supabase/migrations/0001_f
 - `SUPABASE_SERVICE_ROLE_KEY` は RLS を無視できる強い鍵。**`VITE_` を付けない**。
   使うのは `api/health.ts`(サーバー)だけ。
 
-### 4. 休止防止(Vercel Cron)
+### 4. 認証(アカウント機能)の設定
+
+Supabase ダッシュボードの **Authentication** で設定する。
+
+1. **Providers → Email**: 有効。**Confirm email(メール確認)をオン**にする
+   (打ち間違いで再設定できなくなるのを防ぐ)。
+2. **Providers → Google**: 有効にし、Google Cloud で発行した OAuth クライアントの
+   **クライアントID / シークレット**を登録する。Google 側の「承認済みリダイレクト URI」には
+   Supabase が表示するコールバック URL(`https://<project>.supabase.co/auth/v1/callback`)を入れる。
+   これらの値は Vercel ではなく Supabase 側に置く。
+3. **URL Configuration**: Site URL に本番URL、Redirect URLs に本番・プレビュー・
+   `http://localhost:5173` を追加する。
+4. **Email Templates**: 「Confirm signup」「Reset password」を**日本語**に書き換える
+   (既定は英語のまま届く)。件名の例: 「解答用紙つくるくん メールアドレスの確認」。
+5. `supabase/migrations/0002_tests.sql` を SQL Editor で実行する
+   (`tests` テーブル + RLS、`feedback.user_id` の外部キー)。
+
+### 5. 休止防止(Vercel Cron)
 
 Supabase 無料プランは一定期間アクセスが無いとプロジェクトが一時停止する。定期テストは
 季節利用で数か月の谷間があるため、`vercel.json` の `crons` で **毎週月曜 03:00 UTC** に
@@ -179,6 +196,19 @@ Supabase 無料プランは一定期間アクセスが無いとプロジェク�
   ```
 
 - [ ] Vercel の **Settings → Cron Jobs** に `/api/health`(週1)が登録されている。
+
+### アカウントまわり
+
+- [ ] 新規登録 → 確認メール(**日本語**)が届く → リンクを開く → ログインできる。
+- [ ] ログインすると、ログイン前にこのブラウザで作ったテストが引き継がれ、
+      「N件をアカウントに引き継ぎました」が出る。
+- [ ] **別のブラウザ**で同じアカウントにログインすると同じ一覧が開ける。
+- [ ] ログアウトすると一覧が空になる(このブラウザにデータが残らない)。
+- [ ] Googleログインができる。
+- [ ] 未ログインで2件目を作ろうとすると、アカウント作成の案内が出る
+      (初回のサンプルは件数に含めない)。
+- [ ] `/terms` `/privacy` が未ログインで読める。
+- [ ] 退会すると、同じメールアドレスでログインできず、保存されていたテストが消えている。
 
 ---
 

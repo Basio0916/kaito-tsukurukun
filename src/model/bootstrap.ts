@@ -12,6 +12,17 @@ const LEGACY_KEYS = ["kaito-tsukurukun:doc", "toan:doc"];
 // マーカーの読み書きは同期なので、await の前に立てれば競合しない。
 // 副次的な効果として、ユーザーが全件削除した後の再訪でサンプルが復活しない。
 const BOOTSTRAP_KEY = "kaito-tsukurukun:bootstrapped";
+// シードしたサンプルの id。未ログインの件数制限は「自分で作ったテスト」を数えるので、
+// こちらから用意したサンプルは対象外にする(初回訪問者が 1 件も作れない状態を防ぐ)。
+const SAMPLE_ID_KEY = "kaito-tsukurukun:sampleId";
+
+export function seededSampleId(storage: StorageLike = localStorage as StorageLike): string | null {
+  try {
+    return storage.getItem(SAMPLE_ID_KEY);
+  } catch {
+    return null;
+  }
+}
 
 // 新規テストの中身。空の大問 1 つだけを持つ最小構成。
 export const emptyDoc = (): EditorDoc => ({
@@ -94,5 +105,7 @@ export async function bootstrapLibrary(
   if (existing.length > 0) return;
 
   const legacy = readLegacyDoc(storage);
-  await store.create({ doc: legacy ?? sampleDoc(), config: defaultLayoutConfig() });
+  const created = await store.create({ doc: legacy ?? sampleDoc(), config: defaultLayoutConfig() });
+  // 旧データの引き継ぎは「その先生が作ったもの」なので印を付けない。
+  if (!legacy) storage.setItem(SAMPLE_ID_KEY, created.id);
 }

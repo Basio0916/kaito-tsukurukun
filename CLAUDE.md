@@ -26,13 +26,18 @@
 - `prototype/editor-mock.jsx` — **作成画面のUI目標イメージ(React)**。3ペイン構成・親子ツリー編集・実寸固定容量可変・観点(知技/思表)の設定と網掛け・観点表・またぎ描画・AI自動入力の流れをここで確認済み。データモデルとUI挙動はこれを正とする。ただし罫線描画はCSS border依存の箇所が残っており、本実装では線分リスト方式(requirements §7.5)に全面置換すること。
 - **既知バグ(下枠線消失)は解消済み**: マス目ブロックの下枠線がたまに描画されなかった問題は、線分リスト方式で構造的に解消。`e2e/ink-check.spec.ts` が常時監視。
 - `eval/case01/` — 検証データ。`teacher-made.pdf`(妻が手作りしたお手本) / `extraction-raw.json`(Sonnet生出力) / `extraction.json`(ラベル補正後)。
-- `src/model/` — データモデル(types/tree/schema/importExtraction)と保存層(testStore/localTestStore/bootstrap)。schema-v0.4 準拠の型と親子ツリー操作。保存単位は「テスト」= `EditorDoc` + `LayoutConfig` + メタ。`TestStore` は非同期インタフェースで、実装は localStorage 版のみ(将来アカウント保存を差し込む口)。
+- `src/model/` — データモデル(types/tree/schema/importExtraction)と保存層(testStore/localTestStore/remoteTestStore/bootstrap/draft/migrateLocalToRemote)。React に依存させない(eslint で禁止)。schema-v0.4 準拠の型と親子ツリー操作。保存単位は「テスト」= `EditorDoc` + `LayoutConfig` + メタ。`TestStore` は非同期インタフェースで、実装は localStorage 版のみ(将来アカウント保存を差し込む口)。
 - `src/engine/` — レイアウトエンジン(scale/blocks/pack/layout)。実寸導出→ブロック化→パッキング→線分リスト出力。
 - `src/render/` — 描画層(SheetView/PrintSheet/print.css)。線分リストを置くだけの縦書き・マス目・またぎ描画。
-- `src/library/` — テスト管理画面(LibraryPage)。アプリの入口(`/`)。一覧・新規作成・開く・複製・削除。
+- `src/library/` — テスト管理画面(LibraryPage)。アプリの入口(`/`)。一覧・新規作成・開く・複製・削除・アカウント表示。
+- `src/auth/` — 認証(SessionProvider/session/LoginPage/SignupPage/ResetPasswordPage)。Supabase Auth(メール+パスワード / Google)。
+- `src/store/` — `useTestStore`。ログイン状態で localTestStore / remoteTestStore を切り替える(UI は違いを知らない)。
+- `src/legal/` — 利用規約・プライバシーポリシー(Markdown をビルド時に取り込む)。
+- `src/feedback/` — 印刷後アンケートと常設「ご意見」。Supabase の feedback テーブルへ送信。
+- `supabase/migrations/` — DBスキーマ(0001=feedback / 0002=tests + RLS)。
 - `src/editor/` — 作成画面(App/Toolbar/TreePane/DetailPane/reducer)。3ペイン構成の手動エディタ。`/tests/:id` 配下で 1 件のテストの上で動く。
 - `src/server/` — AI抽出のフレームワーク非依存ハンドラ(extractHandler/prompts/extractors/normalize/vercelAdapter)。プロンプト正本は prompts.ts、モデル呼び出しは Strategy(extractors.ts): AnthropicExtractor=Sonnet 4.6×2フェーズ(既定) / GeminiExtractor=gemini-3.6-flash×1コール。環境変数 EXTRACT_PROVIDER(anthropic|gemini)・EXTRACT_MODEL・EXTRACT_MEDIA_RESOLUTION で切替。
-- `api/` — Vercel サーバーレス関数(`extract.ts`)。`src/server/` を本番 `/api/extract` として公開する薄いラッパー。
+- `api/` — Vercel サーバーレス関数(`extract.ts` / `health.ts` / `account-delete.ts`)。`src/server/` を薄く公開する。service role キーを使うのはこの層だけ。
 - `scripts/` — 補助スクリプト(make-sample-pdf=合成問題用紙生成 / smoke-extract=ライブ疎通スモーク)。
 - `e2e/` — Playwright 検証(ink-check=全実線のインク照合 / compare=お手本との並置画像生成 / library=テスト管理画面 / extract-flow=PDF自動作成)。エディタを開く検証は `e2e/fixtures.ts` の `seedEditorTest` で localStorage に固定 id のテストを投入してから `/tests/<id>` へ遷移する。
 

@@ -43,6 +43,8 @@ export interface FeedbackInput {
   contactOk: boolean;
   trigger: FeedbackTrigger;
   testId?: string | null;
+  // ログイン中は誰の声かが分かるように付ける(未ログインは null)。
+  userId?: string | null;
 }
 
 // 送信できる最小条件: 選択式 3 つか自由記述 2 つのどれかに中身がある。
@@ -71,6 +73,7 @@ export async function submitFeedback(input: FeedbackInput): Promise<void> {
   if (!supabase) throw new Error("送信先が設定されていません");
 
   const { error } = await supabase.from("feedback").insert({
+    user_id: input.userId ?? null,
     trigger: input.trigger,
     test_id: input.testId && UUID_RE.test(input.testId) ? input.testId : null,
     usage_kind: input.usageKind || null,

@@ -70,10 +70,9 @@ test.describe("印刷後のフィードバックカード", () => {
     await firePrintDone(page);
     await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
 
-    // 複製したテストでも出ない
+    // 一覧へ戻り、最初のテストを開き直しても出ない
     await page.getByRole("button", { name: "← 一覧" }).click();
-    await page.getByRole("button", { name: "複製" }).first().click();
-    await page.getByText("(コピー)", { exact: false }).click();
+    await page.getByText("前期中間テスト(三年国語)").click();
     await firePrintDone(page);
     await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
 
@@ -95,9 +94,9 @@ test.describe("フィードバックの送信", () => {
 
     await expect(submit).toBeDisabled();
 
-    // 連絡の同意チェックだけでは送れない(中身が無いため)
-    await card.getByRole("checkbox").check();
-    await expect(submit).toBeDisabled();
+    // 未ログインでは連絡の同意チェックは出さず、アカウント作成の案内にする
+    await expect(card.getByRole("checkbox")).toHaveCount(0);
+    await expect(card.getByRole("link", { name: "アカウントを作る" })).toBeVisible();
 
     await card.getByLabel("定期テストや普段の国語の仕事で", { exact: false }).fill("採点後の集計が嫌です");
     await expect(submit).toBeEnabled();
@@ -110,7 +109,8 @@ test.describe("フィードバックの送信", () => {
     expect(sent[0].usage_kind).toBeNull();
     expect(sent[0].minutes_usual).toBeNull();
     expect(sent[0].minutes_now).toBeNull();
-    expect(sent[0].contact_ok).toBe(true);
+    expect(sent[0].contact_ok).toBe(false);
+    expect(sent[0].user_id).toBeNull();
     expect(sent[0].trigger).toBe("manual");
   });
 

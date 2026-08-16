@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { track } from "@vercel/analytics/react";
 import type { TestSummary } from "../model/types";
 import { defaultLayoutConfig } from "../model/types";
-import { localTestStore } from "../model/localTestStore";
-import { bootstrapLibrary, emptyDoc } from "../model/bootstrap";
+import { useTestStore } from "../store/useTestStore";
+import { bootstrapLibrary, emptyDoc, seededSampleId } from "../model/bootstrap";
 import { FeedbackCard } from "../feedback/FeedbackCard";
+import { useSession } from "../auth/session";
+import { AccountMenu } from "./AccountMenu";
+import { useMigrateOnSignIn } from "./useMigrateOnSignIn";
 
 const card = {
   background: "#faf9f6",
@@ -40,28 +43,63 @@ const fmt = (iso: string) => {
 };
 
 export default function LibraryPage() {
-  const store = useMemo(() => localTestStore(), []);
+  const { store, signedIn, ready } = useTestStore();
+  const { status } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
   const [tests, setTests] = useState<TestSummary[] | null>(null);
-  // エディタから「見つからなかった」で戻された場合に一度だけ出す。
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // 未ログインで 2 件目を作ろうとしたときの案内
+  const [limitHit, setLimitHit] = useState(false);
+  // エディタから「見つからなかった」で戻された場合に一度だけ出す。
   const [notFound, setNotFound] = useState(
     () => (location.state as { notFound?: boolean } | null)?.notFound === true,
   );
 
-  const reload = useCallback(() => store.list().then(setTests), [store]);
+  const migratedCount = useMigrateOnSignIn();
+
+  const reload = useCallback(() => {
+    if (!store) return Promise.resolve();
+    return store
+      .list()
+      .then((t) => {
+        setTests(t);
+        setError(null);
+      })
+      .catch(() => setError("一覧を読み込めませんでした。通信状況をご確認ください。"));
+  }, [store]);
 
   useEffect(() => {
-    void bootstrapLibrary(store).then(reload);
-  }, [store, reload]);
+    if (!store) return;
+    // 初期化(サンプルのシード・旧データ移行)はこのブラウザの保存にだけ関係する。
+    const prepare = signedIn ? Promise.resolve() : bootstrapLibrary(store);
+    void prepare.then(reload);
+  }, [store, signedIn, reload]);
+
+  // 引き継ぎが終わったら一覧を読み直す。
+  useEffect(() => {
+    if (migratedCount !== null && migratedCount > 0) void reload();
+  }, [migratedCount, reload]);
 
   // 戻された旨の state は履歴に残さない(再読み込みで再表示されないように)。
   useEffect(() => {
     if (notFound) window.history.replaceState({}, "");
   }, [notFound]);
 
+  // 未ログインで保持できるのは「自分で作ったテスト」1 件まで。初回に用意される
+  // サンプルは数に含めない(含めると初回訪問者が 1 件も作れなくなる)。
+  // 作る操作のときだけ判定し、既にある分は開く・編集・削除ができる。
+  const sampleId = seededSampleId();
+  const ownCount = (tests ?? []).filter((t) => t.id !== sampleId).length;
+  const blockedByLimit = !signedIn && ownCount >= 1;
+
   const onCreate = () => {
+    if (!store) return;
+    if (blockedByLimit) {
+      setLimitHit(true);
+      return;
+    }
     void store.create({ doc: emptyDoc(), config: defaultLayoutConfig() }).then((t) => {
       track("test_created");
       navigate(`/tests/${t.id}`);
@@ -69,11 +107,17 @@ export default function LibraryPage() {
   };
 
   const onDuplicate = (id: string) => {
+    if (!store) return;
+    if (blockedByLimit) {
+      setLimitHit(true);
+      return;
+    }
     track("test_duplicated");
     void store.duplicate(id).then(reload);
   };
 
   const onRemove = (id: string, title: string) => {
+    if (!store) return;
     if (!window.confirm(`「${title}」を削除します。元に戻せません。よろしいですか?`)) return;
     void store.remove(id).then(reload);
   };
@@ -95,6 +139,7 @@ export default function LibraryPage() {
           padding: "10px 16px",
           background: "#faf9f6",
           borderBottom: "1px solid #ddd8cc",
+          flexWrap: "wrap",
         }}
       >
         <div
@@ -119,6 +164,7 @@ export default function LibraryPage() {
         >
           ご意見
         </button>
+        <AccountMenu />
       </div>
 
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "24px 16px 48px" }}>
@@ -148,6 +194,38 @@ export default function LibraryPage() {
           </div>
         )}
 
+        {migratedCount !== null && migratedCount > 0 && (
+          <div
+            style={{
+              ...card,
+              background: "#f0f5ef",
+              borderColor: "#c8dcc4",
+              color: "#3f5f3f",
+              fontSize: 13,
+              padding: "10px 14px",
+              marginBottom: 16,
+            }}
+          >
+            このブラウザにあったテスト{migratedCount}件をアカウントに引き継ぎました。
+          </div>
+        )}
+
+        {error && (
+          <div
+            style={{
+              ...card,
+              background: "#fdf0f0",
+              borderColor: "#e7c2c2",
+              color: "#8a1f1f",
+              fontSize: 13,
+              padding: "10px 14px",
+              marginBottom: 16,
+            }}
+          >
+            {error}
+          </div>
+        )}
+
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
           <h1 style={{ fontSize: 18, margin: 0, fontWeight: 600 }}>テスト一覧</h1>
           <div style={{ flex: 1 }} />
@@ -156,11 +234,54 @@ export default function LibraryPage() {
           </button>
         </div>
 
-        <div style={{ fontSize: 12, color: "#7c7566", marginBottom: 16 }}>
-          テストはこのブラウザに保存されています。別のブラウザや別のPCからは開けません。
+        {limitHit && (
+          <div
+            style={{
+              ...card,
+              background: "#fbf6ea",
+              borderColor: "#e2d3ae",
+              fontSize: 13,
+              padding: "12px 14px",
+              marginBottom: 16,
+              lineHeight: 1.8,
+            }}
+          >
+            ログインなしで保存できるテストは1件までです。
+            アカウントを作ると何件でも保存でき、自宅でも職場でも同じ一覧が開けます。
+            いまこのブラウザにあるテストは、そのまま引き継がれます。
+            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+              <Link to="/signup" style={{ ...primaryBtn, textDecoration: "none", display: "inline-block" }}>
+                アカウントを作る
+              </Link>
+              <Link
+                to="/login"
+                style={{ ...btn, textDecoration: "none", display: "inline-block", padding: "8px 14px" }}
+              >
+                ログイン
+              </Link>
+            </div>
+          </div>
+        )}
+
+        <div style={{ fontSize: 12, color: "#7c7566", marginBottom: 16, lineHeight: 1.8 }}>
+          {signedIn ? (
+            <>
+              テストはアカウントに保存されています。別のPCからログインすると同じ一覧が開けます。
+              共用のパソコンをお使いの場合は、終わったらログアウトしてください。
+            </>
+          ) : (
+            <>
+              テストはこのブラウザに保存されています。別のブラウザや別のPCからは開けません。
+              <br />
+              <Link to="/signup" style={{ color: "#9b1c1c" }}>
+                アカウントを作る
+              </Link>
+              と、自宅でも職場でも同じ解答用紙が開けます。
+            </>
+          )}
         </div>
 
-        {tests === null ? (
+        {tests === null || status === "loading" || !ready ? (
           <div style={{ fontSize: 13, color: "#888" }}>読み込み中…</div>
         ) : tests.length === 0 ? (
           <div style={{ ...card, padding: 24, fontSize: 13, color: "#666" }}>
@@ -211,6 +332,15 @@ export default function LibraryPage() {
             ))}
           </ul>
         )}
+
+        <div style={{ marginTop: 40, fontSize: 12, color: "#8a8578" }}>
+          <Link to="/terms" style={{ color: "#8a8578", marginRight: 14 }}>
+            利用規約
+          </Link>
+          <Link to="/privacy" style={{ color: "#8a8578" }}>
+            プライバシーポリシー
+          </Link>
+        </div>
       </div>
 
       {feedbackOpen && <FeedbackCard trigger="manual" onClose={() => setFeedbackOpen(false)} />}

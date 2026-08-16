@@ -5,6 +5,11 @@ import { Analytics } from '@vercel/analytics/react'
 import './index.css'
 import App from './editor/App.tsx'
 import LibraryPage from './library/LibraryPage'
+import LoginPage from './auth/LoginPage'
+import SignupPage from './auth/SignupPage'
+import ResetPasswordPage from './auth/ResetPasswordPage'
+import LegalPage from './legal/LegalPage'
+import { SessionProvider } from './auth/SessionProvider'
 import { SheetView } from './render/SheetView'
 import { PrintSheet } from './render/PrintSheet'
 import { buildCase01 } from './render/fixture'
@@ -49,11 +54,18 @@ if (fixture === 'case01' && print) {
   root.render(
     <StrictMode>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<LibraryPage />} />
-          <Route path="/tests/:id" element={<App />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <SessionProvider>
+          <Routes>
+            <Route path="/" element={<LibraryPage />} />
+            <Route path="/tests/:id" element={<App />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/terms" element={<LegalPage doc="terms" />} />
+            <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </SessionProvider>
       </BrowserRouter>
       <Analytics />
     </StrictMode>,

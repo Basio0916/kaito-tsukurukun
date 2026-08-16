@@ -22,7 +22,7 @@ type Props = {
   onRunAI: (file: File) => void;
   onBack: () => void;
   onFeedback: () => void;
-  saveFailed: boolean;
+  saveState: "saved" | "saving" | "failed";
   onPrint: () => void;
   zoom: number;
   onZoomStep: (delta: number) => void;
@@ -50,7 +50,7 @@ const ioBtn = {
   cursor: "pointer",
 } as const;
 
-export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onConfig, aiState, onRunAI, onBack, onFeedback, saveFailed, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
+export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onConfig, aiState, onRunAI, onBack, onFeedback, saveState, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
   const pdfRef = useRef<HTMLInputElement>(null);
 
   const onPickPdf = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -197,9 +197,12 @@ export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onCo
       <button style={ioBtn} onClick={onFeedback} title="使いにくかったところを教えてください">
         ご意見
       </button>
-      {saveFailed && (
-        <span style={{ fontSize: 12, color: "#8a1f1f" }}>保存できていません</span>
-      )}
+      <span
+        style={{ fontSize: 12, color: saveState === "failed" ? "#8a1f1f" : "#8a8578", minWidth: 84 }}
+        aria-live="polite"
+      >
+        {saveState === "failed" ? "保存できていません" : saveState === "saving" ? "保存中…" : "保存済み"}
+      </span>
     </div>
   );
 }

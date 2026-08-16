@@ -59,6 +59,24 @@ test("複製すると(コピー)が増え、元は残る", async ({ page }) => {
   await expect(page.getByText(SAMPLE_TITLE, { exact: true })).toHaveCount(1);
 });
 
+test("未ログインでは自分で作れるのは1件まで(初回のサンプルは数に入らない)", async ({ page }) => {
+  await page.goto("/");
+  // サンプルがある状態でも 1 件目は作れる
+  await page.getByRole("button", { name: "新規作成" }).click();
+  await expect(page).toHaveURL(/\/tests\/[^/]+$/);
+
+  await page.getByRole("button", { name: "← 一覧" }).click();
+  // 2 件目はアカウント作成の案内になる
+  await page.getByRole("button", { name: "新規作成" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("保存できるテストは1件まで", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: "アカウントを作る" }).first()).toBeVisible();
+
+  // 複製も同じ扱い
+  await page.getByRole("button", { name: "複製" }).first().click();
+  await expect(page.getByText(`${SAMPLE_TITLE}(コピー)`)).toHaveCount(0);
+});
+
 test("削除は確認を求め、承認すると消えて再読み込みでも復活しない", async ({ page }) => {
   await page.goto("/");
 

@@ -9,8 +9,9 @@ import { layoutSheet } from "../engine/layout";
 import { printScale, PX_PER_MM, DIMS } from "../engine/scale";
 import { importExtraction } from "../model/importExtraction";
 import type { ExtractionResult } from "../model/schema";
-import { localTestStore } from "../model/localTestStore";
+import { useTestStore } from "../store/useTestStore";
 import { emptyDoc } from "../model/bootstrap";
+import { clearDraft, loadDraft, pickNewer, saveDraft } from "../model/draft";
 import { FeedbackCard } from "../feedback/FeedbackCard";
 import type { FeedbackTrigger } from "../feedback/submitFeedback";
 import { hasAskedFeedback, markFeedbackAsked } from "../feedback/askedOnce";
@@ -63,9 +64,10 @@ export default function App() {
   // エディタは 1 件のテスト(/tests/:id)の上で動く。doc と config はそのテストの一部。
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const store = useMemo(() => localTestStore(), []);
+  const { store, ready: storeReady } = useTestStore();
   const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
-  const [saveFailed, setSaveFailed] = useState(false);
+  // 保存の状態。失敗中は下書きを端末に退避し、復帰したら送り直す。
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
   // フィードバックカード。印刷後はこのブラウザで 1 回だけ、常設ボタンは何度でも。
   const [feedback, setFeedback] = useState<FeedbackTrigger | null>(null);
 
@@ -75,19 +77,29 @@ export default function App() {
   const [aiState, setAiState] = useState<"idle" | "running" | "done">("idle");
 
   // 開いているテストを読み込む。存在しなければ管理画面へ戻す。
+  // 前回保存できずに残った下書きの方が新しければ、そちらを採用する。
   useEffect(() => {
+    if (!store) return;
     let cancelled = false;
     setStatus("loading");
-    void store.get(id).then((t) => {
-      if (cancelled) return;
-      if (!t) {
-        setStatus("missing");
-        return;
-      }
-      dispatch({ type: "loadDoc", doc: t.doc });
-      setConfig(t.config);
-      setStatus("ready");
-    });
+    void store
+      .get(id)
+      .then((t) => {
+        if (cancelled) return;
+        if (!t) {
+          setStatus("missing");
+          return;
+        }
+        const picked = pickNewer(t, loadDraft(id));
+        dispatch({ type: "loadDoc", doc: picked.doc });
+        setConfig(picked.config);
+        // 下書きを採ったなら未保存扱いにして、次の保存で送り直す。
+        setSaveState(picked.fromDraft ? "failed" : "saved");
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("missing");
+      });
     return () => {
       cancelled = true;
     };
@@ -141,15 +153,53 @@ export default function App() {
   // doc / config の変更を 500ms デバウンスしてテストへ自動保存する。
   // 読み込みが済むまでは走らせない(プレースホルダで実データを上書きしないため)。
   useEffect(() => {
-    if (status !== "ready") return;
+    if (status !== "ready" || !store) return;
     const t = setTimeout(() => {
+      setSaveState("saving");
       void store
         .save(id, { doc, config })
-        .then(() => setSaveFailed(false))
-        .catch(() => setSaveFailed(true));
+        .then(() => {
+          clearDraft(id);
+          setSaveState("saved");
+        })
+        .catch(() => {
+          // 編集を失わせない。通信が戻ったら再送する。
+          saveDraft(id, { doc, config, updatedAt: new Date().toISOString() });
+          setSaveState("failed");
+        });
     }, 500);
     return () => clearTimeout(t);
   }, [doc, config, status, id, store]);
+
+  // 通信が戻ったら、失敗したままの内容を送り直す。
+  useEffect(() => {
+    if (status !== "ready" || !store) return;
+    const retry = () => {
+      if (saveState !== "failed") return;
+      setSaveState("saving");
+      void store
+        .save(id, { doc, config })
+        .then(() => {
+          clearDraft(id);
+          setSaveState("saved");
+        })
+        .catch(() => setSaveState("failed"));
+    };
+    window.addEventListener("online", retry);
+    const timer = setInterval(retry, 30000);
+    return () => {
+      window.removeEventListener("online", retry);
+      clearInterval(timer);
+    };
+  }, [status, store, id, doc, config, saveState]);
+
+  // 未保存のまま閉じようとしたら警告する。
+  useEffect(() => {
+    if (saveState === "saved") return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [saveState]);
 
   // 印刷/PDF保存時のヘッダ・ファイル名は document.title を使う。印刷中だけ解答用紙の
   // タイトルに差し替え、印刷後に元へ戻す(印刷ボタン・Cmd+P どちらでも効くよう購読方式)。
@@ -239,7 +289,7 @@ export default function App() {
       });
   };
 
-  if (status !== "ready") {
+  if (status !== "ready" || !storeReady) {
     return (
       <div
         style={{
@@ -285,7 +335,7 @@ export default function App() {
           track("feedback_shown", { trigger: "manual" });
           setFeedback("manual");
         }}
-        saveFailed={saveFailed}
+        saveState={saveState}
         onPrint={() => window.print()}
         zoom={zoom}
         onZoomStep={(d) => setZoom((z) => clampZoom(z + d))}

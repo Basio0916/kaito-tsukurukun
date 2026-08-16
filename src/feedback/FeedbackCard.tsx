@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { track } from "@vercel/analytics/react";
+import { useSession } from "../auth/session";
 import {
   NOW_MINUTES_OPTIONS,
   USAGE_OPTIONS,
@@ -80,6 +82,8 @@ function ChipGroup<T extends string>({
 // 印刷直後(after_print)と常設ボタン(manual)から開く共通フォーム。
 // 非ブロッキング: 画面の隅に出るだけで、編集や再印刷を妨げない。
 export function FeedbackCard({ trigger, testId, onClose }: Props) {
+  const { status, userId } = useSession();
+  const signedIn = status === "signedIn";
   const [usageKind, setUsageKind] = useState<UsageKind | "">("");
   const [minutesUsual, setMinutesUsual] = useState<UsualMinutes | "">("");
   const [minutesNow, setMinutesNow] = useState<NowMinutes | "">("");
@@ -99,9 +103,11 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
       minutesNow,
       usability,
       pain,
-      contactOk,
+      // 未ログインでは連絡経路が無いので、同意そのものを送らない
+      contactOk: signedIn && contactOk,
       trigger,
       testId,
+      userId,
     })
       .then(() => {
         track("feedback_submitted", { trigger });
@@ -209,28 +215,38 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
             />
           </div>
 
-          <label
-            style={{
-              display: "flex",
-              alignItems: "start",
-              gap: 7,
-              marginBottom: 10,
-              fontSize: 12,
-              color: "#5f5a4f",
-              lineHeight: 1.6,
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={contactOk}
-              onChange={(e) => setContactOk(e.target.checked)}
-              style={{ marginTop: 2 }}
-            />
-            <span>
-              使い方や普段のお仕事について、メールで2〜3問おたずねしてもよい(アカウントのメールアドレス宛)
-            </span>
-          </label>
+          {signedIn ? (
+            <label
+              style={{
+                display: "flex",
+                alignItems: "start",
+                gap: 7,
+                marginBottom: 10,
+                fontSize: 12,
+                color: "#5f5a4f",
+                lineHeight: 1.6,
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={contactOk}
+                onChange={(e) => setContactOk(e.target.checked)}
+                style={{ marginTop: 2 }}
+              />
+              <span>
+                使い方や普段のお仕事について、メールで2〜3問おたずねしてもよい(アカウントのメールアドレス宛)
+              </span>
+            </label>
+          ) : (
+            // 未ログインでは連絡先が無いので、チェックの代わりに案内を出す
+            <div style={{ ...note, marginBottom: 10 }}>
+              <Link to="/signup" style={{ color: "#9b1c1c" }}>
+                アカウントを作る
+              </Link>
+              と、使い方や普段のお仕事について、メールで少しおたずねすることがあります。
+            </div>
+          )}
 
           <div style={{ ...note, marginBottom: 10 }}>
             送信内容はサービス改善のために保存します。個人情報や生徒の情報は書かないでください。
