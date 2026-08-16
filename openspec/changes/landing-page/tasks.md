@@ -37,5 +37,5 @@
 ## 5. 公開と手順書
 
 - [x] 5.1 `docs/deploy.md` に追記: 本番反映後の URL 確認(`/` `/app` `/tests/x` `/login` `/robots.txt` `/sitemap.xml` `/sample/...`)、X Card Validator / LINE での OGP 確認、Search Console 登録と sitemap 送信・URL 検査、note 記事のツール URL とサンプル配布リンクの差し替え
-- [ ] 5.2 Vercel Preview で 5.1 の URL 確認と OGP 確認を行い、本番反映後にユーザー作業(Search Console / note 差し替え)を依頼する
+- [x] 5.2 Vercel Preview で 5.1 の URL 確認と OGP 確認を行い、本番反映後にユーザー作業(Search Console / note 差し替え)を依頼する
 - [x] 5.3 CLAUDE.md のディレクトリ節に `src/lp/`(LP)と「入口は `/`=LP、`/app`=管理画面」を追記し、`test-library` の記述を更新する
