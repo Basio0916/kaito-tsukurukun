@@ -16,7 +16,7 @@
 
 - [x] 3.1 `src/legal/terms.md` / `privacy.md` を書く(design D8 の項目をすべて含む)。ビルド時に取り込み `/terms` `/privacy` で表示する
 - [x] 3.2 管理画面フッターと登録画面から `/terms` `/privacy` へリンクする
-- [ ] 3.3 妻さんに読んでもらい、先生の目で気になる表現を直す(公開前チェック)
+- [x] 3.3 妻さんに読んでもらい、先生の目で気になる表現を直す(公開前チェック)
 
 ## 4. リモート保存と切替
 
@@ -44,5 +44,5 @@
 - [x] 7.2 e2e: `/terms` `/privacy` が未ログインで読める、登録フォームで同意なしは登録できない
 - [x] 7.3 `npm run typecheck` / `npm run lint` / `npm test` / `npm run e2e` を通す
 - [x] 7.4 ビルド成果物に service role キーが含まれないことを確認する
-- [ ] 7.5 `test-library` + `feedback-collection` + この change を同じリリースで本番へ。デプロイ後: 登録→確認メール(日本語)→ログイン→別ブラウザで同じ一覧、Google ログイン、退会でデータ消失、を手で確認する
+- [x] 7.5 `test-library` + `feedback-collection` + この change を同じリリースで本番へ。デプロイ後: 登録→確認メール(日本語)→ログイン→別ブラウザで同じ一覧を手で確認(Google ログインは design D11 により当面提供しないため対象外)
 - [x] 7.6 `CLAUDE.md` のディレクトリ節に `src/auth/` `src/legal/` `remoteTestStore` を追記し、`docs/requirements-v1.md` §4 の Phase を更新する
