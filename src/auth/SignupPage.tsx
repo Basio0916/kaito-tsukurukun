@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { getSupabase } from "../lib/supabase";
 import { AuthShell, ErrorNote, InfoNote, authField, authLabel, primaryButton } from "./AuthShell";
-import { GoogleButton } from "./GoogleButton";
+import { GoogleButton, SHOW_GOOGLE_SIGN_IN } from "./GoogleButton";
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");
@@ -143,10 +143,14 @@ export default function SignupPage() {
         </button>
       </form>
 
-      <div style={{ margin: "14px 0", textAlign: "center", fontSize: 12, color: "#8a8578" }}>
-        または
-      </div>
-      <GoogleButton label="Googleで登録・ログイン" />
+      {SHOW_GOOGLE_SIGN_IN && (
+        <>
+          <div style={{ margin: "14px 0", textAlign: "center", fontSize: 12, color: "#8a8578" }}>
+            または
+          </div>
+          <GoogleButton label="Googleで登録・ログイン" />
+        </>
+      )}
 
       <div style={{ marginTop: 16, fontSize: 13 }}>
         <Link to="/login" style={{ color: "#9b1c1c" }}>

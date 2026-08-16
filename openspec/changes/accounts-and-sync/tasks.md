@@ -8,7 +8,7 @@
 
 - [x] 2.1 `src/auth/session.ts`: Supabase のセッション購読を React コンテキストにし、`useSession()` を提供する
 - [x] 2.2 `src/auth/` に画面を作る: `/signup`(メール・パスワード・同意チェック・Google)、`/login`(メール・パスワード・Google・「パスワードを忘れた」)、`/reset-password`(メール送信と新パスワード設定)。エラー文言はメールの存在有無を明かさない
-- [x] 2.3 Google 接続失敗時に「メールとパスワードでのログインをお試しください」を出す(design D10)
+- [x] 2.3 Google 接続失敗時に「メールとパスワードでのログインをお試しください」を出す(design D10)。ただし同意画面にアプリ名が出せないため、当面 UI には表示しない(design D11)
 - [x] 2.4 `api/account-delete.ts`: JWT を検証し本人の `auth.users` を削除する。クライアント側は件数を示す確認ダイアログの後に呼び、成功したらログアウトして管理画面へ(design D7)
 - [x] 2.5 同意日時をユーザーメタデータに記録する(登録時に `terms_accepted_at`)
 

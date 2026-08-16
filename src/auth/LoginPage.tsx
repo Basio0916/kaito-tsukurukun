@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getSupabase } from "../lib/supabase";
 import { AuthShell, ErrorNote, authField, authLabel, primaryButton } from "./AuthShell";
-import { GoogleButton } from "./GoogleButton";
+import { GoogleButton, SHOW_GOOGLE_SIGN_IN } from "./GoogleButton";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -77,10 +77,14 @@ export default function LoginPage() {
         </button>
       </form>
 
-      <div style={{ margin: "14px 0", textAlign: "center", fontSize: 12, color: "#8a8578" }}>
-        または
-      </div>
-      <GoogleButton label="Googleでログイン" />
+      {SHOW_GOOGLE_SIGN_IN && (
+        <>
+          <div style={{ margin: "14px 0", textAlign: "center", fontSize: 12, color: "#8a8578" }}>
+            または
+          </div>
+          <GoogleButton label="Googleでログイン" />
+        </>
+      )}
 
       <div style={{ marginTop: 16, fontSize: 13, lineHeight: 2 }}>
         <Link to="/reset-password" style={{ color: "#9b1c1c" }}>

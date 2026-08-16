@@ -134,10 +134,12 @@ Supabase ダッシュボードの **Authentication** で設定する。
 
 1. **Providers → Email**: 有効。**Confirm email(メール確認)をオン**にする
    (打ち間違いで再設定できなくなるのを防ぐ)。
-2. **Providers → Google**: 有効にし、Google Cloud で発行した OAuth クライアントの
-   **クライアントID / シークレット**を登録する。Google 側の「承認済みリダイレクト URI」には
-   Supabase が表示するコールバック URL(`https://<project>.supabase.co/auth/v1/callback`)を入れる。
-   これらの値は Vercel ではなく Supabase 側に置く。
+2. **Providers → Google**: **当面は設定不要**。同意画面に `<ref>.supabase.co` が表示されて
+   しまい、先生から見て出所の分からないサイトに見えるため、UI から外している
+   (`src/auth/GoogleButton.tsx` の `SHOW_GOOGLE_SIGN_IN`)。
+   再開するには Supabase の**カスタムドメイン(有料)**で認証を `auth.kaito-tsukurukun.com` に
+   移し、Google Cloud の OAuth クライアントのリダイレクト URI もそちらへ変更する。
+   そのうえで `SHOW_GOOGLE_SIGN_IN` を `true` に戻す。
 3. **URL Configuration**: Site URL に本番URL、Redirect URLs に本番・プレビュー・
    `http://localhost:5173` を追加する。
 4. **カスタム SMTP(公開前に必須)**: Supabase の内蔵メールは 1 時間に数通の上限があり、
@@ -278,7 +280,6 @@ Supabase 無料プランは一定期間アクセスが無いとプロジェク�
       「N件をアカウントに引き継ぎました」が出る。
 - [ ] **別のブラウザ**で同じアカウントにログインすると同じ一覧が開ける。
 - [ ] ログアウトすると一覧が空になる(このブラウザにデータが残らない)。
-- [ ] Googleログインができる。
 - [ ] 未ログインで2件目を作ろうとすると、アカウント作成の案内が出る
       (初回のサンプルは件数に含めない)。
 - [ ] `/terms` `/privacy` が未ログインで読める。

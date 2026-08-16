@@ -83,6 +83,18 @@ test.describe("規約とポリシー", () => {
   });
 });
 
+test.describe("ログイン手段", () => {
+  test("Google ログインは表示しない(同意画面にアプリ名を出せないため)", async ({ page }) => {
+    await page.goto("/login");
+    await expect(page.getByRole("button", { name: "ログイン", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Google", exact: false })).toHaveCount(0);
+
+    await page.goto("/signup");
+    await expect(page.getByRole("button", { name: "同意して登録する" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Google", exact: false })).toHaveCount(0);
+  });
+});
+
 test.describe("登録フォーム", () => {
   test("同意しなければ登録できない", async ({ page }) => {
     await page.goto("/signup");
