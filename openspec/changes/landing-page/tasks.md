@@ -13,7 +13,7 @@
 - [x] 2.2 `eval/smoke/サンプル問題用紙.pdf` を `public/sample/kaito-tsukurukun-sample.pdf` にコピーし、同一バイトであることを `SAMPLE_PDF_SHA256` と照合するテスト(vitest)を追加する。`sampleTrial.ts` のコメントに「差し替え時は `public/sample/` も更新」を追記
 - [x] 2.3 X 動画を `public/media/demo.mp4` に置き、先頭フレームから `public/media/demo-poster.jpg` を作る
 - [x] 2.4 `scripts/make-lp-assets.mjs` を書く: サンプル 1 ページ目 PNG(`public/lp/sample-input.png`)・シードされるサンプルを描画した完成紙面 PNG(`public/lp/sample-output.png`)を生成する。学校名・生徒情報・教科書本文が写らないことを目視確認する
-- [ ] 2.5 OG 画像 `public/og.png`(1200×630)はユーザーが Codex で作成して配置する(この change の実装では作らない)。届くまでメタ情報は `/og.png` を指したままにし、本番反映前に存在を確認する
+- [x] 2.5 OG 画像 `public/og.png`(1200×630)はユーザーが Codex で作成して配置する(この change の実装では作らない)。届くまでメタ情報は `/og.png` を指したままにし、本番反映前に存在を確認する
 
 ## 3. LP 本体
 
