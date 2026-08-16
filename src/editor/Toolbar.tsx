@@ -1,7 +1,6 @@
 import { useRef } from "react";
-import type { EditorDoc, LayoutConfig } from "../model/types";
+import type { LayoutConfig } from "../model/types";
 import { PAPERS } from "../model/types";
-import { exportJson, parseImported } from "../model/persist";
 
 const lbl = { fontSize: 12, color: "#666" };
 const selStyle = {
@@ -21,8 +20,8 @@ type Props = {
   onConfig: (patch: Partial<LayoutConfig>) => void;
   aiState: "idle" | "running" | "done";
   onRunAI: (file: File) => void;
-  doc: EditorDoc;
-  onLoadDoc: (doc: EditorDoc) => void;
+  onBack: () => void;
+  saveFailed: boolean;
   onPrint: () => void;
   zoom: number;
   onZoomStep: (delta: number) => void;
@@ -50,34 +49,13 @@ const ioBtn = {
   cursor: "pointer",
 } as const;
 
-export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onConfig, aiState, onRunAI, doc, onLoadDoc, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
-  const fileRef = useRef<HTMLInputElement>(null);
+export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onConfig, aiState, onRunAI, onBack, saveFailed, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
   const pdfRef = useRef<HTMLInputElement>(null);
 
   const onPickPdf = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // 同一ファイルの再選択を可能にする
     if (file) onRunAI(file);
-  };
-
-  const onExport = () => {
-    const blob = new Blob([exportJson(doc)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `kaito-tsukurukun-${doc.title}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const onImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    file
-      .text()
-      .then((text) => onLoadDoc(parseImported(text)))
-      .catch(() => alert("読み込みに失敗しました。対応していない形式です。"));
   };
 
   return (
@@ -92,6 +70,9 @@ export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onCo
         flexWrap: "wrap",
       }}
     >
+      <button style={ioBtn} onClick={onBack}>
+        ← 一覧
+      </button>
       <div
         style={{
           fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
@@ -205,19 +186,6 @@ export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onCo
         onChange={onPickPdf}
         style={{ display: "none" }}
       />
-      <button style={ioBtn} onClick={onExport}>
-        保存
-      </button>
-      <button style={ioBtn} onClick={() => fileRef.current?.click()}>
-        読み込み
-      </button>
-      <input
-        ref={fileRef}
-        type="file"
-        accept="application/json,.json"
-        onChange={onImport}
-        style={{ display: "none" }}
-      />
       <button
         style={ioBtn}
         onClick={onPrint}
@@ -225,6 +193,9 @@ export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onCo
       >
         印刷
       </button>
+      {saveFailed && (
+        <span style={{ fontSize: 12, color: "#8a1f1f" }}>保存できていません</span>
+      )}
     </div>
   );
 }

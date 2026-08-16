@@ -32,6 +32,28 @@ export interface LayoutConfig {
   rubricCategories: string[];      // 既定 ["知・技", "思・表"]
 }
 export const PAPERS = { A4: { w: 297, h: 210 }, B4: { w: 364, h: 257 }, A3: { w: 420, h: 297 } } as const;
+export const defaultLayoutConfig = (): LayoutConfig => ({
+  paperSize: "B4",
+  cellSizeMm: 10,
+  showRubricBoxes: true,
+  rubricCategories: ["知・技", "思・表"],
+});
+
+// 保存単位「テスト」。設問ツリー(doc)と紙面設定(config)を一体で持つ。
+// 一覧に出すタイトル・学年は doc から導出する(二重管理しない)。
+export interface SavedTest {
+  id: string;
+  doc: EditorDoc;
+  config: LayoutConfig;
+  createdAt: string; // ISO8601
+  updatedAt: string; // ISO8601
+}
+export interface TestSummary {
+  id: string;
+  title: string;
+  gradeLabel: string;
+  updatedAt: string;
+}
 export const defaultBlock = (): Block => ({
   type: "cells", n: 10, prefix: "", suffix: "", count: 1,
   kanten: "thinking", low: false, reviewed: false,

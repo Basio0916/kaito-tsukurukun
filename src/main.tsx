@@ -1,8 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Analytics } from '@vercel/analytics/react'
 import './index.css'
 import App from './editor/App.tsx'
+import LibraryPage from './library/LibraryPage'
 import { SheetView } from './render/SheetView'
 import { PrintSheet } from './render/PrintSheet'
 import { buildCase01 } from './render/fixture'
@@ -43,9 +45,16 @@ if (fixture === 'case01' && print) {
 } else {
   // Vercel Web Analytics は通常ルートのみ(e2e用の fixture/print ルートには計測を混ぜない)。
   // 本番(Vercel)以外では計測エンドポイントが無いため実質no-op。
+  // 入口はテスト管理画面(/)。エディタは個別のテスト(/tests/:id)で開く。
   root.render(
     <StrictMode>
-      <App />
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<LibraryPage />} />
+          <Route path="/tests/:id" element={<App />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
       <Analytics />
     </StrictMode>,
   )

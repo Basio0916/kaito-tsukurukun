@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { track } from "@vercel/analytics/react";
-import type { EditorDoc, LayoutConfig } from "../model/types";
-import { PAPERS } from "../model/types";
+import type { LayoutConfig } from "../model/types";
+import { PAPERS, defaultLayoutConfig } from "../model/types";
 import { docReducer } from "./reducer";
-import { findQ, newId } from "../model/tree";
+import { findQ } from "../model/tree";
 import { layoutSheet } from "../engine/layout";
 import { printScale, PX_PER_MM, DIMS } from "../engine/scale";
 import { importExtraction } from "../model/importExtraction";
 import type { ExtractionResult } from "../model/schema";
-import { loadLocal, saveLocal } from "../model/persist";
+import { localTestStore } from "../model/localTestStore";
+import { emptyDoc } from "../model/bootstrap";
 import { SheetView } from "../render/SheetView";
 import { PrintSheet } from "../render/PrintSheet";
 import { Toolbar } from "./Toolbar";
@@ -33,11 +35,11 @@ const OPT_IN_CONFIRM =
     ? "選択したPDFをAI解析のため外部(Google Gemini API)に送信します。\n" +
       "PDFは解析のみに使用され、このサービスのサーバーに保存されることはありません。" +
       "AIの学習に利用されることもありません(API提供元のログも最大55日で自動削除されます)。\n" +
-      "現在の編集内容は置き換えられます。よろしいですか?"
+      "いま開いているテストの現在の内容は置き換わります。よろしいですか?"
     : "選択したPDFをAI解析のため外部(Anthropic API)に送信します。\n" +
       "PDFは解析のみに使用され、このサービスのサーバーに保存されることはありません。" +
       "AIの学習に利用されることもありません(API提供元でも受信から30日以内に自動削除されます)。\n" +
-      "現在の編集内容は置き換えられます。よろしいですか?";
+      "いま開いているテストの現在の内容は置き換わります。よろしいですか?";
 
 // File を data:プレフィックスなしの base64 に変換する。
 const toBase64 = (file: File): Promise<string> =>
@@ -54,55 +56,41 @@ const toBase64 = (file: File): Promise<string> =>
 // 表示ズームのクランプ(0.5〜2.0、0.1刻み)。ズームのロジックは App に集約する。
 const clampZoom = (z: number) => Math.min(2, Math.max(0.5, Math.round(z * 10) / 10));
 
-// mock の INITIAL 相当。schema-v0.3 準拠の Block を作る。
-const initialDoc = (): EditorDoc => ({
-  version: 1,
-  title: "前期中間テスト(三年国語)",
-  gradeLabel: "三年",
-  sections: [
-    {
-      id: newId(),
-      label: "一",
-      questions: [
-        {
-          id: newId(),
-          label: "問一",
-          children: [
-            {
-              id: newId(),
-              label: "①",
-              children: [],
-              block: { type: "box", n: 4, prefix: "", suffix: "", count: 1, kanten: "knowledge", low: false, reviewed: false },
-            },
-            {
-              id: newId(),
-              label: "②",
-              children: [],
-              block: { type: "box", n: 4, prefix: "", suffix: "", count: 1, kanten: "knowledge", low: false, reviewed: false },
-            },
-          ],
-        },
-        {
-          id: newId(),
-          label: "問二",
-          children: [],
-          block: { type: "choice", n: 0, prefix: "", suffix: "", count: 1, kanten: "knowledge", low: false, reviewed: false },
-        },
-      ],
-    },
-  ],
-});
-
 export default function App() {
-  const [doc, dispatch] = useReducer(docReducer, undefined, () => loadLocal() ?? initialDoc());
+  // エディタは 1 件のテスト(/tests/:id)の上で動く。doc と config はそのテストの一部。
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const store = useMemo(() => localTestStore(), []);
+  const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  const [doc, dispatch] = useReducer(docReducer, undefined, emptyDoc);
   const [sel, setSel] = useState<string | null>(null);
-  const [config, setConfig] = useState<LayoutConfig>({
-    paperSize: "B4",
-    cellSizeMm: 10,
-    showRubricBoxes: true,
-    rubricCategories: ["知・技", "思・表"],
-  });
+  const [config, setConfig] = useState<LayoutConfig>(defaultLayoutConfig);
   const [aiState, setAiState] = useState<"idle" | "running" | "done">("idle");
+
+  // 開いているテストを読み込む。存在しなければ管理画面へ戻す。
+  useEffect(() => {
+    let cancelled = false;
+    setStatus("loading");
+    void store.get(id).then((t) => {
+      if (cancelled) return;
+      if (!t) {
+        setStatus("missing");
+        return;
+      }
+      dispatch({ type: "loadDoc", doc: t.doc });
+      setConfig(t.config);
+      setStatus("ready");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, store]);
+
+  useEffect(() => {
+    if (status === "missing") navigate("/", { replace: true, state: { notFound: true } });
+  }, [status, navigate]);
   // 既定ズームは 0.5(A3 ≈ 420mm × 3.78px/mm × 0.5 ≈ 794px)で中央ペインに全紙が
   // 余裕を持って収まる。zoom=1.0 は実寸(96px/inch のリファレンスディスプレイ)。
   const [zoom, setZoom] = useState(0.5);
@@ -145,11 +133,18 @@ export default function App() {
 
   const setConfigPatch = (patch: Partial<LayoutConfig>) => setConfig((c) => ({ ...c, ...patch }));
 
-  // doc 変更を 500ms デバウンスして localStorage に自動保存する。
+  // doc / config の変更を 500ms デバウンスしてテストへ自動保存する。
+  // 読み込みが済むまでは走らせない(プレースホルダで実データを上書きしないため)。
   useEffect(() => {
-    const t = setTimeout(() => saveLocal(doc), 500);
+    if (status !== "ready") return;
+    const t = setTimeout(() => {
+      void store
+        .save(id, { doc, config })
+        .then(() => setSaveFailed(false))
+        .catch(() => setSaveFailed(true));
+    }, 500);
     return () => clearTimeout(t);
-  }, [doc]);
+  }, [doc, config, status, id, store]);
 
   // 印刷/PDF保存時のヘッダ・ファイル名は document.title を使う。印刷中だけ解答用紙の
   // タイトルに差し替え、印刷後に元へ戻す(印刷ボタン・Cmd+P どちらでも効くよう購読方式)。
@@ -232,6 +227,25 @@ export default function App() {
       });
   };
 
+  if (status !== "ready") {
+    return (
+      <div
+        style={{
+          height: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#efede7",
+          color: "#8a8578",
+          fontFamily: "'Hiragino Sans','Yu Gothic',sans-serif",
+          fontSize: 13,
+        }}
+      >
+        読み込み中…
+      </div>
+    );
+  }
+
   return (
     <>
     <div
@@ -254,8 +268,8 @@ export default function App() {
         onConfig={setConfigPatch}
         aiState={aiState}
         onRunAI={runAI}
-        doc={doc}
-        onLoadDoc={(d) => dispatch({ type: "loadDoc", doc: d })}
+        onBack={() => navigate("/")}
+        saveFailed={saveFailed}
         onPrint={() => window.print()}
         zoom={zoom}
         onZoomStep={(d) => setZoom((z) => clampZoom(z + d))}

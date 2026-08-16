@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { E2E_TEST_ID, seedEditorTest } from "./fixtures";
 
 // 決定的・キー不要のエディタ統合検証。/api/extract を page.route でインターセプトし
 // eval/case01/extraction.json を { extraction: ... } に包んで返す。ルート登録は goto より
@@ -24,7 +25,8 @@ test("PDFアップロード→自動入力: confirm承認で抽出結果がエ�
   // confirm を承認する
   page.on("dialog", (d) => d.accept());
 
-  await page.goto("/");
+  await seedEditorTest(page);
+  await page.goto(`/tests/${E2E_TEST_ID}`);
 
   const chooserPromise = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "PDFから自動作成" }).click();
@@ -61,14 +63,15 @@ test("キャンセル経路: confirm拒否ではリクエストが飛ばない",
   // confirm を拒否する
   page.on("dialog", (d) => d.dismiss());
 
-  await page.goto("/");
+  await seedEditorTest(page);
+  await page.goto(`/tests/${E2E_TEST_ID}`);
 
   const chooserPromise = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "PDFから自動作成" }).click();
   const chooser = await chooserPromise;
   await chooser.setFiles(dummyPdf);
 
-  // confirm 拒否のため送信されず、抽出結果は反映されない(初期docの大問一のみ)
+  // confirm 拒否のため送信されず、抽出結果は反映されない(投入した空テストのまま)
   await expect(page.getByText("大問六", { exact: false })).toHaveCount(0);
   // 少し待ってもリクエストは飛ばない
   await page.waitForTimeout(300);
