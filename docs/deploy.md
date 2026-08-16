@@ -152,14 +152,45 @@ Supabase ダッシュボードの **Authentication** で設定する。
    supabase db push
    ```
 
+### 5.4 独自ドメイン(kaito-tsukurukun.com)
+
+メール到達率のために独自ドメインで送る。ドメインは製品名にしてあるので、将来
+「○○つくるくん」を出すときは別ドメインを取り直す(今秋のメール到達を優先した判断)。
+
+DNS はレジストラでも Cloudflare でもよいが、**Vercel に向けるレコードはプロキシを通さない**
+(Cloudflare のオレンジ雲をオフ)。必要なレコードは 2 系統。
+
+| 用途 | レコード | 備考 |
+| --- | --- | --- |
+| サイト | Vercel が指示する A / CNAME | Vercel の **Settings → Domains** で追加すると表示される |
+| メール | Resend が指示する MX / TXT(SPF・DKIM) | Resend の **Domains** 画面からコピーする |
+
+加えて DMARC を入れておく(到達率の判断材料になる)。
+
+```
+_dmarc.kaito-tsukurukun.com  TXT  "v=DMARC1; p=none; rua=mailto:<自分のアドレス>"
+```
+
+**ドメインを当てたら、次の 5 か所を新しい URL に更新する**(どれか 1 つ漏れると、
+ログインだけが静かに壊れる)。
+
+- [ ] Vercel: **Settings → Domains** に `kaito-tsukurukun.com` を追加(apex を正とする)
+- [ ] Supabase: **Authentication → URL Configuration → Site URL** を `https://kaito-tsukurukun.com` に
+- [ ] Supabase: 同画面の **Redirect URLs** に `https://kaito-tsukurukun.com/**` を追加
+      (`https://*.vercel.app/**` と `http://localhost:5173/**` は残す)
+- [ ] Google Cloud: OAuth 同意画面の**ホームページ / プライバシーポリシー / 利用規約**の URL を
+      新ドメインに変更(`/privacy` `/terms`)。**リダイレクト URI は Supabase のままで変更不要**
+- [ ] Resend / Supabase SMTP: 差出人を `noreply@kaito-tsukurukun.com` に
+
 ### 5.5 メール送信(Resend)
 
 登録の確認とパスワード再設定はメールに依存する。届かないと、その先生は自分のデータから
 締め出される。**独自ドメインで送る**こと(ドメイン認証なしの送信は迷惑メールに入りやすく、
 しかも送信側からは成功に見える)。
 
-1. **ドメインを用意する**(お名前.com / Cloudflare Registrar 等)。
-2. [resend.com](https://resend.com) に登録 → **Domains → Add Domain** でドメインを追加。
+1. **ドメインを用意する**(5.4 参照。`kaito-tsukurukun.com`)。
+2. [resend.com](https://resend.com) に登録 → **Domains → Add Domain** で `kaito-tsukurukun.com` を追加。
+   リージョンを選べる場合は日本に近いもの(Tokyo)にする。
 3. 表示された **DNS レコード(MX / TXT: SPF・DKIM)** をドメインの DNS に登録し、
    Verified になるまで待つ(数分〜数十分)。DMARC も併せて入れておくと到達率が上がる。
 4. **API Keys** で送信用のキーを発行する(Sending access のみで足りる)。
@@ -171,7 +202,7 @@ Supabase ダッシュボードの **Authentication** で設定する。
    | Port | `465` |
    | Username | `resend` |
    | Password | Resend の API キー |
-   | Sender email | `noreply@<自分のドメイン>` |
+   | Sender email | `noreply@kaito-tsukurukun.com` |
    | Sender name | `解答用紙つくるくん` |
 
 6. 同じ画面の **Rate limits** で 1 時間あたりの送信上限を引き上げる(既定は低い)。
