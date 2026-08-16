@@ -16,6 +16,7 @@ dist-ssr
 
 # Env (キーは環境変数。.env.example のみ追跡)
 .env*
+!.env.e2e
 !.env.example
 
 # Test / e2e artifacts
