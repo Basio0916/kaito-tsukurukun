@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { track } from "@vercel/analytics/react";
 import type { TestSummary } from "../model/types";
 import { defaultLayoutConfig } from "../model/types";
 import { localTestStore } from "../model/localTestStore";
 import { bootstrapLibrary, emptyDoc } from "../model/bootstrap";
+import { FeedbackCard } from "../feedback/FeedbackCard";
 
 const card = {
   background: "#faf9f6",
@@ -43,6 +45,7 @@ export default function LibraryPage() {
   const location = useLocation();
   const [tests, setTests] = useState<TestSummary[] | null>(null);
   // エディタから「見つからなかった」で戻された場合に一度だけ出す。
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [notFound, setNotFound] = useState(
     () => (location.state as { notFound?: boolean } | null)?.notFound === true,
   );
@@ -59,10 +62,14 @@ export default function LibraryPage() {
   }, [notFound]);
 
   const onCreate = () => {
-    void store.create({ doc: emptyDoc(), config: defaultLayoutConfig() }).then((t) => navigate(`/tests/${t.id}`));
+    void store.create({ doc: emptyDoc(), config: defaultLayoutConfig() }).then((t) => {
+      track("test_created");
+      navigate(`/tests/${t.id}`);
+    });
   };
 
   const onDuplicate = (id: string) => {
+    track("test_duplicated");
     void store.duplicate(id).then(reload);
   };
 
@@ -101,6 +108,17 @@ export default function LibraryPage() {
           解答用紙つくるくん
         </div>
         <div style={{ fontSize: 12, color: "#888" }}>中学国語の縦書き解答用紙をかんたん作成</div>
+        <div style={{ flex: 1 }} />
+        <button
+          style={btn}
+          onClick={() => {
+            track("feedback_shown", { trigger: "manual" });
+            setFeedbackOpen(true);
+          }}
+          title="使いにくかったところを教えてください"
+        >
+          ご意見
+        </button>
       </div>
 
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "24px 16px 48px" }}>
@@ -156,7 +174,10 @@ export default function LibraryPage() {
                 style={{ ...card, display: "flex", alignItems: "center", gap: 12, padding: "12px 14px" }}
               >
                 <button
-                  onClick={() => navigate(`/tests/${t.id}`)}
+                  onClick={() => {
+                    track("test_reopened");
+                    navigate(`/tests/${t.id}`);
+                  }}
                   style={{
                     flex: 1,
                     minWidth: 0,
@@ -191,6 +212,8 @@ export default function LibraryPage() {
           </ul>
         )}
       </div>
+
+      {feedbackOpen && <FeedbackCard trigger="manual" onClose={() => setFeedbackOpen(false)} />}
     </div>
   );
 }

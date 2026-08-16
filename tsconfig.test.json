@@ -4,5 +4,7 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
     "types": ["vitest", "node"]
   },
-  "include": ["tests", "e2e", "api", "vite.config.ts"]
+  // src/vite-env.d.ts: テストが src を辿るため、define のグローバル定数(__APP_VERSION__ 等)と
+  // vite/client(import.meta.env)の宣言を型解決に含める。
+  "include": ["tests", "e2e", "api", "vite.config.ts", "src/vite-env.d.ts"]
 }

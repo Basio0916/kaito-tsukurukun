@@ -89,15 +89,23 @@ export function createLocalTestStore(opts?: {
         config: patch.config,
         createdAt: prev?.createdAt ?? now(),
         updatedAt: now(),
+        // 編集の保存でフィードバックの記録を落とさない
+        ...(prev?.feedbackAskedAt ? { feedbackAskedAt: prev.feedbackAskedAt } : {}),
       });
     },
     async duplicate(id) {
       const src = await get(id);
       if (!src) throw new Error("テストが見つかりません");
+      // feedbackAskedAt は引き継がない(複製先では改めて 1 回聞く)
       return create({
         doc: { ...src.doc, title: `${src.doc.title}(コピー)` },
         config: { ...src.config },
       });
+    },
+    async markFeedbackAsked(id, at) {
+      const prev = await get(id);
+      if (!prev) return;
+      write({ ...prev, feedbackAskedAt: at });
     },
     async remove(id) {
       storage.removeItem(keyOf(id));

@@ -11,6 +11,8 @@ import { importExtraction } from "../model/importExtraction";
 import type { ExtractionResult } from "../model/schema";
 import { localTestStore } from "../model/localTestStore";
 import { emptyDoc } from "../model/bootstrap";
+import { FeedbackCard } from "../feedback/FeedbackCard";
+import type { FeedbackTrigger } from "../feedback/submitFeedback";
 import { SheetView } from "../render/SheetView";
 import { PrintSheet } from "../render/PrintSheet";
 import { Toolbar } from "./Toolbar";
@@ -63,6 +65,9 @@ export default function App() {
   const store = useMemo(() => localTestStore(), []);
   const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
   const [saveFailed, setSaveFailed] = useState(false);
+  // フィードバックカード。印刷後は 1 テスト 1 回だけ、常設ボタンは何度でも。
+  const [feedback, setFeedback] = useState<FeedbackTrigger | null>(null);
+  const feedbackAsked = useRef(false);
 
   const [doc, dispatch] = useReducer(docReducer, undefined, emptyDoc);
   const [sel, setSel] = useState<string | null>(null);
@@ -81,6 +86,7 @@ export default function App() {
       }
       dispatch({ type: "loadDoc", doc: t.doc });
       setConfig(t.config);
+      feedbackAsked.current = !!t.feedbackAskedAt;
       setStatus("ready");
     });
     return () => {
@@ -159,6 +165,14 @@ export default function App() {
     };
     const onAfter = () => {
       document.title = original;
+      // 印刷ダイアログが閉じた=作業の区切り。まだ聞いていないテストなら 1 回だけ聞く。
+      // 表示した時点で記録する(送信でも閉じるでも再表示しない)。
+      // 読み込み中はカードを描画しないので、記録だけ進めない(聞かずに聞いた扱いを防ぐ)。
+      if (status !== "ready" || feedbackAsked.current) return;
+      feedbackAsked.current = true;
+      void store.markFeedbackAsked(id, new Date().toISOString());
+      track("feedback_shown", { trigger: "after_print" });
+      setFeedback("after_print");
     };
     window.addEventListener("beforeprint", onBefore);
     window.addEventListener("afterprint", onAfter);
@@ -166,7 +180,7 @@ export default function App() {
       window.removeEventListener("beforeprint", onBefore);
       window.removeEventListener("afterprint", onAfter);
     };
-  }, [doc.title]);
+  }, [doc.title, id, store, status]);
 
   // ブロック追加後、新規ブロックを自動選択する(mock: addBlock 後の setSel(nq.id))。
   // reducer が id を生成するため、追加対象 section を控えて反映後に末尾を選ぶ。
@@ -269,6 +283,10 @@ export default function App() {
         aiState={aiState}
         onRunAI={runAI}
         onBack={() => navigate("/")}
+        onFeedback={() => {
+          track("feedback_shown", { trigger: "manual" });
+          setFeedback("manual");
+        }}
         saveFailed={saveFailed}
         onPrint={() => window.print()}
         zoom={zoom}
@@ -362,6 +380,9 @@ export default function App() {
         />
       </div>
     </div>
+    {feedback && (
+      <FeedbackCard trigger={feedback} testId={id} onClose={() => setFeedback(null)} />
+    )}
     <PrintSheet doc={doc} config={config} />
     </>
   );

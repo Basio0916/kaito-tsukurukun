@@ -4,6 +4,12 @@
       "maxDuration": 300
     }
   },
+  "crons": [
+    {
+      "path": "/api/health",
+      "schedule": "0 3 * * 1"
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/).*)",

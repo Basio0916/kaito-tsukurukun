@@ -63,10 +63,13 @@ export default defineConfig(({ mode }) => {
   // ビルドと関数の両方に同時反映されるので、表示と実挙動が食い違わない。
   const fileEnv = loadEnv(mode, process.cwd(), '')
   const provider = process.env.EXTRACT_PROVIDER ?? fileEnv.EXTRACT_PROVIDER ?? 'anthropic'
+  // フィードバックに添えるアプリのバージョン。Vercel はビルド時にコミットSHAを渡す。
+  const appVersion = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev'
   return {
     plugins: [react(), devExtractApi()],
     define: {
       __EXTRACT_PROVIDER__: JSON.stringify(provider),
+      __APP_VERSION__: JSON.stringify(appVersion),
     },
     // e2e/ は Playwright 専用(npm run e2e)。vitest の対象から除外する
     test: {

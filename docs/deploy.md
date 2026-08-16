@@ -95,11 +95,55 @@ Vercel プロジェクトの **Settings → Environment Variables** で登録す
 
 ---
 
+## ④.5 Supabase(フィードバック保存)の準備
+
+フィードバックは Slack ではなく DB に貯める(無料プランのSlackは履歴が消えるため)。
+
+### 1. プロジェクト作成
+
+1. [supabase.com](https://supabase.com) で新規プロジェクトを作る(リージョンは Tokyo(ap-northeast-1))。
+2. データベースのパスワードは控えておく(以後は使わないが再発行が面倒)。
+
+### 2. スキーマ適用
+
+Supabase ダッシュボードの **SQL Editor** に `supabase/migrations/0001_feedback.sql` の内容を
+貼って実行する。作られるもの:
+
+- `feedback` テーブル(自由記述2欄 + 任意の連絡先 + 経路 + 送信元テスト)
+- RLS: **insert だけ**を anon / authenticated に許可。select のポリシーは作らない
+  = anon キーでは誰も読めない。読むのはダッシュボード(service role)から。
+- 長さ制限と「全欄空は不可」を CHECK 制約で担保する。
+
+### 3. 環境変数の登録
+
+**Settings → API** の値を Vercel の **Settings → Environment Variables** に入れる。
+
+| Key | Value | 対象環境 | クライアントへの露出 |
+| --- | --- | --- | --- |
+| `VITE_SUPABASE_URL` | Project URL | Production / Preview | **する**(公開前提) |
+| `VITE_SUPABASE_ANON_KEY` | anon public key | Production / Preview | **する**(公開前提) |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role key | Production / Preview | **絶対にしない** |
+
+- `VITE_` の2つはクライアントに埋め込まれる前提の値。読み書きの可否は RLS が決める。
+- `SUPABASE_SERVICE_ROLE_KEY` は RLS を無視できる強い鍵。**`VITE_` を付けない**。
+  使うのは `api/health.ts`(サーバー)だけ。
+
+### 4. 休止防止(Vercel Cron)
+
+Supabase 無料プランは一定期間アクセスが無いとプロジェクトが一時停止する。定期テストは
+季節利用で数か月の谷間があるため、`vercel.json` の `crons` で **毎週月曜 03:00 UTC** に
+`/api/health` を叩いて起こしておく。デプロイ後、Vercel の **Settings → Cron Jobs** に
+ジョブが登録されていることを確認する。
+
+---
+
 ## ⑤ デプロイ後の動作確認チェックリスト
 
 本番URL(Vercel が払い出す `https://kaito-tsukurukun-***.vercel.app` 等)で確認する。
 
-- [ ] トップでエディタ(作成画面)が表示される。
+- [ ] トップで**テスト管理画面**が表示され、サンプルが1件ある。
+- [ ] 「新規作成」でエディタ(`/tests/...`)が開き、「← 一覧」で戻れる。
+- [ ] ブラウザで直接 `/tests/<id>` を開いても 404 にならない(SPA rewrite が効いている)。
 - [ ] 「PDFから自動作成」で `eval/smoke/sample-question.pdf` を選び、抽出が走る。
   - [ ] 大問が2つ入る。
   - [ ] confidence が低い箇所が赤枠で可視化される。
@@ -113,6 +157,28 @@ Vercel プロジェクトの **Settings → Environment Variables** で登録す
 
   - [ ] usage 表で `cache_read`(cache_read_input_tokens)が **> 0** になっている
         (2フェーズ抽出で PDF/システムプロンプトのキャッシュが効いている証拠)。
+
+### フィードバックまわり
+
+- [ ] `/api/health` を開くと `{"ok":true}` が返る(Supabase への疎通)。
+
+  ```bash
+  curl -s https://<本番ドメイン>/api/health
+  ```
+
+- [ ] 印刷ダイアログを閉じるとフィードバックカードが出る。**同じテストで再印刷しても
+      2回目は出ない**。
+- [ ] カードから1件送信し、Supabase ダッシュボードの **Table Editor → feedback** で
+      読めることを確認する。
+- [ ] service role キーがクライアントに漏れていないことを確認する。
+
+  ```bash
+  npm run build && ! grep -rq "$(printf 'service_role')" dist/assets/
+  # 実キーでも確認する(値を貼らずに環境変数から)
+  test -n "$SUPABASE_SERVICE_ROLE_KEY" && ! grep -rqF "$SUPABASE_SERVICE_ROLE_KEY" dist/
+  ```
+
+- [ ] Vercel の **Settings → Cron Jobs** に `/api/health`(週1)が登録されている。
 
 ---
 
