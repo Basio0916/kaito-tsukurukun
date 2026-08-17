@@ -1,8 +1,10 @@
 import { useRef } from "react";
-import type { LayoutConfig } from "../model/types";
+import type { LayoutConfig, SizeStep } from "../model/types";
 import { PAPERS } from "../model/types";
 
 const lbl = { fontSize: 12, color: "#666" };
+const checkLbl = { ...lbl, display: "flex", alignItems: "center", gap: 5 } as const;
+const SIZE_LABELS: Array<[SizeStep, string]> = [["s", "小"], ["m", "中"], ["l", "大"]];
 const selStyle = {
   marginLeft: 6,
   padding: "4px 6px",
@@ -14,8 +16,8 @@ const selStyle = {
 type Props = {
   title: string;
   onTitle: (t: string) => void;
-  gradeLabel: string;
-  onGradeLabel: (t: string) => void;
+  nameText: string;
+  onNameText: (t: string) => void;
   config: LayoutConfig;
   onConfig: (patch: Partial<LayoutConfig>) => void;
   aiState: "idle" | "running" | "done";
@@ -50,7 +52,19 @@ const ioBtn = {
   cursor: "pointer",
 } as const;
 
-export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onConfig, aiState, onRunAI, onBack, onFeedback, saveState, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
+function SizeSelect({ value, onChange }: { value: SizeStep; onChange: (v: SizeStep) => void }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value as SizeStep)} style={selStyle}>
+      {SIZE_LABELS.map(([v, label]) => (
+        <option key={v} value={v}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function Toolbar({ title, onTitle, nameText, onNameText, config, onConfig, aiState, onRunAI, onBack, onFeedback, saveState, onPrint, zoom, onZoomStep, onZoomReset }: Props) {
   const pdfRef = useRef<HTMLInputElement>(null);
 
   const onPickPdf = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -97,13 +111,13 @@ export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onCo
           background: "#fff",
         }}
       />
-      <label style={lbl}>
-        学年
+      <label style={lbl} title="全角スペースが記入スペースになります">
+        氏名欄
         <input
-          value={gradeLabel}
-          onChange={(e) => onGradeLabel(e.target.value)}
-          placeholder="三年"
-          style={{ ...selStyle, width: 56 }}
+          value={nameText}
+          onChange={(e) => onNameText(e.target.value)}
+          placeholder="三年　　組　　　号　氏名　　　　　　　　"
+          style={{ ...selStyle, width: 200 }}
         />
       </label>
       <label style={lbl}>
@@ -132,13 +146,52 @@ export function Toolbar({ title, onTitle, gradeLabel, onGradeLabel, config, onCo
           ))}
         </select>
       </label>
-      <label style={{ ...lbl, display: "flex", alignItems: "center", gap: 5 }}>
+      <label style={checkLbl}>
+        <input
+          type="checkbox"
+          checked={config.showPoints ?? false}
+          onChange={(e) => onConfig({ showPoints: e.target.checked })}
+        />
+        配点を印字
+      </label>
+      <label style={checkLbl}>
         <input
           type="checkbox"
           checked={config.showRubricBoxes}
           onChange={(e) => onConfig({ showRubricBoxes: e.target.checked })}
         />
         観点欄
+      </label>
+      {/* 下帯の種類。観点欄がオフのときは意味を持たないので操作できないようにする。 */}
+      <div style={{ ...lbl, display: "flex", alignItems: "center", gap: 8, opacity: config.showRubricBoxes ? 1 : 0.45 }}>
+        {([["columns", "列ごと"], ["sections", "大問ごと"]] as const).map(([mode, label]) => (
+          <label key={mode} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <input
+              type="radio"
+              name="rubricBandMode"
+              disabled={!config.showRubricBoxes}
+              checked={(config.rubricBandMode ?? "columns") === mode}
+              onChange={() => onConfig({ rubricBandMode: mode })}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      <label style={checkLbl}>
+        <input
+          type="checkbox"
+          checked={config.showKantenTotals ?? false}
+          onChange={(e) => onConfig({ showKantenTotals: e.target.checked })}
+        />
+        観点別合計
+      </label>
+      <label style={lbl}>
+        タイトル文字
+        <SizeSelect value={config.titleSize ?? "m"} onChange={(v) => onConfig({ titleSize: v })} />
+      </label>
+      <label style={lbl}>
+        氏名欄文字
+        <SizeSelect value={config.nameSize ?? "m"} onChange={(v) => onConfig({ nameSize: v })} />
       </label>
       <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
         <button style={zoomBtn} onClick={() => onZoomStep(-0.1)} aria-label="縮小">

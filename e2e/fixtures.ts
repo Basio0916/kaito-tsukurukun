@@ -20,14 +20,14 @@ export async function seedEditorTest(page: Page, id: string = E2E_TEST_ID) {
           doc: {
             version: 1,
             title: "e2eテスト",
-            gradeLabel: "三年",
+            nameText: "三年　　組　　　号　氏名　　　　　　　　",
             sections: [{ id: "s1", label: "一", questions: [] }],
           },
           config: {
             paperSize: "B4",
             cellSizeMm: 10,
             showRubricBoxes: true,
-            rubricCategories: ["知・技", "思・表"],
+            rubricCategories: ["知・技", "思・判・表"],
           },
           createdAt: now,
           updatedAt: now,

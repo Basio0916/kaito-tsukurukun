@@ -1,6 +1,7 @@
 import type { EditorDoc } from "./types";
 import { defaultLayoutConfig } from "./types";
 import { newId } from "./tree";
+import { defaultNameText, normalizeDoc } from "./normalize";
 import type { TestStore } from "./testStore";
 import type { StorageLike } from "./localTestStore";
 
@@ -28,7 +29,7 @@ export function seededSampleId(storage: StorageLike = localStorage as StorageLik
 export const emptyDoc = (): EditorDoc => ({
   version: 1,
   title: "無題のテスト",
-  gradeLabel: "三年",
+  nameText: defaultNameText(),
   sections: [{ id: newId(), label: "一", questions: [] }],
 });
 
@@ -36,7 +37,7 @@ export const emptyDoc = (): EditorDoc => ({
 export const sampleDoc = (): EditorDoc => ({
   version: 1,
   title: "前期中間テスト(三年国語)",
-  gradeLabel: "三年",
+  nameText: defaultNameText(),
   sections: [
     {
       id: newId(),
@@ -83,7 +84,7 @@ const readLegacyDoc = (storage: StorageLike): EditorDoc | null => {
         (data as EditorDoc).version === 1 &&
         Array.isArray((data as EditorDoc).sections)
       ) {
-        return data as EditorDoc;
+        return normalizeDoc(data);
       }
     } catch {
       // 壊れていれば次のキーへ

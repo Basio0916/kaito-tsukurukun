@@ -103,6 +103,11 @@ select
   props ->> 'paper_size'                       as 用紙,
   (props ->> 'cell_mm')::numeric               as マス寸mm,
   (props ->> 'rubric_on')::boolean             as 観点欄,
+  coalesce(props ->> 'rubric_band', '(旧)')    as 下帯,
+  coalesce((props ->> 'show_points')::boolean, false)    as 配点印字,
+  coalesce((props ->> 'kanten_totals')::boolean, false)  as 観点別合計,
+  coalesce(props ->> 'title_size', 'm')        as タイトル文字,
+  coalesce(props ->> 'name_size', 'm')         as 氏名欄文字,
   count(*)                                     as 印刷回数,
   count(distinct anon_id)                      as 主体数,
   round(avg((props ->> 'columns')::numeric), 1)                        as 平均列数,
@@ -111,7 +116,7 @@ from public.usage_events
 where event = 'print'
   and created_at >= now() - interval '365 days'
   and app_version is distinct from 'dev'
-group by 1, 2, 3
+group by 1, 2, 3, 4, 5, 6, 7, 8
 order by 印刷回数 desc;
 
 

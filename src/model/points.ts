@@ -52,14 +52,36 @@ export function countUnsetPoints(doc: EditorDoc): number {
   return doc.sections.reduce((n, s) => n + countUnset(s.questions), 0);
 }
 
-/** 観点ごとの合計。 */
-export function pointsByKanten(doc: EditorDoc): Record<Kanten, number> {
-  const out: Record<Kanten, number> = { knowledge: 0, thinking: 0 };
+// 観点ごとの合計を溜める。配点が 1 つも設定されていない観点は null のまま残す
+// (紙面では「分母は空欄」になる)。0 点だけが入っている場合は 0。
+function accumulateByKanten(nodes: QNode[], acc: Record<Kanten, number | null>): void {
+  eachScorable(nodes, (q) => {
+    const p = q.block!.points;
+    if (p == null) return;
+    const k = q.block!.kanten;
+    acc[k] = (acc[k] ?? 0) + p;
+  });
+}
+
+const emptyKanten = (): Record<Kanten, number | null> => ({ knowledge: null, thinking: null });
+
+/**
+ * 大問ごと・観点ごとの合計(section id → 観点 → 合計)。
+ * 下帯の「大問ごとの合計欄」の分母に使う。
+ */
+export function sectionKantenTotals(doc: EditorDoc): Record<string, Record<Kanten, number | null>> {
+  const out: Record<string, Record<Kanten, number | null>> = {};
   for (const s of doc.sections) {
-    eachScorable(s.questions, (q) => {
-      const p = q.block!.points;
-      if (p != null) out[q.block!.kanten] += p;
-    });
+    const acc = emptyKanten();
+    accumulateByKanten(s.questions, acc);
+    out[s.id] = acc;
   }
   return out;
+}
+
+/** 紙面全体の観点ごとの合計(観点別合計欄の分母)。 */
+export function pointsByKanten(doc: EditorDoc): Record<Kanten, number | null> {
+  const acc = emptyKanten();
+  for (const s of doc.sections) accumulateByKanten(s.questions, acc);
+  return acc;
 }

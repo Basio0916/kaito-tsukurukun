@@ -1,6 +1,7 @@
 import type { ExtractionResult, ExQuestion, ExAnswerField } from "./schema";
 import type { Block, EditorDoc, Kanten, QNode } from "./types";
 import { newId } from "./tree";
+import { defaultNameText } from "./normalize";
 
 // 観点の既定は抽出スキーマ側のタイプ(ExAnswerField.type)基準。Block 型ではなく
 // AI が出した意味タイプで判定する(kanji_*/choice/ordering/term/fill_in → 知・技)。
@@ -88,6 +89,8 @@ export function importExtraction(ex: ExtractionResult): EditorDoc {
   return {
     version: 1,
     title: ex.meta.title ?? "テスト解答用紙",
+    // 氏名欄は既定の形。学年の部分だけ、問題用紙から読み取れた学年に差し替える。
+    nameText: defaultNameText(ex.meta.grade || undefined),
     sections: ex.sections.map((s) => ({
       id: newId(), label: s.label, questions: s.questions.map(toQNode),
     })),

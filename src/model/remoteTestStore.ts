@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EditorDoc, LayoutConfig, SavedTest, TestSummary } from "./types";
 import type { TestStore } from "./testStore";
+import { hydrateSavedTest } from "./normalize";
 
 // アカウントに保存する実装。ローカル実装と同じ TestStore なので、UI は
 // どちらで動いているかを知らない。行の絞り込みは RLS(user_id = auth.uid())が
@@ -13,13 +14,14 @@ interface Row {
   updated_at: string;
 }
 
-const toSaved = (r: Row): SavedTest => ({
-  id: r.id,
-  doc: r.doc,
-  config: r.config,
-  createdAt: r.created_at,
-  updatedAt: r.updated_at,
-});
+const toSaved = (r: Row): SavedTest =>
+  hydrateSavedTest({
+    id: r.id,
+    doc: r.doc,
+    config: r.config,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  });
 
 export function createRemoteTestStore(supabase: SupabaseClient, userId: string): TestStore {
   const nowIso = () => new Date().toISOString();

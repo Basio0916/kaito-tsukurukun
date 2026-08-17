@@ -24,20 +24,40 @@ export interface Block {
 
 export interface QNode { id: string; label: string; children: QNode[]; block?: Block; }
 export interface SectionNode { id: string; label: string; questions: QNode[]; }
-export interface EditorDoc { version: 1; title: string; gradeLabel?: string; sections: SectionNode[]; }
+export interface EditorDoc {
+  version: 1;
+  title: string;
+  gradeLabel?: string;   // 旧。読み込みで nameText に吸収し、以後は書かない
+  nameText?: string;     // 氏名欄のフリーテキスト。欠損は gradeLabel から組み立てる
+  sections: SectionNode[];
+}
+
+/** 文字サイズの段階。中(m)が現行。 */
+export type SizeStep = "s" | "m" | "l";
 
 export interface LayoutConfig {
   paperSize: "A3" | "B4" | "A4";
   cellSizeMm: number;              // 既定10
   showRubricBoxes: boolean;
-  rubricCategories: string[];      // 既定 ["知・技", "思・表"]
+  rubricCategories: string[];      // 既定 ["知・技", "思・判・表"]
+  // 以下は紙面の体裁の設定(すべて省略可能。欠損は normalize.ts が既定値で補う)。
+  showPoints?: boolean;                     // 配点の数字を印字する。既定 false
+  rubricBandMode?: "columns" | "sections";  // 下帯。showRubricBoxes=true のときだけ意味を持つ
+  showKantenTotals?: boolean;               // 「計」の上の観点別合計欄。既定 false
+  titleSize?: SizeStep;                     // 既定 "m"
+  nameSize?: SizeStep;                      // 既定 "m"
 }
 export const PAPERS = { A4: { w: 297, h: 210 }, B4: { w: 364, h: 257 }, A3: { w: 420, h: 297 } } as const;
 export const defaultLayoutConfig = (): LayoutConfig => ({
   paperSize: "B4",
   cellSizeMm: 10,
   showRubricBoxes: true,
-  rubricCategories: ["知・技", "思・表"],
+  rubricCategories: ["知・技", "思・判・表"],
+  showPoints: false,
+  rubricBandMode: "columns",
+  showKantenTotals: false,
+  titleSize: "m",
+  nameSize: "m",
 });
 
 // 保存単位「テスト」。設問ツリー(doc)と紙面設定(config)を一体で持つ。

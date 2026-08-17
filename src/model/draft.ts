@@ -1,5 +1,6 @@
 import type { EditorDoc, LayoutConfig, SavedTest } from "./types";
 import type { StorageLike } from "./localTestStore";
+import { normalizeDoc, normalizeLayoutConfig } from "./normalize";
 
 // 保存に失敗した編集の退避先。テスト 1 件につき 1 つだけ持ち、後勝ちで上書きする
 // (キューにはしない)。通信が戻ったら再送し、成功したら消す。
@@ -28,7 +29,12 @@ export function loadDraft(id: string, storage: StorageLike = localStorage as Sto
     const d: unknown = JSON.parse(raw);
     if (typeof d !== "object" || d === null) return null;
     const draft = d as Partial<Draft>;
-    return draft.doc && draft.config && typeof draft.updatedAt === "string" ? (draft as Draft) : null;
+    if (!draft.doc || !draft.config || typeof draft.updatedAt !== "string") return null;
+    return {
+      doc: normalizeDoc(draft.doc),
+      config: normalizeLayoutConfig(draft.config),
+      updatedAt: draft.updatedAt,
+    };
   } catch {
     return null;
   }

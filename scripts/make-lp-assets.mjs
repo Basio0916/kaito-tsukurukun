@@ -82,7 +82,7 @@ async function seedEmpty(page) {
         `kaito-tsukurukun:test:${id}`,
         JSON.stringify({
           id,
-          doc: { version: 1, title: "サンプル", gradeLabel: "三年", sections: [{ id: "s1", label: "一", questions: [] }] },
+          doc: { version: 1, title: "サンプル", nameText: "三年　　組　　　号　氏名　　　　　　　　", sections: [{ id: "s1", label: "一", questions: [] }] },
           config: { paperSize: "B4", cellSizeMm: 10, showRubricBoxes: true, rubricCategories: ["知・技", "思・表"] },
           createdAt: now,
           updatedAt: now,

@@ -1,16 +1,36 @@
 import type { EditorDoc, LayoutConfig, Block, Kanten } from "../model/types";
 import { PAPERS } from "../model/types";
+import { pointsByKanten, sectionKantenTotals, totalPoints } from "../model/points";
 import { packSection } from "./pack";
 import type { Unit, Piece } from "./pack";
 import type { Scale } from "./scale";
-import { deriveH, DIMS } from "./scale";
+import { applyTextSizes, deriveH, DIMS } from "./scale";
 
 export interface Seg { kind: "h" | "v"; x: number; y: number; len: number; style: "solid" | "dashed"; }
 export interface TextItem {
   x: number; y: number; w: number; h: number;
   content: string; vertical: boolean;
-  kind: "label" | "marker" | "printed" | "sectionHead" | "title" | "nameBox" | "rubricLabel" | "total";
+  kind:
+    | "label" | "marker" | "printed" | "sectionHead" | "title" | "nameBox" | "rubricLabel" | "total"
+    // 配点まわり: ラベルセル右下の配点、下帯(大問ごと)の分母、計・観点別合計欄の分母、
+    // 観点別合計欄の観点名。
+    | "points" | "rubricDenominator" | "denominator" | "kantenTotal";
+  // 矩形の中での横の寄せ方。省略時は中央(従来どおり)。枠内に添える文字は、文字数で
+  // 位置が動かないよう端に寄せる(ラベル=左・分母=右)。
+  align?: "start" | "end";
   low?: boolean; blockId?: string;
+}
+
+// ラベルセルに重ねる配点の数字。ブロック自身のラベル(= 最小の区切り)にだけ出し、
+// 祖先ラベル・未設定には出さない。矩形はラベルセルと同じで、描画層が右下へ小さく寄せる。
+function emitPoints(b: Block, rect: Rect, s: Scale, out: SheetLayout): void {
+  if (b.points == null) return;
+  // 右端の罫線にくっつかないよう、わずかに内側へ寄せる。
+  const pad = Math.round(s.cell * 0.1);
+  out.texts.push({
+    ...rect, x: rect.x + pad, w: rect.w - pad,
+    content: String(b.points), vertical: false, kind: "points", align: "end",
+  });
 }
 export interface Rect { x: number; y: number; w: number; h: number; }
 export interface HitRegion { blockId: string; rects: Rect[]; }
@@ -235,7 +255,7 @@ function pieceInnerH(p: Piece, s: Scale): number {
 // Item C 対応: 左縦線(継ぎ目)は leftNeighborH まで、右縦線は最右 unit のときだけ出す。
 function emitCol(
   u: Extract<Unit, { kind: "col" }>, X: number, y0: number, s: Scale, out: SheetLayout,
-  leftNeighborH: number, isRightmost: boolean,
+  leftNeighborH: number, isRightmost: boolean, showPoints: boolean,
 ): number {
   const HW = s.cell + s.line;
   const innerHs = u.pieces.map((p) => pieceInnerH(p, s));
@@ -251,7 +271,7 @@ function emitCol(
     out.segments.push({ kind: "v", x: X, y: y0, len: fusedH, style: "solid" });
   }
 
-  emitPieces(u.pieces, X, y0 + s.line, s, out);
+  emitPieces(u.pieces, X, y0 + s.line, s, out, showPoints);
 
   return fusedH;
 }
@@ -261,7 +281,7 @@ function emitCol(
 // 所有し、ここではラベル帯・セル run・piece 境界の底線・HitRegion だけを出す。
 // col unit の本体と、span 最終列の tail(またぎの下に続く piece)で共用する。
 function emitPieces(
-  pieces: Piece[], X: number, cyTop0: number, s: Scale, out: SheetLayout,
+  pieces: Piece[], X: number, cyTop0: number, s: Scale, out: SheetLayout, showPoints: boolean,
 ): void {
   const W = colW(s);
   const HW = s.cell + s.line;
@@ -275,12 +295,15 @@ function emitPieces(
     // ラベル帯。テキスト矩形・網掛けは innerX/innerW(左右 v 線の内縁)から導出する。
     let cy = cyTop;
     labels.forEach((text, i) => {
+      const rect: Rect = { x: innerX(X, s), y: cy, w: innerW(W, s), h: s.label };
       out.texts.push({
-        x: innerX(X, s), y: cy, w: innerW(W, s), h: s.label, content: text,
+        ...rect, content: text,
         vertical: false, kind: "label", low: b.low, blockId: p.q.id,
       });
-      if (b.kanten === "knowledge" && i === labels.length - 1) {
-        out.shades.push({ x: innerX(X, s), y: cy, w: innerW(W, s), h: s.label });
+      if (i === labels.length - 1) {
+        // 最深ラベル = このブロック自身のラベル。網掛けと配点はここにだけ付く。
+        if (b.kanten === "knowledge") out.shades.push(rect);
+        if (showPoints) emitPoints(b, rect, s, out);
       }
       cy += s.label;
       // ラベル下線(実線・角重ね)
@@ -331,7 +354,7 @@ function spanEdgeH(u: Extract<Unit, { kind: "span" }>, s: Scale, edge: 0 | 1): n
 // 帯〜端列本体を貫く全高1本に融合し、右縦線は最右 unit のみ、左縦線は leftNeighborH まで伸ばす。
 function emitSpan(
   u: Extract<Unit, { kind: "span" }>, X: number, y: number, s: Scale, out: SheetLayout,
-  leftNeighborH: number, isRightmost: boolean,
+  leftNeighborH: number, isRightmost: boolean, showPoints: boolean,
 ): void {
   const { leaf, chunks } = u;
   const b = leaf.q.block!;
@@ -343,11 +366,15 @@ function emitSpan(
   // 祖先ラベルは col と同じく1行ずつ縦積み(帯幅は狭いので1行にマージしない)。
   out.segments.push({ kind: "h", x: X, y, len: w, style: "solid" });
   let bandBottom = y + s.line;
-  spanBand(u).forEach((text) => {
+  const band = spanBand(u);
+  band.forEach((text, i) => {
+    const rect: Rect = { x: innerX(X, s), y: bandBottom, w: innerW(w, s), h: s.label };
     out.texts.push({
-      x: innerX(X, s), y: bandBottom, w: innerW(w, s), h: s.label, content: text,
+      ...rect, content: text,
       vertical: false, kind: "label", low: b.low, blockId: leaf.q.id,
     });
+    // 群ラベル(最深行)にだけ配点を出す。またぎでもラベルは 1 つなので数字も 1 つ。
+    if (showPoints && i === band.length - 1) emitPoints(b, rect, s, out);
     bandBottom += s.label;
     out.segments.push({ kind: "h", x: X, y: bandBottom, len: w, style: "solid" });
   });
@@ -395,7 +422,7 @@ function emitSpan(
     rects.push({ x: colX, y: bodyY, w: colW(s), h: nCells * s.cell + 2 * s.line });
     // tail: 最終列(左端)の底線の下に後続 piece を続けて積む。境界線は本体の底線を共有。
     if (ci === chunks.length - 1 && u.tail.length) {
-      emitPieces(u.tail, colX, bodyBottom + s.line, s, out);
+      emitPieces(u.tail, colX, bodyBottom + s.line, s, out, showPoints);
     }
   });
   out.regions.push({ blockId: leaf.q.id, rects });
@@ -438,34 +465,43 @@ function unitKanten(u: Unit): Set<Kanten> {
   return set;
 }
 
-// 枠付き縦書きテキストボックス(タイトル・氏名欄で共用)。X は右辺、幅 w、高さ h。
-// 縦線2本が角含む全高を所有、上枠・底線は縦線間のみ。
-function emitVBox(
-  X: number, y: number, w: number, h: number, content: string,
-  kind: "title" | "nameBox", s: Scale, out: SheetLayout, framed: boolean,
-): void {
-  if (framed) {
-    // 独立ボックス(氏名欄)。上下枠は全幅で両角を直交重ねする(Item A)。
-    out.segments.push({ kind: "v", x: X, y, len: h, style: "solid" });
-    out.segments.push({ kind: "v", x: X + w - s.line, y, len: h, style: "solid" });
-    out.segments.push({ kind: "h", x: X, y, len: w, style: "solid" });
-    out.segments.push({ kind: "h", x: X, y: y + h - s.line, len: w, style: "solid" });
-  }
-  out.texts.push({
-    x: framed ? innerX(X, s) : X, y: y + (framed ? s.line : 0),
-    w: framed ? innerW(w, s) : w, h: framed ? h - 2 * s.line : h,
-    content, vertical: true, kind,
-  });
-}
-
-// section の全 units 幅ぶんの大問ヘッダ(枠付き横書きラベル)。X は帯の右辺。
-// section は独立(sectionGap 維持)なので横隣接なし。上下枠は全幅で両角を直交重ねする(Item A)。
-function emitSectionHead(X: number, y: number, w: number, label: string, s: Scale, out: SheetLayout): number {
-  const h = 2 * s.line + s.label;
+// 独立ボックスの枠(氏名欄・計ボックス・観点別合計欄・大問ヘッダで共用)。X は右辺。
+// 縦線2本が角含む全高を所有し、上下枠は全幅で両角を直交重ねする(Item A)。
+// 縦に積んだ箱の共有境界(下の箱の上枠 = 上の箱の底線)は正規化層が1本に畳む。
+function emitFrame(X: number, y: number, w: number, h: number, s: Scale, out: SheetLayout): void {
   out.segments.push({ kind: "v", x: X, y, len: h, style: "solid" });
   out.segments.push({ kind: "v", x: X + w - s.line, y, len: h, style: "solid" });
   out.segments.push({ kind: "h", x: X, y, len: w, style: "solid" });
   out.segments.push({ kind: "h", x: X, y: y + h - s.line, len: w, style: "solid" });
+}
+
+// 枠の中に添える文字。x は「矩形右辺のシート右端からの距離」(左向きに増加)なので、
+// 視覚的な左端に置くには右辺を箱の内寸左端まで送る。
+// w は文字が折り返さない幅を取り(レンダラは矩形に収まる字サイズを選ぶ)、h が字の大きさを
+// 決める。文字数で位置が動かないよう、左上は左寄せ・右下は右寄せで描く。
+// 右下は枠にくっつかないよう内側に余白(BOX_PAD)を取る。
+const boxPad = (s: Scale) => Math.round(s.cell * 0.15);
+
+function emitCornerText(
+  boxX: number, boxY: number, boxW: number, boxH: number,
+  content: string, kind: TextItem["kind"], corner: "topLeft" | "bottomRight",
+  w: number, h: number, s: Scale, out: SheetLayout,
+): void {
+  const topLeft = corner === "topLeft";
+  const x = topLeft
+    ? innerX(boxX, s) + innerW(boxW, s) - w
+    : innerX(boxX, s) + boxPad(s);
+  const y = topLeft ? boxY + s.line : boxY + boxH - s.line - h;
+  out.texts.push({
+    x, y, w, h, content, vertical: false, kind, align: topLeft ? "start" : "end",
+  });
+}
+
+// section の全 units 幅ぶんの大問ヘッダ(枠付き横書きラベル)。X は帯の右辺。
+// section は独立(sectionGap 維持)なので横隣接なし。
+function emitSectionHead(X: number, y: number, w: number, label: string, s: Scale, out: SheetLayout): number {
+  const h = 2 * s.line + s.label;
+  emitFrame(X, y, w, h, s, out);
   out.texts.push({
     x: innerX(X, s), y: y + s.line, w: innerW(w, s), h: s.label,
     content: label, vertical: false, kind: "sectionHead",
@@ -520,101 +556,157 @@ function emitRubric(projs: UnitProj[], rubricY: number, s: Scale, out: SheetLayo
   });
 }
 
-// 右端の什器: タイトル(縦書き)・氏名欄(枠付き縦書き)・計ボックス・観点ラベル。
+// 観点表の行の並び(row0=知技・row1=思表)。rubricCategories の並びと対応する。
+const KANTEN_ROWS: readonly Kanten[] = ["knowledge", "thinking"];
+
+// 下帯の「大問ごと」モード: 大問ごとに 1 マスだけ、その大問の**一番左の列 1 列分**の
+// 幅で描く(大問幅いっぱいの帯は紙面が間延びして見えたため)。その大問に存在する観点の
+// 行だけ描く。マスの規則(行境界の所有者・網掛け)は列ごとモードと同じで、束ねた 1 マスを
+// 渡すだけ(隣接 unit が無いので左右の v は自分で所有する)。
+// 分母はその大問・その観点の配点合計。1 つも入力されていなければ空欄。
+function emitRubricSection(
+  projs: UnitProj[], totals: Record<Kanten, number | null> | undefined,
+  rubricY: number, s: Scale, out: SheetLayout,
+): void {
+  if (!projs.length) return;
+  // units は右から左へ並ぶので、末尾の左辺が大問の左端。そこから既定 2 列ぶん右へ
+  // 戻した位置がマスの右辺(採点者が点を書く幅として 1 列では狭い)。大問が 1 列しか
+  // 無ければその 1 列に収める。
+  const left = Math.max(...projs.map((p) => p.x + p.w));
+  const secW = left - projs[0].x;
+  const w = Math.min(spanW(s, 2), secW);
+  const kanten = new Set<Kanten>();
+  projs.forEach((p) => p.kanten.forEach((k) => kanten.add(k)));
+  const bundled: UnitProj = { x: left - w, w, kanten };
+  emitRubric([bundled], rubricY, s, out);
+
+  // 分母(「/10」)はマスの右端寄せ(採点者は数字をその左に書く)。マスが低いので
+  // 「計」まわりの分母より一回り小さくする。
+  const pad = boxPad(s);
+  const denH = Math.round(s.rubricH * 0.8);
+  const denW = innerW(w, s) - pad;
+  KANTEN_ROWS.forEach((k, row) => {
+    if (!kanten.has(k)) return;
+    const total = totals?.[k];
+    if (total == null) return;
+    out.texts.push({
+      x: innerX(bundled.x, s) + pad,
+      y: rubricY + row * s.rubricH + Math.round((s.rubricH - denH) / 2),
+      w: denW, h: denH,
+      content: `/${total}`, vertical: false, kind: "rubricDenominator", align: "end",
+    });
+  });
+}
+
+// 右端の什器: タイトル(縦書き)・氏名欄(枠付き縦書き)・計ボックス(+観点別合計欄)・観点ラベル。
 // rubricY は観点表の上端 y(showRubricBoxes 時のみ >0)。ボックス類はここに揃える。
 function emitFurnitureRight(
-  title: string, gradeLabel: string, config: LayoutConfig, rubricY: number, contentH: number, s: Scale, out: SheetLayout,
+  doc: EditorDoc, config: LayoutConfig, rubricY: number, contentH: number, s: Scale, out: SheetLayout,
 ): void {
-  // タイトル: 最右の titleW 幅、枠なしの縦書きテキスト(mock:431)。
   const titleX = 0;
   const nameX = s.titleW;
-  // タイトルは解答列域と同じ縦の高さ(ヘッダ帯下端〜列域下端)を1行で占める。
-  // s.cell*6 では実タイトル(十数文字)が縦書きで2列目に折り返してクリップしていた。
-  emitVBox(titleX, 0, s.titleW, contentH, title, "title", s, out, false);
 
-  // 氏名欄: 枠付き縦書き。各記入スペースは文字数換算の固定幅(1文字分 = cell):
-  //   三年 → [組:1文字] → 組 → [号:2文字] → 号 → 氏名 → [氏名:8文字(固定)]
-  // 号を2文字ぶん取るのは「三十三」等2桁を書く生徒がいるため。氏名はフルネームが
-  // 収まるよう8文字で固定。高さは各パーツの合計から自然に決まる(72%等の目標値は使わない)。
-  const c = s.cell;
-  const TOP_PAD = 0.2;
-  const LABEL_2CHAR = 2.0; // ラベル高さはフォント実寸(w*0.38+字間0.4em)から: 2文字=2.0c/1文字=1.0c
-  const LABEL_1CHAR = 1.0; // (不足すると縦書きが2列に折り返す)
-  const GAP_KUMI = 1.0;    // 組: 記入1文字分
-  const GAP_GOU = 2.0;     // 号: 記入2文字分
-  const GAP_BEFORE_NAME = 0.5;
-  const NAME_ENTRY = 8.0;  // 氏名: 記入8文字分(固定)
-  // 学年ラベルの高さは文字数×1.0c(縦書きは1文字=1.0c)。空文字はラベルなし=高さ0。
-  const GRADE_LABEL = gradeLabel.length * LABEL_1CHAR;
-  const yThreeYear = TOP_PAD;
-  const yKumi = yThreeYear + GRADE_LABEL + GAP_KUMI;
-  const yGou = yKumi + LABEL_1CHAR + GAP_GOU;
-  const yName = yGou + LABEL_1CHAR + GAP_BEFORE_NAME;
-  const yNameEntryEnd = yName + LABEL_2CHAR + NAME_ENTRY;
-  const totTop = rubricY - Math.round(c * 1.8) + s.line;
-  const nameH = config.showRubricBoxes
-    ? Math.min(Math.round(yNameEntryEnd * c), totTop + s.line)
-    : Math.round(yNameEntryEnd * c);
-  out.segments.push({ kind: "v", x: nameX, y: 0, len: nameH, style: "solid" });
-  out.segments.push({ kind: "v", x: nameX + s.nameW - s.line, y: 0, len: nameH, style: "solid" });
-  out.segments.push({ kind: "h", x: nameX, y: 0, len: s.nameW, style: "solid" });
-  out.segments.push({ kind: "h", x: nameX, y: nameH - s.line, len: s.nameW, style: "solid" });
-  // 上からの絶対配置(単位: cell)。[ラベル文字列, 開始y, ラベル高さ]
-  const nameLabels: Array<[string, number, number]> = [
-    ...(gradeLabel ? [[gradeLabel, yThreeYear, GRADE_LABEL] as [string, number, number]] : []),
-    ["組", yKumi, LABEL_1CHAR],
-    ["号", yGou, LABEL_1CHAR],
-    ["氏名", yName, LABEL_2CHAR],
-  ];
-  for (const [text, at, span] of nameLabels) {
-    out.texts.push({
-      x: innerX(nameX, s), y: Math.round(c * at), w: innerW(s.nameW, s),
-      h: Math.round(c * span), content: text, vertical: true, kind: "nameBox",
-    });
-  }
-
+  // --- 右下のボックス群(計 + 観点別合計欄)。氏名欄・タイトルの高さがこれに依存するので先に出す。
   // 計ボックス: 幅 cell*2.4・高さ cell*1.8(整数丸め)、枠付き。観点欄の有無に
   // かかわらず常に描く(F19)。底辺のアンカーだけ切り替える:
   //   - 観点ON: タイトル列の下端=観点表上端(rubricY)。底枠線を rubricY に一致させ、
   //     観点表の上線と y を共有する(観点表の band に余計な y 水準を持ち込まない)。
   //   - 観点OFF: 観点表が無いので、タイトル列(=解答列域)の下端 contentH に底辺を
   //     合わせる。底枠線を contentH に一致させる(お手本と同様に右下へ置く)。
-  {
-    const totW = Math.round(s.cell * 2.4);
-    const totH = Math.round(s.cell * 1.8);
-    const totX = titleX;
-    // 底枠線 y = totY + totH - line を、ON は rubricY・OFF は contentH に合わせる。
-    const totBottom = config.showRubricBoxes ? rubricY : contentH;
-    const totY = totBottom - totH + s.line;
-    // 独立ボックス。上下枠は全幅で両角を直交重ねする(Item A)。
-    out.segments.push({ kind: "v", x: totX, y: totY, len: totH, style: "solid" });
-    out.segments.push({ kind: "v", x: totX + totW - s.line, y: totY, len: totH, style: "solid" });
-    out.segments.push({ kind: "h", x: totX, y: totY, len: totW, style: "solid" });
-    out.segments.push({ kind: "h", x: totX, y: totY + totH - s.line, len: totW, style: "solid" });
-    // 「計」はボックス中央だと採点者が数字を書き込めない。枠内の左上角に小さく置く
-    // (レンダラは rect 中央にテキストを描くので、小 rect を左上に置けば視覚的に左上へ寄る)。
-    // x は「矩形右辺のシート右端からの距離」(左向きに増加)なので、視覚的な左上に
-    // 置くには右辺を箱の内寸左端(innerX + innerW)から totLabel 手前まで送る。
-    const totLabel = Math.round(s.cell * 0.55);
+  // 幅は 2.4c。ただし帯(タイトル + 氏名欄)より広いと解答欄に食い込むので、帯の幅で
+  // 頭打ちにする(文字サイズを小・小にすると帯が 2.24c まで縮むため)。
+  const totW = Math.min(Math.round(s.cell * 2.4), s.titleW + s.nameW);
+  const totH = Math.round(s.cell * 1.8);
+  const totBottom = config.showRubricBoxes ? rubricY : contentH;
+  const totY = totBottom - totH + s.line;
+  emitFrame(titleX, totY, totW, totH, s, out);
+  // 「計」はボックス中央だと採点者が数字を書き込めない。枠内の左上角に置く。
+  const labelH = Math.round(s.cell * 0.55);          // 「計」「知・技」の字の大きさ
+  const labelW = Math.round(s.cell * 1.7);           // 「思・判・表」5 文字が折り返さない幅
+  const denH = s.rubricH;                            // 分母は下帯の分母と同じ大きさ
+  const denW = Math.round(s.cell * 1.4);             // 「/100」4 文字が折り返さない幅
+  emitCornerText(titleX, totY, totW, totH, "計", "total", "topLeft", labelH, labelH, s, out);
+  // 配点が 1 つでも入力されていれば、全体の合計を分母として右下に印字する。
+  const total = totalPoints(doc);
+  if (total > 0) {
+    emitCornerText(titleX, totY, totW, totH, `/${total}`, "denominator", "bottomRight", denW, denH, s, out);
+  }
+
+  // 観点別合計欄: 「計」の上に観点ごとのボックス(高さ 1.4c)を縦に積む。高さは
+  // 「観点名(0.55c)+ 分母(rubricH)+ 枠」が重ならない値。隣り合う箱の境界線は正規化層が
+  // 1 本に畳む。分母は観点ごとの配点合計(その観点に配点が無ければ空欄)。
+  let stackTop = totY;
+  if (config.showKantenTotals) {
+    const boxH = Math.round(s.cell * 1.4);
+    const byKanten = pointsByKanten(doc);
+    // 下から積む(最後の観点が「計」のすぐ上)。上の箱の底線と下の箱の上枠を共有する。
+    for (let i = config.rubricCategories.length - 1; i >= 0; i--) {
+      const y = stackTop - boxH + s.line;
+      emitFrame(titleX, y, totW, boxH, s, out);
+      emitCornerText(titleX, y, totW, boxH, config.rubricCategories[i], "kantenTotal", "topLeft", labelW, labelH, s, out);
+      const k = KANTEN_ROWS[i];
+      if (k && byKanten[k] != null) {
+        emitCornerText(titleX, y, totW, boxH, `/${byKanten[k]}`, "denominator", "bottomRight", denW, denH, s, out);
+      }
+      stackTop = y;
+    }
+  }
+
+  // タイトル: 最右の titleW 幅、枠なしの縦書きテキスト(mock:431)。
+  // 解答列域と同じ縦の高さ(ヘッダ帯下端〜列域下端)を1行で占める。観点別合計欄を
+  // 出したときは、その箱群のぶんだけ縦の高さが縮む。
+  const titleH = config.showKantenTotals ? Math.min(contentH, stackTop) : contentH;
+  out.texts.push({
+    x: titleX, y: 0, w: s.titleW, h: titleH,
+    content: doc.title, vertical: true, kind: "title",
+  });
+
+  // 氏名欄: nameText を 1 本の縦書きテキストにして枠で囲う。全角スペースが記入
+  // スペース(1 文字分)として空く。枠の高さは文字数(末尾のスペースを含む)から決め、
+  // 項目間の区切り線は引かない(スペースが区切りの役目)。
+  // 1 文字の高さ = フォント実寸(nameW × 0.38)× 行送り(字間 0.4em ぶん)。
+  const nameText = doc.nameText ?? "";
+  if (nameText.length) {
+    const charH = Math.round(s.nameW * 0.38 * 1.4);
+    // 先頭の文字が上枠に張り付かないよう、半角 1 文字ぶんの余白を空ける。
+    const topPad = Math.round(charH * 0.5);
+    // 長すぎる文字列は下の什器・列域下端でクリップする(文字も枠も)。
+    const nameMax = Math.min(contentH, stackTop + s.line);
+    const nameH = Math.min(2 * s.line + topPad + nameText.length * charH, nameMax);
+    emitFrame(nameX, 0, s.nameW, nameH, s, out);
     out.texts.push({
-      x: innerX(totX, s) + innerW(totW, s) - totLabel, y: totY + s.line, w: totLabel, h: totLabel,
-      content: "計", vertical: false, kind: "total",
+      x: innerX(nameX, s), y: s.line + topPad, w: innerW(s.nameW, s),
+      h: Math.max(0, nameH - 2 * s.line - topPad),
+      content: nameText, vertical: true, kind: "nameBox",
     });
   }
 
+  // 観点ラベル: 右端に1回だけ(氏名欄の下、観点表の各行に対応)。どちらのモードでも出す
+  // (大問ごとモードでも、どの行がどの観点かはラベルが無いと分からない)。
   if (config.showRubricBoxes) {
-    // 観点ラベル: 右端に1回だけ(氏名欄の下、観点表の各行に対応)。
+    // 観点名の字の大きさは全行で揃える。氏名欄の幅に長い方(「思・判・表」)が入らない
+    // ときは、その字の大きさで必要なぶんだけ帯を右(紙の右端側)へ広げる。観点表の高さ
+    // では右端の titleW 帯は空いているので、はみ出しても他のインクと当たらない。
+    const labelFont = Math.round(s.rubricH * 0.55);
+    const maxLen = Math.max(1, ...config.rubricCategories.map((c) => c.length));
+    const bandW = innerW(s.nameW, s);
+    const w = Math.max(bandW, maxLen * labelFont);
+    const x = Math.max(0, innerX(nameX, s) - (w - bandW));
     config.rubricCategories.forEach((cat, i) => {
       out.texts.push({
-        x: innerX(nameX, s), y: rubricY + i * s.rubricH, w: innerW(s.nameW, s), h: s.rubricH,
+        x, y: rubricY + i * s.rubricH, w, h: s.rubricH,
         content: cat, vertical: false, kind: "rubricLabel",
       });
     });
   }
 }
 
-export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale): SheetLayout {
+export function layoutSheet(doc: EditorDoc, config: LayoutConfig, rawScale: Scale): SheetLayout {
+  // 文字サイズ(大中小)はタイトル帯・氏名欄帯の幅の倍率として効く。実寸固定・容量可変の
+  // 原則どおり、帯が広がったぶん解答域の列数が減る(マス寸は変えない)。
+  const scale = applyTextSizes(rawScale, config);
   const H = deriveH(config);
+  const showPoints = config.showPoints ?? false;
   const out: SheetLayout = {
     segments: [], texts: [], shades: [], regions: [],
     meta: { H, totalColumns: 0, sheetW: 0, sheetH: 0, overflow: { exceeded: false, byUnits: 0 } },
@@ -645,7 +737,7 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
   let totalColumns = 0;
   doc.sections.forEach((sec, si) => {
     if (si > 0) x += scale.sectionGap;
-    const units = packSection(sec.questions, H);
+    const units = packSection(sec.questions, H, scale.line / scale.cell);
     const secStartX = x; // この section の右辺(ヘッダ幅計算用)
     const secProjs: UnitProj[] = [];
     // Item C: unit 間 gap=0。継ぎ目の縦線は右側 unit(先に配置)が所有し、左隣の高さまで
@@ -656,9 +748,9 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
       const leftNeighborH = ui < units.length - 1 ? rightEdgeH(units[ui + 1]) : 0;
       const isRightmost = ui === 0;
       if (u.kind === "col") {
-        emitCol(u, x, y0, scale, out, leftNeighborH, isRightmost);
+        emitCol(u, x, y0, scale, out, leftNeighborH, isRightmost, showPoints);
       } else {
-        emitSpan(u, x, y0, scale, out, leftNeighborH, isRightmost);
+        emitSpan(u, x, y0, scale, out, leftNeighborH, isRightmost, showPoints);
       }
       secProjs.push({ x, w, kanten: unitKanten(u) });
       // 次 unit の右辺 = この unit の左縦線位置(継ぎ目共有)。最後の unit は
@@ -698,12 +790,19 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, scale: Scale):
     // よう、下端アンカー値と従来の contentH+gap の大きい方を採る(短い紙で列と重ならない保険)。
     const anchoredY = out.meta.sheetH - 2 * scale.rubricH - scale.line;
     const rubricY = Math.max(contentH + gap, anchoredY);
-    projections.forEach((secProjs) => emitRubric(secProjs, rubricY, scale, out));
+    if ((config.rubricBandMode ?? "columns") === "sections") {
+      const totals = sectionKantenTotals(doc);
+      projections.forEach((secProjs, si) =>
+        emitRubricSection(secProjs, totals[doc.sections[si].id], rubricY, scale, out),
+      );
+    } else {
+      projections.forEach((secProjs) => emitRubric(secProjs, rubricY, scale, out));
+    }
 
     // 右端: title / nameBox / 計ボックス / 観点ラベル
-    emitFurnitureRight(doc.title, doc.gradeLabel ?? "三年", config, rubricY, contentH, scale, out);
+    emitFurnitureRight(doc, config, rubricY, contentH, scale, out);
   } else {
-    emitFurnitureRight(doc.title, doc.gradeLabel ?? "三年", config, 0, contentH, scale, out);
+    emitFurnitureRight(doc, config, 0, contentH, scale, out);
   }
 
   out.meta.totalColumns = totalColumns;

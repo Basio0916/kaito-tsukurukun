@@ -206,6 +206,11 @@ export default function App() {
       ),
       columns: layout.meta.totalColumns,
       overflow,
+      show_points: config.showPoints ?? false,
+      rubric_band: config.showRubricBoxes ? config.rubricBandMode ?? "columns" : "off",
+      kanten_totals: config.showKantenTotals ?? false,
+      title_size: config.titleSize ?? "m",
+      name_size: config.nameSize ?? "m",
     }),
     [config, doc, layout, overflow],
   );
@@ -460,8 +465,8 @@ export default function App() {
       <Toolbar
         title={doc.title}
         onTitle={(t) => dispatch({ type: "setTitle", title: t })}
-        gradeLabel={doc.gradeLabel ?? "三年"}
-        onGradeLabel={(t) => dispatch({ type: "setGradeLabel", gradeLabel: t })}
+        nameText={doc.nameText ?? ""}
+        onNameText={(t) => dispatch({ type: "setNameText", nameText: t })}
         config={config}
         onConfig={setConfigPatch}
         aiState={aiState}

@@ -1,6 +1,12 @@
 import type { QNode } from "../model/types";
 import { flattenLeaves } from "../model/tree";
 import { blockCells } from "./blocks";
+import { LABEL_CELLS } from "./scale";
+
+// マス換算の高さは 0.5 刻み + 罫線ぶん(line/cell)なので二進小数の誤差が乗る。
+// 「ちょうど列高ぴったり」の判定が誤差で落ちないよう、比較にこの余裕を足す
+// (1e-9 マス = 実寸で 1e-8mm 未満。実害のない幅)。
+const EPS = 1e-9;
 
 export interface Piece { q: QNode; pre: string[]; }
 export type Unit =
@@ -10,7 +16,11 @@ export type Unit =
   // 利用者が改行ブロックを置く)。
   | { kind: "span"; leaf: Piece; chunks: number[]; tail: Piece[] };
 
-export function packSection(questions: QNode[], H: number): Unit[] {
+// lineCells = 罫線1本の太さのマス換算(scale.line / scale.cell)。piece の下境界に引く
+// 罫線も紙を食うので、1 piece あたりこれを上乗せして予約する。ラベル帯が実寸ちょうど
+// (0.5マス)になった今、これを無視すると小ブロックを多数積んだ列やまたぎのチャンクが
+// 列高をわずかに超え、紙面下端をはみ出す。
+export function packSection(questions: QNode[], H: number, lineCells: number): Unit[] {
   const leaves = flattenLeaves(questions);
   const units: Unit[] = [];
   let cur: Piece[] = [];
@@ -35,15 +45,17 @@ export function packSection(questions: QNode[], H: number): Unit[] {
     if (b.type === "break") { flush(); continue; }
     const cells = blockCells(b);
     const isComp = b.type === "composition";
+    // piece が食う高さ(マス換算)= ラベル帯(1行 0.5マス) + セル数 + 下境界の罫線。
+    const pieceCost = (labelRows: number) => labelRows * LABEL_CELLS + cells + lineCells;
     let pre = used === 0 ? fullChain(leaf) : startingSuffix(leaf);
-    let total = pre.length + 1 + cells;
-    if (!isComp && total <= H - used) {
+    let total = pieceCost(pre.length + 1);
+    if (!isComp && total <= H - used + EPS) {
       put({ q: leaf.q, pre });
       used += total;
     } else {
       pre = fullChain(leaf);
-      total = pre.length + 1 + cells;
-      if (!isComp && total <= H) {
+      total = pieceCost(pre.length + 1);
+      if (!isComp && total <= H + EPS) {
         flush();
         put({ q: leaf.q, pre });
         used = total;
@@ -52,8 +64,12 @@ export function packSection(questions: QNode[], H: number): Unit[] {
         // またぎのラベル帯も col と同じく祖先+自ラベルを1行ずつ縦積みにする
         // (「問四 （２）」と1行にマージすると帯幅が足りず折り返して崩れるし、
         // 列とまたぎで見え方が変わる)。予約する高さもその行数ぶん。
+        // 帯が使う高さは行数 × 0.5 マス。本体の境界罫線ぶんも引き、チャンクはマス単位
+        // なので端数は切り捨てる。
         const labelRows = pre.length + 1;
-        const chunkSize = isComp ? Math.min(b.colLen ?? 20, H - labelRows) : H - labelRows;
+        const band = labelRows * LABEL_CELLS + lineCells;
+        const avail = Math.floor(H - band + EPS);
+        const chunkSize = isComp ? Math.min(b.colLen ?? 20, avail) : avail;
         const chunks: number[] = [];
         let remain = cells;
         while (remain > 0) { const t = Math.min(chunkSize, remain); chunks.push(t); remain -= t; }
@@ -62,7 +78,7 @@ export function packSection(questions: QNode[], H: number): Unit[] {
         units.push(span);
         // 最終列は「帯 + 最終チャンク」ぶんだけ埋まっている。残りには後続を積める。
         openSpan = span;
-        used = labelRows + chunks[chunks.length - 1];
+        used = band + chunks[chunks.length - 1];
       }
     }
   }

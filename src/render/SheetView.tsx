@@ -3,6 +3,16 @@ import type { SheetLayout } from "../engine/layout";
 
 const INK = "#1f1d1a";
 
+// ラベルセルに重ねる配点だけは、ラベル文字と食い合わないよう矩形の高さの 1/3 に落とす。
+// 分母(下帯・計・観点別合計)は矩形の高さで大きさを決め、どれも同じ大きさに揃える。
+const POINTS_RATIO = 0.35;
+const TEXT_RATIO = 0.55;
+
+// 折り返さない字サイズを見積もるための「1 行の長さ」(em 単位)。分母は半角数字なので
+// 全角 1 文字ぶんで数えると過剰に縮み、枠の幅ごとに字サイズが変わってしまう。
+const advanceEm = (text: string): number =>
+  [...text].reduce((n, ch) => n + (ch.charCodeAt(0) < 0x100 ? 0.5 : 1), 0);
+
 type Props = {
   layout: SheetLayout;
   line: number;
@@ -47,23 +57,41 @@ export function SheetView({
             width: u(t.w),
             height: u(t.h),
             display: "flex",
-            alignItems: "center",
-            justifyContent: t.vertical ? "flex-start" : "center",
+            // 配点はラベルセルと同じ矩形に重ねて出す。ラベル文字(中央)と食い合わない
+            // よう下端へ寄せる。横の寄せは align(枠に添える文字は端寄せ)。
+            alignItems: t.kind === "points" ? "flex-end" : "center",
+            justifyContent: t.vertical
+              ? "flex-start"
+              : t.align === "start"
+                ? "flex-start"
+                : t.align === "end"
+                  ? "flex-end"
+                  : "center",
             writingMode: t.vertical ? "vertical-rl" : undefined,
             fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
             outline: showLow && t.low ? `2px solid #c43c3c` : undefined,
             // 縦書きの字サイズは幅基準。ただし氏名欄は w=cell*1.6 と広く、w*0.6 だと
             // ~19px で大きすぎる(mock は 11px 相当)。氏名欄だけ w*0.38(≈12px@cell20)に落とす。
-            // タイトルは従来どおり w*0.6、横書きは h*0.55。
+            // 横書きは矩形の高さ基準だが、文字数ぶんの幅が無ければ
+            // そこまで縮めて 1 行に収める(「思・判・表」のような長いラベルを折り返さない)。
             fontSize: u(
               Math.round(
                 t.vertical
                   ? t.w * (t.kind === "nameBox" ? 0.38 : 0.6)
-                  : t.h * 0.55,
+                  : Math.min(
+                      t.h * (t.kind === "points" ? POINTS_RATIO : TEXT_RATIO),
+                      t.w / Math.max(1, advanceEm(t.content)),
+                    ),
               ),
             ),
+            lineHeight: 1,
             // 氏名欄は mock 同様に字間(letterSpacing)を開けて読みやすくする。
             letterSpacing: t.kind === "nameBox" ? "0.4em" : undefined,
+            // 氏名欄はフリーテキストなので全角スペース(記入スペース)を潰さない。
+            // 横書きのラベル・分母は 1 行に収める(折り返させない)。
+            whiteSpace: t.kind === "nameBox" ? "pre" : t.vertical ? undefined : "nowrap",
+            // 枠からあふれる氏名欄はクリップする。
+            overflow: t.kind === "nameBox" ? "hidden" : undefined,
           } as CSSProperties}
         >
           {t.content}

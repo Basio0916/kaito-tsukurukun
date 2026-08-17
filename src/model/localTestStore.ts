@@ -1,5 +1,6 @@
 import type { EditorDoc, LayoutConfig, SavedTest, TestSummary } from "./types";
 import type { TestStore } from "./testStore";
+import { hydrateSavedTest } from "./normalize";
 
 export const TEST_KEY_PREFIX = "kaito-tsukurukun:test:";
 
@@ -40,7 +41,7 @@ export function createLocalTestStore(opts?: {
       if (!raw) continue;
       try {
         const parsed: unknown = JSON.parse(raw);
-        if (isSavedTest(parsed)) out.push(parsed);
+        if (isSavedTest(parsed)) out.push(hydrateSavedTest(parsed));
       } catch {
         // 壊れたレコードは無視する(他のテストを巻き添えにしない)
       }
@@ -55,7 +56,7 @@ export function createLocalTestStore(opts?: {
     if (!raw) return null;
     try {
       const parsed: unknown = JSON.parse(raw);
-      return isSavedTest(parsed) ? parsed : null;
+      return isSavedTest(parsed) ? hydrateSavedTest(parsed) : null;
     } catch {
       return null;
     }

@@ -36,6 +36,12 @@ export interface PrintProps {
   blocks: number;
   columns: number;
   overflow: boolean;
+  // 紙面の体裁の設定(どれが使われているかを見て、既定値の見直しに使う)。
+  show_points: boolean;
+  rubric_band: "columns" | "sections" | "off";
+  kanten_totals: boolean;
+  title_size: "s" | "m" | "l";
+  name_size: "s" | "m" | "l";
 }
 
 /**
@@ -99,6 +105,11 @@ const ALLOWED_KEYS: Record<UsageEventName, readonly string[]> = {
     "blocks",
     "columns",
     "overflow",
+    "show_points",
+    "rubric_band",
+    "kanten_totals",
+    "title_size",
+    "name_size",
   ],
   ai_extract: [
     "status",

@@ -15,7 +15,7 @@ export function buildCase01() {
     paperSize: "B4",
     cellSizeMm: 10,
     showRubricBoxes: true,
-    rubricCategories: ["知・技", "思・表"],
+    rubricCategories: ["知・技", "思・判・表"],
   };
   const scale = printScale(config.cellSizeMm);
   const layout = layoutSheet(doc, config, scale);

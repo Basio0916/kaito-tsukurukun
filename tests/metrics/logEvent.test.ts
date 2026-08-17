@@ -81,6 +81,11 @@ describe("logEvent", () => {
         blocks: 30,
         columns: 21,
         overflow: false,
+        show_points: true,
+        rubric_band: "sections",
+        kanten_totals: false,
+        title_size: "m",
+        name_size: "l",
         // 型では弾かれるが、実行時にも落ちることを確かめる
         title: "二学期期末考査",
         doc: { sections: [] },
@@ -97,6 +102,11 @@ describe("logEvent", () => {
       blocks: 30,
       columns: 21,
       overflow: false,
+      show_points: true,
+      rubric_band: "sections",
+      kanten_totals: false,
+      title_size: "m",
+      name_size: "l",
     });
   });
 
@@ -111,6 +121,11 @@ describe("logEvent", () => {
       blocks: 1,
       columns: 1,
       overflow: false,
+      show_points: false,
+      rubric_band: "off",
+      kanten_totals: false,
+      title_size: "m",
+      name_size: "m",
     })).not.toThrow();
     await Promise.resolve();
   });

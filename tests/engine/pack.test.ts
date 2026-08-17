@@ -16,49 +16,52 @@ const parent = (label: string, children: QNode[]): QNode =>
 const brk = (): QNode =>
   ({ id: `t${n++}`, label: "改行", children: [], block: { ...defaultBlock(), type: "break" } });
 const H = 10;
+// 罫線ぶんの上乗せ(lineCells)は 0 にして、ラベル/マスの算術だけを見る
+const pack = (qs: QNode[], h: number = H, lineCells = 0) => packSection(qs, h, lineCells);
 
 describe("packSection", () => {
   it("収まるブロックは同一列に縦積み", () => {
-    const units = packSection([leaf("問一", { n: 3 }), leaf("問二", { n: 3 })], H);
+    const units = pack([leaf("問一", { n: 3 }), leaf("問二", { n: 3 })], H);
     expect(units.length).toBe(1);
     expect(units[0].kind).toBe("col");
   });
   it("入らないブロックは分割せず次列へ(ブロック不可分)", () => {
-    const units = packSection([leaf("問一", { n: 5 }), leaf("問二", { n: 5 })], H);
-    // 問一=1+5=6, 問二=6 → 合計12>H → 2列
+    const units = pack([leaf("問一", { n: 5 }), leaf("問二", { n: 5 })], H);
+    // 問一=0.5+5=5.5, 問二=5.5 → 合計11>H → 2列
     expect(units.length).toBe(2);
     expect(units.every((u) => u.kind === "col")).toBe(true);
   });
   it("列高を超えるブロックは span になり、chunk 合計 = セル数", () => {
     const q = leaf("問一", { n: 25 });
-    const units = packSection([q], H);
+    const units = pack([q], H);
     expect(units[0].kind).toBe("span");
     const span = units[0] as Span;
     expect(span.chunks.reduce((a: number, c: number) => a + c, 0)).toBe(blockCells(q.block!));
-    expect(Math.max(...span.chunks)).toBeLessThanOrEqual(H - 1); // ラベル1個ぶん引く
+    // ラベル1行 = 0.5 マス。端数はチャンクに使えないので実質 H-1 が上限
+    expect(Math.max(...span.chunks)).toBeLessThanOrEqual(H - 1);
   });
   it("composition は colLen 単位で分割される", () => {
-    const units = packSection([leaf("問二", { type: "composition", n: 100, colLen: 20 })], 23);
+    const units = pack([leaf("問二", { type: "composition", n: 100, colLen: 20 })], 23);
     const span = units[0] as Span;
     expect(span.kind).toBe("span");
     expect(span.chunks).toEqual([20, 20, 20, 20, 20]);
   });
   it("祖先ラベルはグループ先頭に付き、改列時に再掲される", () => {
     const tree = [parent("問一", [leaf("①", { n: 6 }), leaf("②", { n: 6 })])];
-    const units = packSection(tree, H);
-    // ① = 祖先1+自1+6 = 8 → 列0。② は残り2に入らず改列 → 祖先再掲
+    const units = pack(tree, H);
+    // ① = (祖先1+自1)*0.5+6 = 7 → 列0。② は残り3に入らず改列 → 祖先再掲
     expect(units.length).toBe(2);
     expect((units[0] as Col).pieces[0].pre).toEqual(["問一"]);
     expect((units[1] as Col).pieces[0].pre).toEqual(["問一"]);
   });
   it("同一列のグループ2番目以降は祖先を表示しない", () => {
     const tree = [parent("問一", [leaf("①", { n: 2 }), leaf("②", { n: 2 })])];
-    const units = packSection(tree, H);
+    const units = pack(tree, H);
     expect((units[0] as Col).pieces[1].pre).toEqual([]);
   });
   it("改行ブロックは次のブロックを新しい列の先頭に送る(小ブロック2つが2列に)", () => {
-    // 改行なしなら 問一(1+3)+問二(1+3)=8 <= H=10 で1列。改行を挟むと2列。
-    const units = packSection([leaf("問一", { n: 3 }), brk(), leaf("問二", { n: 3 })], H);
+    // 改行なしなら 問一(0.5+3)+問二(0.5+3)=7 <= H=10 で1列。改行を挟むと2列。
+    const units = pack([leaf("問一", { n: 3 }), brk(), leaf("問二", { n: 3 })], H);
     expect(units.length).toBe(2);
     expect(units.every((u) => u.kind === "col")).toBe(true);
     expect((units[0] as Col).pieces.map((p) => p.q.label)).toEqual(["問一"]);
@@ -69,56 +72,73 @@ describe("packSection", () => {
     const tree = [parent("問一", [leaf("①", { n: 2 })]), brk(), parent("問一b", [leaf("②", { n: 2 })])];
     // 別々の親にすると分かりにくいので、同一親内の改行は範囲外。ここは section 直下の
     // 改行が「次リーフを列頭にする→ full chain 再掲」を確認する。
-    const units = packSection(tree, H);
+    const units = pack(tree, H);
     expect(units.length).toBe(2);
     expect((units[1] as Col).pieces[0].pre).toEqual(["問一b"]);
   });
   it("連続する改行でも空列は生じない(ちょうど2列)", () => {
-    const units = packSection([leaf("問一", { n: 3 }), brk(), brk(), leaf("問二", { n: 3 })], H);
+    const units = pack([leaf("問一", { n: 3 }), brk(), brk(), leaf("問二", { n: 3 })], H);
     expect(units.length).toBe(2);
   });
   it("section 先頭・末尾の改行は無効果・クラッシュしない", () => {
-    const units = packSection([brk(), leaf("問一", { n: 3 }), brk()], H);
+    const units = pack([brk(), leaf("問一", { n: 3 }), brk()], H);
     expect(units.length).toBe(1);
     expect((units[0] as Col).pieces.map((p) => p.q.label)).toEqual(["問一"]);
   });
   it("またぎのラベル帯も col と同じ縦積みなので、祖先の行数ぶん予約する", () => {
     // 問四>{（１）,（２）}。（２）は 25 マスで H=10 を超えるので span。
-    // 帯は「問四」「（２）」の2行なので chunkSize = H-2 = 8。
+    // 帯は「問四」「（２）」の2行 = 1 マスぶんなので chunkSize = floor(H-1) = 9。
     const tree = [parent("問四", [leaf("（１）", { n: 2 }), leaf("（２）", { n: 25 })])];
-    const units = packSection(tree, H);
+    const units = pack(tree, H);
     const span = units[1] as Span;
     expect(span.kind).toBe("span");
     expect(span.leaf.pre).toEqual(["問四"]);
-    expect(span.chunks).toEqual([8, 8, 8, 1]);
+    expect(span.chunks).toEqual([9, 9, 7]);
   });
   it("1列に収まりそうなギリギリのまたぎも、帯2行ぶん引いて2列に割る", () => {
-    // （２）は 1+1+9=11 > H=10 で col に入らず span。帯を2行取るので chunkSize=8。
-    const tree = [parent("問四", [leaf("（１）", { n: 1 }), leaf("（２）", { n: 9 })])];
-    const units = packSection(tree, H);
+    // （２）は 0.5+0.5+10=11 > H=10 で col に入らず span。帯2行=1マスぶん引いて chunkSize=9。
+    const tree = [parent("問四", [leaf("（１）", { n: 1 }), leaf("（２）", { n: 10 })])];
+    const units = pack(tree, H);
     const span = units[1] as Span;
-    expect(span.chunks).toEqual([8, 1]);
+    expect(span.chunks).toEqual([9, 1]);
   });
   it("またぎのあとは自動改列せず、最終列の余りに後続を積む", () => {
-    // 問一 25マス(祖先なし=帯1行) → chunks=[9,9,7]。最終列は 帯1 + 7 = 8 使用、残り2。
-    // 問二(1+1=2)はそこへ入るので新しい列を起こさない。
-    const units = packSection([leaf("問一", { n: 25 }), leaf("問二", { n: 1 })], H);
+    // 問一 25マス(祖先なし=帯1行) → chunks=[9,9,7]。最終列は 帯0.5 + 7 = 7.5 使用、残り2.5。
+    // 問二(0.5+1=1.5)はそこへ入るので新しい列を起こさない。
+    const units = pack([leaf("問一", { n: 25 }), leaf("問二", { n: 1 })], H);
     expect(units.length).toBe(1);
     const span = units[0] as Span;
     expect(span.tail.map((p) => p.q.label)).toEqual(["問二"]);
   });
   it("またぎ最終列の余りに入らない後続は次の列へ送る", () => {
-    // 問二(1+5=6) は残り2に入らない → span の左に新しい col。
-    const units = packSection([leaf("問一", { n: 25 }), leaf("問二", { n: 5 })], H);
+    // 問二(0.5+5=5.5) は残り2.5に入らない → span の左に新しい col。
+    const units = pack([leaf("問一", { n: 25 }), leaf("問二", { n: 5 })], H);
     expect(units.length).toBe(2);
     expect((units[0] as Span).tail).toEqual([]);
     expect((units[1] as Col).pieces.map((p) => p.q.label)).toEqual(["問二"]);
   });
   it("またぎ直後に改行を置けば従来どおり改列する", () => {
-    const units = packSection([leaf("問一", { n: 25 }), brk(), leaf("問二", { n: 1 })], H);
+    const units = pack([leaf("問一", { n: 25 }), brk(), leaf("問二", { n: 1 })], H);
     expect(units.length).toBe(2);
     expect((units[0] as Span).tail).toEqual([]);
     expect((units[1] as Col).pieces[0].pre).toEqual([]); // 列頭なので fullChain(祖先なし)
+  });
+  it("piece の境界罫線ぶん(lineCells)も予約するので、ぎりぎりの列は1つ溢れる", () => {
+    // 1マスブロック(0.5+1=1.5)は H=10 に6個(9.0)。lineCells=0.1 を足すと1個1.6で
+    // 6個=9.6 だが7個目は 11.2 で入らない…という境目を、罫線ぶんが効くかで見る。
+    // lineCells=0 なら 1.5*6=9 + 7個目 1.5 = 10.5 でやはり6個。H=9.6 で差が出る。
+    const six = () => Array.from({ length: 7 }, (_, i) => leaf(`問${i}`, { n: 1 }));
+    expect((pack(six(), 9.6, 0)[0] as Col).pieces.length).toBe(6); // 1.5*6=9.0 ≤ 9.6
+    expect((pack(six(), 9.6, 0.1)[0] as Col).pieces.length).toBe(6); // 1.6*6=9.6 ≤ 9.6
+    expect((pack(six(), 9.5, 0.1)[0] as Col).pieces.length).toBe(5); // 1.6*6=9.6 > 9.5
+  });
+  it("またぎのチャンクも境界罫線ぶんを引いてから切り捨てる", () => {
+    // 帯1行(0.5) + 罫線 0.1 → avail = floor(10 - 0.6) = 9
+    const units = pack([leaf("問一", { n: 25 })], 10, 0.1);
+    expect((units[0] as Span).chunks).toEqual([9, 9, 7]);
+    // 罫線ぶんが 0.5 を超えると 1 マス減る: floor(10 - 0.5 - 0.6) = 8
+    const units2 = pack([leaf("問一", { n: 25 })], 10, 0.6);
+    expect((units2[0] as Span).chunks).toEqual([8, 8, 8, 1]);
   });
   it("中間祖先ラベルは部分木の開始リーフで再掲される(問二>{①(A,B),②(A,B)})", () => {
     // ユーザー報告ケース。1マスずつの小ブロックで H を十分大きくとり1列に収める。
@@ -128,8 +148,8 @@ describe("packSection", () => {
         parent("②", [leaf("A", { n: 1 }), leaf("B", { n: 1 })]),
       ]),
     ];
-    // 各ピース高: pre.length + 1(自ラベル) + cells。①A=2+1+1=4, ①B=1, ②A=1+1+1=3, ②B=1 → 計9 < H
-    const units = packSection(tree, 20);
+    // 各ピース高: (pre.length + 1)*0.5 + cells。①A=1.5+1=2.5, ①B=1.5, ②A=1+1=2, ②B=1.5 → 計7.5 < H
+    const units = pack(tree, 20);
     expect(units.length).toBe(1);
     const col = units[0] as Col;
     expect(col.pieces.map((p) => p.pre)).toEqual([

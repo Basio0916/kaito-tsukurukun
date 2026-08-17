@@ -3,6 +3,7 @@ import {
   countUnset,
   countUnsetPoints,
   pointsByKanten,
+  sectionKantenTotals,
   sectionTotals,
   sumPoints,
   totalPoints,
@@ -51,6 +52,16 @@ describe("points", () => {
   it("pointsByKanten: 観点ごとに合計する", () => {
     expect(pointsByKanten(doc())).toEqual({ knowledge: 7, thinking: 7 });
   });
+  it("pointsByKanten: 配点が 1 つも無い観点は null(分母は空欄)", () => {
+    const d: EditorDoc = {
+      version: 1, title: "T",
+      sections: [{ id: "s1", label: "一", questions: [
+        leaf("a", { points: 5, kanten: "knowledge" }),
+        leaf("b", { points: null, kanten: "thinking" }),
+      ] }],
+    };
+    expect(pointsByKanten(d)).toEqual({ knowledge: 5, thinking: null });
+  });
   it("countUnset / countUnsetPoints: 未設定の解答欄を数える(改行は数えない)", () => {
     expect(countUnset(doc().sections[0].questions)).toBe(0);
     expect(countUnsetPoints(doc())).toBe(1);
@@ -85,7 +96,21 @@ describe("points", () => {
     };
     expect(totalPoints(d)).toBe(0);
     expect(countUnsetPoints(d)).toBe(2);
-    expect(pointsByKanten(d)).toEqual({ knowledge: 0, thinking: 0 });
+    expect(pointsByKanten(d)).toEqual({ knowledge: null, thinking: null });
+  });
+  it("sectionKantenTotals: 大問ごと・観点ごとに合計する", () => {
+    // 大問一: 思・表 2+5=7 / 知・技 3、大問二: 知・技 4(思・表 は未設定のみ)
+    expect(sectionKantenTotals(doc())).toEqual({
+      s1: { knowledge: 3, thinking: 7 },
+      s2: { knowledge: 4, thinking: null },
+    });
+  });
+  it("sectionKantenTotals: 配点が 1 つも無い大問は null(分母は空欄)", () => {
+    const d: EditorDoc = {
+      version: 1, title: "T",
+      sections: [{ id: "s3", label: "三", questions: [leaf("a", { points: null })] }],
+    };
+    expect(sectionKantenTotals(d)).toEqual({ s3: { knowledge: null, thinking: null } });
   });
   it("配点 0 は未設定と区別される", () => {
     const d: EditorDoc = {

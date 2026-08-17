@@ -11,7 +11,7 @@ const config: LayoutConfig = {
   rubricCategories: ["知・技", "思・表"],
 };
 // 手計算しやすい素朴なスケール
-const S = { cell: 10, line: 1, label: 6, sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
+const S = { cell: 10, line: 1, label: 5, sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
 
 const miniDoc: EditorDoc = {
   version: 1, title: "T",
@@ -23,8 +23,8 @@ const miniDoc: EditorDoc = {
 
 describe("layoutSheet 最小ケース(choice 2マス)の手計算検証", () => {
   const L = layoutSheet(miniDoc, config, S);
-  // piece 内部高 = label(6) + 2セル(20) = 26。col 融合外形高 = 26 + 2*line = 28。
-  // F7: 縦線は sectionHead 枠(高さ 8)と融合し y=0 から始まる連続1本(len=35)になる。
+  // piece 内部高 = label(5) + 2セル(20) = 25。col 融合外形高 = 25 + 2*line = 27。
+  // F7: 縦線は sectionHead 枠(高さ 7)と融合し y=0 から始まる連続1本になる。
   const reg = L.regions.find((r) => r.blockId === "q1")!.rects[0];
   it("piece の縦線2本は sectionHead 枠と融合した連続線として piece 全高を跨ぐ", () => {
     const spans = (s: { y: number; len: number }) => s.y <= reg.y && s.y + s.len >= reg.y + reg.h;
@@ -291,8 +291,9 @@ describe("カラムまたぎの最終列に後続ブロックを続ける(tail)"
 });
 
 describe("またぎのラベル帯は col と同じ縦積み(「問四 （２）」とマージしない)", () => {
-  // H=21。（２）は 1(祖先)+1(自)+20 = 22 でちょうど col に入らず span になる。
-  // 帯は「問四」「（２）」の2行なので chunkSize=19 → 19,1 の2列に割る。
+  // H=21。ラベル帯は1行 0.5 マスなので（２）は 0.5(祖先)+0.5(自)+21 = 22 で
+  // ちょうど col に入らず span になる。帯2行(1マス)+境界罫線(0.1マス)を引くので
+  // chunkSize = floor(21-1.1) = 19 → 19,2 の2列に割る。
   const doc: EditorDoc = {
     version: 1, title: "T",
     sections: [{ id: "s1", label: "四", questions: [
@@ -300,7 +301,7 @@ describe("またぎのラベル帯は col と同じ縦積み(「問四 （２）
         { id: "c1", label: "（１）", children: [],
           block: { ...defaultBlock(), type: "cells", n: 1, kanten: "knowledge" } },
         { id: "c2", label: "（２）", children: [],
-          block: { ...defaultBlock(), type: "cells", n: 20, kanten: "thinking" } },
+          block: { ...defaultBlock(), type: "cells", n: 21, kanten: "thinking" } },
       ] },
     ]}],
   };
@@ -314,7 +315,7 @@ describe("またぎのラベル帯は col と同じ縦積み(「問四 （２）
     expect(bandTexts.map((t) => t.content)).toEqual(["問四", "（２）"]);
   });
   it("2行ぶんの高さが帯に確保される(文字が帯からはみ出さない)", () => {
-    // 帯 rect = 上枠line + 2*label + 底線line = 1 + 12 + 1 = 14
+    // 帯 rect = 上枠line + 2*label + 底線line = 1 + 10 + 1 = 12
     expect(band.h).toBe(2 * S.line + 2 * S.label);
     expect(bandTexts[0].y).toBe(band.y + S.line);
     expect(bandTexts[1].y).toBe(band.y + S.line + S.label);
@@ -322,10 +323,58 @@ describe("またぎのラベル帯は col と同じ縦積み(「問四 （２）
     const body = L.regions.find((r) => r.blockId === "c2")!.rects[1];
     expect(body.y).toBe(band.y + band.h - S.line);
   });
-  it("帯が2行になったぶん容量が減り、19+1 の2列に割れる", () => {
+  it("帯が2行になったぶん容量が減り、19+2 の2列に割れる", () => {
     const rects = L.regions.find((r) => r.blockId === "c2")!.rects;
     const cells = rects.slice(1).map((r) => (r.h - 2 * S.line) / S.cell);
-    expect(cells).toEqual([19, 1]);
+    expect(cells).toEqual([19, 2]);
+  });
+});
+
+describe("配点の数字(showPoints)", () => {
+  // 問一(親)配下に ①3点 / ②未設定。作文は列をまたぐ(ラベルは群の上に1つ)。
+  const pointsDoc: EditorDoc = {
+    version: 1, title: "P",
+    sections: [{ id: "s1", label: "一", questions: [
+      { id: "p", label: "問一", children: [
+        { id: "c1", label: "①", children: [],
+          block: { ...defaultBlock(), type: "choice", count: 1, kanten: "knowledge", points: 3 } },
+        { id: "c2", label: "②", children: [],
+          block: { ...defaultBlock(), type: "choice", count: 1, kanten: "knowledge", points: null } },
+      ] },
+      { id: "w", label: "問二", children: [],
+        block: { ...defaultBlock(), type: "cells", n: 40, kanten: "thinking", points: 10 } },
+    ]}],
+  };
+  const on = layoutSheet(pointsDoc, { ...config, showPoints: true }, S);
+  const off = layoutSheet(pointsDoc, config, S);
+  const pointsOf = (l: typeof on) => l.texts.filter((t) => t.kind === "points");
+
+  it("配点は ① のラベルセルに出て、親の 問一 のラベルには出ない", () => {
+    const p3 = pointsOf(on).find((t) => t.content === "3")!;
+    expect(p3).toBeTruthy();
+    // 「①」ラベルのセルに重なる(祖先ラベル「問一」のセルではない)。右端の罫線に
+    // くっつかないよう、右側だけわずかに内側へ寄せる。
+    const own = on.texts.find((t) => t.kind === "label" && t.content === "①")!;
+    const ancestor = on.texts.find((t) => t.kind === "label" && t.content === "問一")!;
+    expect(p3.y).toBe(own.y);
+    expect(p3.h).toBe(own.h);
+    expect(p3.x).toBeGreaterThan(own.x);              // 右端から少し内側
+    expect(p3.x + p3.w).toBe(own.x + own.w);          // 左端はセルの内寸左端のまま
+    expect(p3.align).toBe("end");                      // 右寄せ
+    expect(p3.y).not.toBe(ancestor.y);
+  });
+  it("またぎのブロックは群ラベルに 1 つだけ出る", () => {
+    const spanRects = on.regions.find((r) => r.blockId === "w")!.rects;
+    expect(spanRects.length).toBeGreaterThan(2); // またぎになっている
+    expect(pointsOf(on).filter((t) => t.content === "10")).toHaveLength(1);
+  });
+  it("配点が未設定のブロックには何も出ない", () => {
+    // 出るのは ①(3) と 問二(10) の 2 つだけ。② は未設定なので出ない。
+    expect(pointsOf(on).map((t) => t.content).sort()).toEqual(["10", "3"]);
+  });
+  it("オフなら配点は 1 つも出ない(他の描画は変わらない)", () => {
+    expect(pointsOf(off)).toHaveLength(0);
+    expect(off.segments).toEqual(on.segments);
   });
 });
 

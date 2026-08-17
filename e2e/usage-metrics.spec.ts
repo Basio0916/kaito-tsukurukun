@@ -101,11 +101,18 @@ test("印刷の記録は紙面の設定と規模だけで、入力した文章�
       "rubric_count",
       "rubric_on",
       "sections",
+      "show_points",
+      "rubric_band",
+      "kanten_totals",
+      "title_size",
+      "name_size",
     ].sort(),
   );
   expect(props.paper_size).toBe("B4");
   expect(props.cell_mm).toBe(10);
   expect(props.rubric_on).toBe(true);
+  expect(props.rubric_band).toBe("columns");
+  expect(props.show_points).toBe(false);
 
   // 送信した全イベントのどこにもタイトルの文字列が出てこない
   expect(JSON.stringify(sent)).not.toContain(secret);

@@ -45,7 +45,7 @@ test("case01 印刷PDF: 被覆マップ外に dark 画素が無い(罫線はみ�
     paperSize: "B4",
     cellSizeMm: 10,
     showRubricBoxes: true,
-    rubricCategories: ["知・技", "思・表"],
+    rubricCategories: ["知・技", "思・判・表"],
   };
   const scale = printScale(config.cellSizeMm);
   const layout = layoutSheet(doc, config, scale);
