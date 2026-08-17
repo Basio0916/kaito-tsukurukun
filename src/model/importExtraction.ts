@@ -46,6 +46,7 @@ function toBlock(af: ExAnswerField, qConf: number): Block {
     kanten: af.kanten ?? kantenFallback(af.type),
     low: qConf < 0.85 || af.confidence < 0.85,
     reviewed: false,
+    points: af.points ?? null,   // 0 は 0 のまま。読み取れなかった(null)は未設定
   };
 }
 
