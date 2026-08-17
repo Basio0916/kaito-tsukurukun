@@ -12,8 +12,8 @@ const q = (label: string, block?: Block): QNode => ({
   block,
 });
 
-// テンプレートから新規ブロックを作る。type/n/nStart/nEnd/count/colLen/kanten は
-// 引き継ぎ、設問固有・状態フィールドはリセットする。
+// テンプレートから新規ブロックを作る。type/n/nStart/nEnd/count/colLen/kanten/points
+// は引き継ぎ(同じ配点の解答欄が続くことが多い)、設問固有・状態フィールドはリセットする。
 const blockFromTemplate = (tpl: Block): Block => ({
   ...tpl,
   prefix: "",

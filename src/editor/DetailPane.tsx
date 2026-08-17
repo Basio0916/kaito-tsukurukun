@@ -1,4 +1,5 @@
 import type { Block, QNode } from "../model/types";
+import { sumPoints } from "../model/points";
 import { TYPES } from "./TreePane";
 
 const inp = {
@@ -19,6 +20,14 @@ type Props = {
   onAddChild: (id: string) => void;
   onMakeParent: (id: string) => void;
   onRemove: (id: string) => void;
+};
+
+// 入力値 → 配点。空欄は未設定(null)、それ以外は非負の整数に丸める。
+const toPoints = (v: string): number | null => {
+  if (v.trim() === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(0, Math.round(n));
 };
 
 export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove }: Props) {
@@ -65,6 +74,7 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
             問ラベル
             <input value={node.label} onChange={(e) => onUpdate(node.id, { label: e.target.value })} style={inp} />
           </label>
+          <div style={{ color: "#666" }}>配点 {sumPoints(node.children)}(子の合計)</div>
           <button
             onClick={() => onAddChild(node.id)}
             style={{
@@ -137,6 +147,18 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
               <option value="knowledge">知識・技能</option>
               <option value="thinking">思考・判断・表現</option>
             </select>
+          </label>
+          <label>
+            配点(このブロック全体)
+            <input
+              type="number"
+              min="0"
+              step="1"
+              placeholder="未設定"
+              value={block.points ?? ""}
+              onChange={(e) => onUpdate(node.id, { block: { points: toPoints(e.target.value) } })}
+              style={inp}
+            />
           </label>
           {block.type === "box" && (
             <label>

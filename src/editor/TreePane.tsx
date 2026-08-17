@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { BlockType, QNode, SectionNode } from "../model/types";
+import { countUnset, sumPoints } from "../model/points";
 
 // mock の TYPES マップ(表示名)。詳細ペインと共有する。
 // break は種類 select に出さない(TreeNode/DetailPane で特別扱い)ため除外する。
@@ -152,6 +153,7 @@ type SectionHeaderProps = {
 };
 
 function SectionHeader({ section, index, count, onLabel, onMove }: SectionHeaderProps) {
+  const total = sumPoints(section.questions);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(section.label);
 
@@ -209,6 +211,9 @@ function SectionHeader({ section, index, count, onLabel, onMove }: SectionHeader
             {section.label}
           </span>
         )}
+        <span style={{ fontFamily: "inherit", fontSize: 11, fontWeight: 400, color: "#888", marginLeft: 8 }}>
+          小計 {total}
+        </span>
       </span>
       <span style={{ display: "flex", flexDirection: "column" }}>
         <button
@@ -243,77 +248,95 @@ type Props = {
 };
 
 export function TreePane({ sections, sel, onSelect, onMove, onSectionLabel, onMoveSection, onAddBlock, onAddBreak, onAddSection }: Props) {
+  const total = sections.reduce((sum, s) => sum + sumPoints(s.questions), 0);
+  const unset = sections.reduce((n, s) => n + countUnset(s.questions), 0);
   return (
     <div
       style={{
         width: 220,
         background: "#faf9f6",
         borderRight: "1px solid #ddd8cc",
-        overflowY: "auto",
-        padding: "10px 10px 20px",
+        display: "flex",
+        flexDirection: "column",
       }}
     >
-      <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>構成</div>
-      {sections.map((s, si) => (
-        <div key={s.id} style={{ marginBottom: 10 }}>
-          <SectionHeader
-            section={s}
-            index={si}
-            count={sections.length}
-            onLabel={onSectionLabel}
-            onMove={onMoveSection}
-          />
-          {s.questions.map((n) => (
-            <TreeNode key={n.id} node={n} depth={0} sel={sel} onSelect={onSelect} onMove={onMove} />
-          ))}
-          <div style={{ display: "flex", gap: 4, marginTop: 3 }}>
-            <button
-              onClick={() => onAddBlock(si)}
-              style={{
-                fontSize: 11,
-                background: "none",
-                border: "1px dashed #bbb4a2",
-                borderRadius: 4,
-                padding: "3px 8px",
-                cursor: "pointer",
-                color: "#777",
-                flex: 1,
-              }}
-            >
-              ＋ ブロックを追加
-            </button>
-            <button
-              onClick={() => onAddBreak(si)}
-              style={{
-                fontSize: 11,
-                background: "none",
-                border: "1px dashed #bbb4a2",
-                borderRadius: 4,
-                padding: "3px 8px",
-                cursor: "pointer",
-                color: "#777",
-                whiteSpace: "nowrap",
-              }}
-            >
-              ＋ 改行を追加
-            </button>
+      <div style={{ flex: 1, overflowY: "auto", padding: "10px 10px 20px" }}>
+        <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>構成</div>
+        {sections.map((s, si) => (
+          <div key={s.id} style={{ marginBottom: 10 }}>
+            <SectionHeader
+              section={s}
+              index={si}
+              count={sections.length}
+              onLabel={onSectionLabel}
+              onMove={onMoveSection}
+            />
+            {s.questions.map((n) => (
+              <TreeNode key={n.id} node={n} depth={0} sel={sel} onSelect={onSelect} onMove={onMove} />
+            ))}
+            <div style={{ display: "flex", gap: 4, marginTop: 3 }}>
+              <button
+                onClick={() => onAddBlock(si)}
+                style={{
+                  fontSize: 11,
+                  background: "none",
+                  border: "1px dashed #bbb4a2",
+                  borderRadius: 4,
+                  padding: "3px 8px",
+                  cursor: "pointer",
+                  color: "#777",
+                  flex: 1,
+                }}
+              >
+                ＋ ブロックを追加
+              </button>
+              <button
+                onClick={() => onAddBreak(si)}
+                style={{
+                  fontSize: 11,
+                  background: "none",
+                  border: "1px dashed #bbb4a2",
+                  borderRadius: 4,
+                  padding: "3px 8px",
+                  cursor: "pointer",
+                  color: "#777",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                ＋ 改行を追加
+              </button>
+            </div>
           </div>
-        </div>
-      ))}
-      <button
-        onClick={onAddSection}
+        ))}
+        <button
+          onClick={onAddSection}
+          style={{
+            fontSize: 12,
+            background: "#fff",
+            border: "1px solid #ccc6b8",
+            borderRadius: 5,
+            padding: "5px 10px",
+            cursor: "pointer",
+            width: "100%",
+          }}
+        >
+          ＋ 大問を追加
+        </button>
+      </div>
+      {/* 配点の確かめ用。合計だけでは入れ忘れに気づけないので未入力数を隣に出す。 */}
+      <div
         style={{
-          fontSize: 12,
-          background: "#fff",
-          border: "1px solid #ccc6b8",
-          borderRadius: 5,
-          padding: "5px 10px",
-          cursor: "pointer",
-          width: "100%",
+          borderTop: "1px solid #ddd8cc",
+          padding: "6px 10px",
+          fontSize: 11,
+          display: "flex",
+          justifyContent: "space-between",
+          background: "#f4f2ec",
         }}
       >
-        ＋ 大問を追加
-      </button>
+        <span style={{ color: "#555" }}>合計 {total}</span>
+        <span style={{ color: unset ? "#9b6b1c" : "#999" }}>未入力 {unset}</span>
+      </div>
     </div>
   );
 }
