@@ -37,7 +37,7 @@ interface EditorDoc {
 }
 ```
 - `showRubricBoxes` はそのまま(オンオフ)。`rubricBandMode` を別フィールドにするのは、既存の `deriveH` / metrics `rubric_on` / e2e fixture / Toolbar を触らずに済ませるため。
-- `nameText` の既定: `${gradeLabel ?? "三年"}　組　号　氏名　　　　　　　　　`(ラベルの間に記入スペース、氏名の後に 9 マスぶんのスペース。ユーザー指定の形)。`normalizeDoc` が `nameText` 欠損時に組み立てる。以後 `gradeLabel` は読むだけで書かない(残しても害は無い)。
+- `nameText` の既定: `${gradeLabel ?? "三年"}　　組　　　号　氏名　　　　　　　　`(組の前 2・号の前 3・氏名の前 1・後 8 マス。現行の記入幅にできるだけ近い形。ユーザー指定)。`normalizeDoc` が `nameText` 欠損時に組み立てる。以後 `gradeLabel` は読むだけで書かない(残しても害は無い)。
 - version を上げない: 省略可能フィールドの追加と既定値補完のみで、旧アプリが新データを読んでも無視するだけ(氏名欄が旧表示に戻るだけ)。
 
 ### 2. 読み込みの正規化は 1 か所

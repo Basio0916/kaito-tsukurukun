@@ -5,7 +5,7 @@
 ## 1. データモデルと正規化
 
 - [ ] 1.1 `src/model/types.ts`: `LayoutConfig` に `showPoints?` / `rubricBandMode?` / `showKantenTotals?` / `titleSize?` / `nameSize?`、`EditorDoc` に `nameText?`(`gradeLabel?` は残す)。`defaultLayoutConfig()` に既定値。`SizeStep` 型
-- [ ] 1.2 `src/model/normalize.ts`(新規): `normalizeLayoutConfig(raw)`(欠損は既定値)、`normalizeDoc(raw)`(`nameText` 欠損は `gradeLabel` から組み立て。既定「三年　組　号　氏名　　　　　　　　　」)、`hydrateSavedTest(raw)`。React 非依存
+- [ ] 1.2 `src/model/normalize.ts`(新規): `normalizeLayoutConfig(raw)`(欠損は既定値)、`normalizeDoc(raw)`(`nameText` 欠損は `gradeLabel` から組み立て。既定「三年　　組　　　号　氏名　　　　　　　　」)、`hydrateSavedTest(raw)`。React 非依存
 - [ ] 1.3 `localTestStore` / `remoteTestStore` / `draft.loadDraft` / `bootstrap`(旧単一スロット)の読み込みを `hydrateSavedTest` に寄せる(書き込み側は触らない)
 - [ ] 1.4 `src/model/points.ts`: `sectionKantenTotals(doc)`(section id × kanten → 合計)を追加
 - [ ] 1.5 テスト: `tests/model/normalize.test.ts`(config 欠損 / doc の `nameText` 欠損と `gradeLabel` あり・なし / 不正値)、既存 store テストに「旧形式を 3 経路で開くと同じ結果」、`points.test.ts` に `sectionKantenTotals`
@@ -32,7 +32,7 @@
 ## 5. エディタ・取り込み
 
 - [ ] 5.1 `src/editor/Toolbar.tsx`: 学年入力 → 「氏名欄」テキスト入力、「配点を印字」チェック、「列ごと / 大問ごと」ラジオ(観点欄オフで無効)、「観点別合計」チェック、「タイトル文字」「氏名欄文字」の 大中小。`reducer.ts` に `setNameText`(`setGradeLabel` は削除)。`App.tsx` の配線
-- [ ] 5.2 `src/model/importExtraction.ts`: `meta.grade` から既定の形(「◯年　組　号　氏名　　　　　　　　　」)で `nameText` を組み立てる(`gradeLabel` は書かない)。`bootstrap.ts` のサンプル・空テストも同じ既定の形に
+- [ ] 5.2 `src/model/importExtraction.ts`: `meta.grade` から既定の形(「◯年　　組　　　号　氏名　　　　　　　　」)で `nameText` を組み立てる(`gradeLabel` は書かない)。`bootstrap.ts` のサンプル・空テストも同じ既定の形に
 - [ ] 5.3 e2e(`e2e/layout-options.spec.ts`): 各設定を切り替えて紙面が変わり、再読み込みで残る。氏名欄に「教室名　　コース　　氏名　　」を入れて空きが出る
 
 ## 6. 計測
