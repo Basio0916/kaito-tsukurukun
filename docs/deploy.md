@@ -106,13 +106,28 @@ Vercel プロジェクトの **Settings → Environment Variables** で登録す
 
 ### 2. スキーマ適用
 
-Supabase ダッシュボードの **SQL Editor** に `supabase/migrations/0001_feedback.sql` の内容を
-貼って実行する。作られるもの:
+`supabase/migrations/` を番号順に適用する。CLI が速い(ダッシュボードの **SQL Editor** に
+中身を貼って実行してもよい)。
 
-- `feedback` テーブル(自由記述2欄 + 任意の連絡先 + 経路 + 送信元テスト)
-- RLS: **insert だけ**を anon / authenticated に許可。select のポリシーは作らない
-  = anon キーでは誰も読めない。読むのはダッシュボード(service role)から。
-- 長さ制限と「全欄空は不可」を CHECK 制約で担保する。
+```bash
+supabase link --project-ref <project-ref>
+supabase db push
+```
+
+| ファイル | 作られるもの |
+| --- | --- |
+| `0001_feedback.sql` | `feedback` テーブル(自由記述2欄 + 任意の連絡先 + 経路 + 送信元テスト) |
+| `0002_tests.sql` | `tests` テーブル(アカウントに保存するテスト)。`feedback.user_id` を退会時 `set null` に変更 |
+| `0003_usage_events.sql` | `usage_events` テーブル(利用イベント。操作の種類と数値だけ) |
+
+共通する設計:
+
+- RLS: `feedback` と `usage_events` は **insert だけ**を anon / authenticated に許可。
+  select のポリシーは作らない = anon キーでは誰も読めない。読むのはダッシュボード
+  (service role)から。`tests` だけは自分の行(`user_id = auth.uid()`)を読み書きできる。
+- 長さ・値域は CHECK 制約で担保する(アプリ側の検証に頼らない)。
+- 退会(`auth.users` の削除)で `feedback` と `usage_events` の行は消さず、`user_id` だけ
+  外して匿名の記録として残す。`tests` は消える(`on delete cascade`)。
 
 ### 3. 環境変数の登録
 
@@ -147,12 +162,7 @@ Supabase ダッシュボードの **Authentication** で設定する。
    独自ドメイン + Resend を使う(手順は下の「④.6 メール送信(Resend)」)。
 5. **Email Templates**: 「Confirm signup」「Reset password」を**日本語**に書き換える
    (既定は英語のまま届く)。本文は `docs/email-templates.md` にあるものを貼る。
-6. マイグレーションは CLI で適用する(SQL Editor に貼ってもよい)。
-
-   ```bash
-   supabase link --project-ref <project-ref>
-   supabase db push
-   ```
+6. マイグレーションの適用は「2. スキーマ適用」で済ませておく(`supabase db push`)。
 
 ### 5.4 独自ドメイン(kaito-tsukurukun.com)
 
@@ -217,6 +227,30 @@ Supabase 無料プランは一定期間アクセスが無いとプロジェク�
 季節利用で数か月の谷間があるため、`vercel.json` の `crons` で **毎週月曜 03:00 UTC** に
 `/api/health` を叩いて起こしておく。デプロイ後、Vercel の **Settings → Cron Jobs** に
 ジョブが登録されていることを確認する。
+
+### 7. 利用状況の読み方(`usage_events`)
+
+「誰がどれくらい使っているか」は `usage_events` に貯まる。**管理画面は作っていない**ので、
+Supabase ダッシュボードの **SQL Editor** で読む。よく使うクエリは
+`supabase/queries/usage.sql` に用意してある(冒頭のコメントに用途を書いてある)。
+
+| 知りたいこと | クエリ |
+| --- | --- |
+| 1人あたり年間の AI 抽出回数の分布(有料化の線を引く根拠) | `ai_extract_per_subject` |
+| 一度使った人が戻ってきたか(継続率) | `retention` |
+| 作ったテストのうち印刷まで行った割合 | `print_reach` |
+| どの紙面設定が使われているか | `print_settings` |
+| 月ごとの利用量(季節性) | `monthly` |
+| AI 抽出の成功率と 1 回あたりの平均トークン(実コスト) | `ai_extract_cost` |
+
+読むときの注意:
+
+- 主体は **匿名 id(ブラウザ単位)** が基本。ログイン済みの行には `user_id` も入るので、
+  複数端末の同一人物を束ねたいときは `user_id` 基準のクエリを使う。
+- anon キーで誰でも insert できる(`feedback` と同じ前提)。極端な外れ値は集計から除く。
+- 記録されるのは操作の種類と数値だけで、設問やタイトルの文章は入らない。
+  `props` にキーを足すときは、個人情報や入力内容が混ざらないことを必ず確認する
+  (許可リストは `src/metrics/events.ts`)。
 
 ---
 
