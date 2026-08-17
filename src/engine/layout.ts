@@ -237,7 +237,6 @@ function emitCol(
   u: Extract<Unit, { kind: "col" }>, X: number, y0: number, s: Scale, out: SheetLayout,
   leftNeighborH: number, isRightmost: boolean,
 ): number {
-  const W = colW(s);
   const HW = s.cell + s.line;
   const innerHs = u.pieces.map((p) => pieceInnerH(p, s));
   // 融合外形高: 上枠 line + 各 piece(innerH + 下線 line)。
@@ -252,12 +251,26 @@ function emitCol(
     out.segments.push({ kind: "v", x: X, y: y0, len: fusedH, style: "solid" });
   }
 
-  let cyTop = y0 + s.line; // 現在の piece の内容開始 y(上の境界線の直下)
-  u.pieces.forEach((p, pi) => {
+  emitPieces(u.pieces, X, y0 + s.line, s, out);
+
+  return fusedH;
+}
+
+// 1本の列(右辺 X・幅 colW)に piece を上から隙間なく縦積みする。
+// cyTop0 = 先頭 piece の内容開始 y(上の境界線の直下)。上枠・縦線は呼び出し元が
+// 所有し、ここではラベル帯・セル run・piece 境界の底線・HitRegion だけを出す。
+// col unit の本体と、span 最終列の tail(またぎの下に続く piece)で共用する。
+function emitPieces(
+  pieces: Piece[], X: number, cyTop0: number, s: Scale, out: SheetLayout,
+): void {
+  const W = colW(s);
+  const HW = s.cell + s.line;
+  let cyTop = cyTop0;
+  pieces.forEach((p) => {
     const b = p.q.block!;
     const labels = [...p.pre, p.q.label];
     const runs = cellRuns(b);
-    const innerH = innerHs[pi];
+    const innerH = pieceInnerH(p, s);
 
     // ラベル帯。テキスト矩形・網掛けは innerX/innerW(左右 v 線の内縁)から導出する。
     let cy = cyTop;
@@ -280,7 +293,7 @@ function emitCol(
       cy += runH(run, s);
     });
 
-    // 底線(= 下の piece との共有境界、または col の底)。角重ね。
+    // 底線(= 下の piece との共有境界、または列の底)。角重ね。
     const bottomY = cyTop + innerH;
     out.segments.push({ kind: "h", x: X, y: bottomY, len: HW, style: "solid" });
 
@@ -288,8 +301,15 @@ function emitCol(
     out.regions.push({ blockId: p.q.id, rects: [{ x: X, y: cyTop - s.line, w: W, h: innerH + s.line }] });
     cyTop = bottomY + s.line; // 次 piece は共有境界線の直下から
   });
+}
 
-  return fusedH;
+// span の本体列 ci の高さ(帯底線=本体上枠の外縁から列の底線の外縁まで)。
+// = 上枠line + chunk*cell + 底枠line。最終列は tail(またぎの下に続く piece)を含む。
+function spanColH(u: Extract<Unit, { kind: "span" }>, s: Scale, ci: number): number {
+  const tail = ci === u.chunks.length - 1
+    ? u.tail.reduce((a, p) => a + pieceInnerH(p, s) + s.line, 0)
+    : 0;
+  return 2 * s.line + u.chunks[ci] * s.cell + tail;
 }
 
 // span の外形高(帯 + 端列の本体)。edge=0 は右端列(k=0)、edge=1 は左端列(最終列)。
@@ -297,8 +317,7 @@ function emitCol(
 // (c*cell + 2line)が境界 line を共有し、外形高は従来より line ぶん低い。
 // = 上枠line + label + 共有境界line + c*cell + 底枠line = 3line + label + c*cell。
 function spanEdgeH(u: Extract<Unit, { kind: "span" }>, s: Scale, edge: 0 | 1): number {
-  const c = edge === 0 ? u.chunks[0] : u.chunks[u.chunks.length - 1];
-  return 3 * s.line + s.label + c * s.cell;
+  return s.line + s.label + spanColH(u, s, edge === 0 ? 0 : u.chunks.length - 1);
 }
 
 // span unit(カラムまたぎ)。editor-mock.jsx:236-268 の式を線分化する。
@@ -329,8 +348,8 @@ function emitSpan(
   // 本体の top 枠を境界線と共有する(帯↔本体の平行二重線=欠陥③の解消)。本体内容の
   // 開始は bodyY+line = y+2line+label で従来と同じ。境界 h 線は正規化層で1本に畳まれる。
   const bodyY = bandBottom; // = y + line + label(帯底線と共有)
-  const hOf = (k: number) =>
-    k === 0 ? chunks[0] : k === chunks.length ? chunks[k - 1] : Math.max(chunks[k - 1], chunks[k]);
+  // 内側縦線の高さ: 両隣の本体列の高い方(最終列は tail ぶん伸びる)。
+  const innerVH = (k: number) => Math.max(spanColH(u, s, k - 1), spanColH(u, s, k));
   for (let k = 0; k <= chunks.length; k++) {
     const vx = X + k * step;
     if (k === 0) {
@@ -343,7 +362,7 @@ function emitSpan(
       out.segments.push({ kind: "v", x: vx, y, len: Math.max(spanEdgeH(u, s, 1), leftNeighborH), style: "solid" });
     } else {
       // 内側縦線: 本体のみ(帯下から)。
-      out.segments.push({ kind: "v", x: vx, y: bodyY, len: hOf(k) * s.cell + 2 * s.line, style: "solid" });
+      out.segments.push({ kind: "v", x: vx, y: bodyY, len: innerVH(k), style: "solid" });
     }
   }
   // 各列: 上枠・底線・セル run
@@ -362,10 +381,13 @@ function emitSpan(
     };
     emitRun(chunkRun, b, colX, bodyY + s.line, s, out);
     // 底線: 各列が自分の高さで打ち切る(角重ね)
-    out.segments.push({
-      kind: "h", x: colX, y: bodyY + s.line + nCells * s.cell, len: hw, style: "solid",
-    });
+    const bodyBottom = bodyY + s.line + nCells * s.cell;
+    out.segments.push({ kind: "h", x: colX, y: bodyBottom, len: hw, style: "solid" });
     rects.push({ x: colX, y: bodyY, w: colW(s), h: nCells * s.cell + 2 * s.line });
+    // tail: 最終列(左端)の底線の下に後続 piece を続けて積む。境界線は本体の底線を共有。
+    if (ci === chunks.length - 1 && u.tail.length) {
+      emitPieces(u.tail, colX, bodyBottom + s.line, s, out);
+    }
   });
   out.regions.push({ blockId: leaf.q.id, rects });
 }
@@ -394,13 +416,14 @@ function chunkChars(b: Block, chunks: number[], ci: number, nCells: number): (st
 // kanten は単一代表ではなく、その列に含まれる観点の集合(混在列は両方入る)。
 interface UnitProj { x: number; w: number; kanten: Set<Kanten>; }
 
-// unit に含まれる観点の集合。col は全 piece のブロックの和、span は leaf のブロック。
+// unit に含まれる観点の集合。col は全 piece のブロックの和、span は leaf + tail のブロック。
 function unitKanten(u: Unit): Set<Kanten> {
   const set = new Set<Kanten>();
   if (u.kind === "col") {
     for (const p of u.pieces) if (p.q.block) set.add(p.q.block.kanten);
-  } else if (u.leaf.q.block) {
-    set.add(u.leaf.q.block.kanten);
+  } else {
+    if (u.leaf.q.block) set.add(u.leaf.q.block.kanten);
+    for (const p of u.tail) if (p.q.block) set.add(p.q.block.kanten);
   }
   if (set.size === 0) set.add("knowledge");
   return set;

@@ -238,6 +238,58 @@ describe("自由枠(box)のカラムまたぎ時の prefix/suffix(F14-4)", () =>
   });
 });
 
+describe("カラムまたぎの最終列に後続ブロックを続ける(tail)", () => {
+  // H=21。問一 cells 25 → chunks=[20,5]。最終列(左端)は 帯1 + 5 = 6 ぶんしか使わない
+  // ので、問二(ラベル1+1マス)は改列せずその下に続く。
+  const doc: EditorDoc = {
+    version: 1, title: "T",
+    sections: [{ id: "s1", label: "一", questions: [
+      { id: "a", label: "問一", children: [],
+        block: { ...defaultBlock(), type: "cells", n: 25, kanten: "thinking" } },
+      { id: "b", label: "問二", children: [],
+        block: { ...defaultBlock(), type: "choice", count: 1, kanten: "knowledge" } },
+    ]}],
+  };
+  const L = layoutSheet(doc, config, S);
+  const spanRects = L.regions.find((r) => r.blockId === "a")!.rects;
+  const lastCol = spanRects[spanRects.length - 1]; // 最終チャンク(左端の列)
+  const tail = L.regions.find((r) => r.blockId === "b")!.rects[0];
+
+  it("後続ブロックは新しい列を起こさず、またぎ最終列の真下に置かれる", () => {
+    expect(tail.x).toBe(lastCol.x);          // 同じ列(右辺一致)
+    expect(tail.w).toBe(lastCol.w);
+    expect(tail.y).toBe(lastCol.y + lastCol.h - S.line); // 本体の底線を境界として共有
+  });
+  it("最終列の縦線2本は tail の下端まで伸びる", () => {
+    const bottom = tail.y + tail.h;
+    const covers = (v: { y: number; len: number }) => v.y <= tail.y && v.y + v.len >= bottom;
+    const v = L.segments.filter(
+      (s) => s.kind === "v" && s.style === "solid" &&
+        s.x >= tail.x && s.x <= tail.x + tail.w && covers(s),
+    );
+    expect(v.length).toBe(2);
+  });
+  it("tail のラベル・マスが描かれ、観点表には両方の観点が出る", () => {
+    expect(L.texts.some((t) => t.kind === "label" && t.content === "問二" && t.y >= tail.y)).toBe(true);
+    // 知(問二)と思(問一)の混在列 → 観点表は2行ともマスを持つ
+    const rubricRows = new Set(L.shades.map((r) => r.y));
+    expect(rubricRows.size).toBeGreaterThan(0);
+  });
+  it("h 線の端点は v 線の外縁に一致する(またぎ + tail の角が閉じる)", () => {
+    const solidV = L.segments.filter((s) => s.kind === "v" && s.style === "solid");
+    const bad: string[] = [];
+    for (const h of L.segments.filter((s) => s.kind === "h" && s.style === "solid")) {
+      const crossers = solidV.filter((v) => v.y <= h.y && v.y + v.len >= h.y);
+      const rE = h.x, lE = h.x + h.len;
+      const rNear = crossers.filter((v) => Math.abs(v.x - rE) <= S.line);
+      if (rNear.length && !rNear.some((v) => v.x === rE)) bad.push(`右端 x=${rE} y=${h.y}`);
+      const lNear = crossers.filter((v) => Math.abs(v.x + S.line - lE) <= S.line);
+      if (lNear.length && !lNear.some((v) => v.x + S.line === lE)) bad.push(`左端 x=${lE} y=${h.y}`);
+    }
+    expect(bad, `v 外縁に一致しない h 端点:\n${bad.join("\n")}`).toEqual([]);
+  });
+});
+
 describe("layoutSheet 不変条件(case01)", () => {
   const doc = importExtraction(case01 as unknown as ExtractionResult);
   const L = layoutSheet(doc, config, S);

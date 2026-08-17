@@ -82,6 +82,37 @@ describe("packSection", () => {
     expect(units.length).toBe(1);
     expect((units[0] as Col).pieces.map((p) => p.q.label)).toEqual(["問一"]);
   });
+  it("またぎのラベル帯は1行にマージされるので、祖先があっても予約は1行ぶん", () => {
+    // 問四>{（１）,（２）}。（２）は 25 マスで H=10 を超えるので span。
+    // 帯は「問四 （２）」の1行なので chunkSize = H-1 = 9(祖先ぶん引かない)。
+    const tree = [parent("問四", [leaf("（１）", { n: 2 }), leaf("（２）", { n: 25 })])];
+    const units = packSection(tree, H);
+    const span = units[1] as Span;
+    expect(span.kind).toBe("span");
+    expect(span.leaf.pre).toEqual(["問四"]);
+    expect(span.chunks).toEqual([9, 9, 7]);
+  });
+  it("またぎのあとは自動改列せず、最終列の余りに後続を積む", () => {
+    // 問一 25マス → chunks=[9,9,7]。最終列は 帯1 + 7 = 8 使用、残り2。
+    // 問二(1+1=2)はそこへ入るので新しい列を起こさない。
+    const units = packSection([leaf("問一", { n: 25 }), leaf("問二", { n: 1 })], H);
+    expect(units.length).toBe(1);
+    const span = units[0] as Span;
+    expect(span.tail.map((p) => p.q.label)).toEqual(["問二"]);
+  });
+  it("またぎ最終列の余りに入らない後続は次の列へ送る", () => {
+    // 問二(1+5=6) は残り2に入らない → span の左に新しい col。
+    const units = packSection([leaf("問一", { n: 25 }), leaf("問二", { n: 5 })], H);
+    expect(units.length).toBe(2);
+    expect((units[0] as Span).tail).toEqual([]);
+    expect((units[1] as Col).pieces.map((p) => p.q.label)).toEqual(["問二"]);
+  });
+  it("またぎ直後に改行を置けば従来どおり改列する", () => {
+    const units = packSection([leaf("問一", { n: 25 }), brk(), leaf("問二", { n: 1 })], H);
+    expect(units.length).toBe(2);
+    expect((units[0] as Span).tail).toEqual([]);
+    expect((units[1] as Col).pieces[0].pre).toEqual([]); // 列頭なので fullChain(祖先なし)
+  });
   it("中間祖先ラベルは部分木の開始リーフで再掲される(問二>{①(A,B),②(A,B)})", () => {
     // ユーザー報告ケース。1マスずつの小ブロックで H を十分大きくとり1列に収める。
     const tree = [
