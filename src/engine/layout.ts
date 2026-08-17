@@ -312,12 +312,17 @@ function spanColH(u: Extract<Unit, { kind: "span" }>, s: Scale, ci: number): num
   return 2 * s.line + u.chunks[ci] * s.cell + tail;
 }
 
+// ラベル帯の高さ(上枠の外縁から帯底線の外縁の手前まで)= 上枠line + 行数 * label。
+// 帯は幅が足りれば1行、足りなければ祖先ラベルを縦積みした複数行になる(pack の band)。
+const spanBandH = (u: Extract<Unit, { kind: "span" }>, s: Scale) =>
+  s.line + u.band.length * s.label;
+
 // span の外形高(帯 + 端列の本体)。edge=0 は右端列(k=0)、edge=1 は左端列(最終列)。
 // F7 Step1: 帯底線と本体 top 枠を1本に融合したため、帯高(2line+label)と本体高
 // (c*cell + 2line)が境界 line を共有し、外形高は従来より line ぶん低い。
 // = 上枠line + label + 共有境界line + c*cell + 底枠line = 3line + label + c*cell。
 function spanEdgeH(u: Extract<Unit, { kind: "span" }>, s: Scale, edge: 0 | 1): number {
-  return s.line + s.label + spanColH(u, s, edge === 0 ? 0 : u.chunks.length - 1);
+  return spanBandH(u, s) + spanColH(u, s, edge === 0 ? 0 : u.chunks.length - 1);
 }
 
 // span unit(カラムまたぎ)。editor-mock.jsx:236-268 の式を線分化する。
@@ -330,24 +335,27 @@ function emitSpan(
   const { leaf, chunks } = u;
   const b = leaf.q.block!;
   const w = spanW(s, chunks.length);
-  const bandText = [...leaf.pre, leaf.q.label].join(" ");
   const step = s.line + s.cell;
   const HW = s.cell + s.line; // Item A: 本体列の横線長(角重ね・平行重ねなし)
 
-  // ラベル帯(横結合): 上枠+帯下線(全幅・角重ね)。左右の帯縦線は本体外側縦線に融合する。
+  // ラベル帯(横結合): 上枠+各行の下線(全幅・角重ね)。左右の帯縦線は本体外側縦線に融合する。
+  // 行は通常1つ(祖先+自ラベルをマージ)。帯が狭いときだけ col と同じ縦積みになる。
   out.segments.push({ kind: "h", x: X, y, len: w, style: "solid" });
-  out.texts.push({
-    x: innerX(X, s), y: y + s.line, w: innerW(w, s), h: s.label, content: bandText,
-    vertical: false, kind: "label", low: b.low, blockId: leaf.q.id,
+  let bandBottom = y + s.line;
+  u.band.forEach((text) => {
+    out.texts.push({
+      x: innerX(X, s), y: bandBottom, w: innerW(w, s), h: s.label, content: text,
+      vertical: false, kind: "label", low: b.low, blockId: leaf.q.id,
+    });
+    bandBottom += s.label;
+    out.segments.push({ kind: "h", x: X, y: bandBottom, len: w, style: "solid" });
   });
-  const bandBottom = y + s.line + s.label;
-  out.segments.push({ kind: "h", x: X, y: bandBottom, len: w, style: "solid" });
 
   // 本体縦線 k=0..n。外側(k=0 右端 / k=n 左端)は帯を貫く全高に融合、内側は本体のみ。
   // F7 Step1: またぎ帯の底線と本体 top 線を1本に融合する。bodyY を帯底線に一致させ、
   // 本体の top 枠を境界線と共有する(帯↔本体の平行二重線=欠陥③の解消)。本体内容の
   // 開始は bodyY+line = y+2line+label で従来と同じ。境界 h 線は正規化層で1本に畳まれる。
-  const bodyY = bandBottom; // = y + line + label(帯底線と共有)
+  const bodyY = bandBottom; // = y + spanBandH(帯底線と共有)
   // 内側縦線の高さ: 両隣の本体列の高い方(最終列は tail ぶん伸びる)。
   const innerVH = (k: number) => Math.max(spanColH(u, s, k - 1), spanColH(u, s, k));
   for (let k = 0; k <= chunks.length; k++) {
@@ -366,7 +374,7 @@ function emitSpan(
     }
   }
   // 各列: 上枠・底線・セル run
-  const rects: Rect[] = [{ x: X, y, w, h: 2 * s.line + s.label }];
+  const rects: Rect[] = [{ x: X, y, w, h: spanBandH(u, s) + s.line }];
   chunks.forEach((nCells, ci) => {
     const colX = X + ci * step; // この列の右辺
     // F7: 実線 h 線は縦線間ぶん(len=cell+line)で出すだけ。左端の外側左縦線への

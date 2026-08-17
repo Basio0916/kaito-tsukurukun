@@ -290,6 +290,46 @@ describe("カラムまたぎの最終列に後続ブロックを続ける(tail)"
   });
 });
 
+describe("狭いまたぎのラベル帯は縦積みにする(1行に詰めると折り返して崩れる)", () => {
+  // H=21。（２）は 1(祖先)+1(自)+20 = 22 でちょうど col に入らず span になる。
+  // 1行帯なら chunkSize=20 で1列に収まるが、1列幅の帯に「問四 （２）」は入らない。
+  // → 帯を2行(問四 / （２）)にして chunkSize=19 → 19,1 の2列に割る。
+  const doc: EditorDoc = {
+    version: 1, title: "T",
+    sections: [{ id: "s1", label: "四", questions: [
+      { id: "p", label: "問四", children: [
+        { id: "c1", label: "（１）", children: [],
+          block: { ...defaultBlock(), type: "cells", n: 1, kanten: "knowledge" } },
+        { id: "c2", label: "（２）", children: [],
+          block: { ...defaultBlock(), type: "cells", n: 20, kanten: "thinking" } },
+      ] },
+    ]}],
+  };
+  const L = layoutSheet(doc, config, S);
+  const band = L.regions.find((r) => r.blockId === "c2")!.rects[0];
+  const bandTexts = L.texts
+    .filter((t) => t.kind === "label" && t.blockId === "c2")
+    .sort((a, b) => a.y - b.y);
+
+  it("帯は2行に分かれ、マージした1行にはしない", () => {
+    expect(bandTexts.map((t) => t.content)).toEqual(["問四", "（２）"]);
+  });
+  it("2行ぶんの高さが帯に確保される(文字が帯からはみ出さない)", () => {
+    // 帯 rect = 上枠line + 2*label + 底線line = 1 + 12 + 1 = 14
+    expect(band.h).toBe(2 * S.line + 2 * S.label);
+    expect(bandTexts[0].y).toBe(band.y + S.line);
+    expect(bandTexts[1].y).toBe(band.y + S.line + S.label);
+    // 本体(マス)は帯底線の下から始まる
+    const body = L.regions.find((r) => r.blockId === "c2")!.rects[1];
+    expect(body.y).toBe(band.y + band.h - S.line);
+  });
+  it("帯が2行になったぶん容量が減り、19+1 の2列に割れる", () => {
+    const rects = L.regions.find((r) => r.blockId === "c2")!.rects;
+    const cells = rects.slice(1).map((r) => (r.h - 2 * S.line) / S.cell);
+    expect(cells).toEqual([19, 1]);
+  });
+});
+
 describe("layoutSheet 不変条件(case01)", () => {
   const doc = importExtraction(case01 as unknown as ExtractionResult);
   const L = layoutSheet(doc, config, S);

@@ -92,6 +92,27 @@ describe("packSection", () => {
     expect(span.leaf.pre).toEqual(["問四"]);
     expect(span.chunks).toEqual([9, 9, 7]);
   });
+  it("またぎが1列に収まる幅だと帯に「問四 （２）」が入らないので、ラベルを縦積みして取り直す", () => {
+    // （２）は 1+1+9=11 > H=10 で col に入らず span。1行帯なら chunkSize=9 で1列に
+    // 収まってしまうが、1列幅の帯に「問四 （２）」は入らない(折り返して崩れる)。
+    // → col と同じ縦積み(2行)にして chunkSize=8 → 8,1 の2列に割る。
+    const tree = [parent("問四", [leaf("（１）", { n: 1 }), leaf("（２）", { n: 9 })])];
+    const units = packSection(tree, H);
+    const span = units[1] as Span;
+    expect(span.band).toEqual(["問四", "（２）"]);
+    expect(span.chunks).toEqual([8, 1]);
+  });
+  it("2列以上に広がる帯なら「問四 （２）」を1行にマージする", () => {
+    const tree = [parent("問四", [leaf("（１）", { n: 1 }), leaf("（２）", { n: 10 })])];
+    const units = packSection(tree, H);
+    const span = units[1] as Span;
+    expect(span.band).toEqual(["問四 （２）"]);
+    expect(span.chunks).toEqual([9, 1]);
+  });
+  it("祖先がなければ帯は常に1行(自ラベルだけ)", () => {
+    const span = packSection([leaf("問一", { n: 25 })], H)[0] as Span;
+    expect(span.band).toEqual(["問一"]);
+  });
   it("またぎのあとは自動改列せず、最終列の余りに後続を積む", () => {
     // 問一 25マス → chunks=[9,9,7]。最終列は 帯1 + 7 = 8 使用、残り2。
     // 問二(1+1=2)はそこへ入るので新しい列を起こさない。
