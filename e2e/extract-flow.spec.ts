@@ -82,7 +82,8 @@ test.describe("自動作成が失敗したとき", () => {
   // 先生がここで手を止めると、そのまま帰ってしまう。エディタは単体で解答用紙を
   // 作れるので、失敗しても「手動で作れる」ことが必ず伝わる必要がある。
   const cases = [
-    { reason: "parse", expect: "うまく読み取れませんでした" },
+    // parse も再試行で通ることが多いので「非対応」ではなく再試行を促す
+    { reason: "parse", expect: "もう一度お試し" },
     { reason: "upstream", expect: "もう一度お試し" },
     { reason: "config", expect: "設定に問題がある" },
   ];
