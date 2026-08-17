@@ -82,39 +82,25 @@ describe("packSection", () => {
     expect(units.length).toBe(1);
     expect((units[0] as Col).pieces.map((p) => p.q.label)).toEqual(["問一"]);
   });
-  it("またぎのラベル帯は1行にマージされるので、祖先があっても予約は1行ぶん", () => {
+  it("またぎのラベル帯も col と同じ縦積みなので、祖先の行数ぶん予約する", () => {
     // 問四>{（１）,（２）}。（２）は 25 マスで H=10 を超えるので span。
-    // 帯は「問四 （２）」の1行なので chunkSize = H-1 = 9(祖先ぶん引かない)。
+    // 帯は「問四」「（２）」の2行なので chunkSize = H-2 = 8。
     const tree = [parent("問四", [leaf("（１）", { n: 2 }), leaf("（２）", { n: 25 })])];
     const units = packSection(tree, H);
     const span = units[1] as Span;
     expect(span.kind).toBe("span");
     expect(span.leaf.pre).toEqual(["問四"]);
-    expect(span.chunks).toEqual([9, 9, 7]);
+    expect(span.chunks).toEqual([8, 8, 8, 1]);
   });
-  it("またぎが1列に収まる幅だと帯に「問四 （２）」が入らないので、ラベルを縦積みして取り直す", () => {
-    // （２）は 1+1+9=11 > H=10 で col に入らず span。1行帯なら chunkSize=9 で1列に
-    // 収まってしまうが、1列幅の帯に「問四 （２）」は入らない(折り返して崩れる)。
-    // → col と同じ縦積み(2行)にして chunkSize=8 → 8,1 の2列に割る。
+  it("1列に収まりそうなギリギリのまたぎも、帯2行ぶん引いて2列に割る", () => {
+    // （２）は 1+1+9=11 > H=10 で col に入らず span。帯を2行取るので chunkSize=8。
     const tree = [parent("問四", [leaf("（１）", { n: 1 }), leaf("（２）", { n: 9 })])];
     const units = packSection(tree, H);
     const span = units[1] as Span;
-    expect(span.band).toEqual(["問四", "（２）"]);
     expect(span.chunks).toEqual([8, 1]);
   });
-  it("2列以上に広がる帯なら「問四 （２）」を1行にマージする", () => {
-    const tree = [parent("問四", [leaf("（１）", { n: 1 }), leaf("（２）", { n: 10 })])];
-    const units = packSection(tree, H);
-    const span = units[1] as Span;
-    expect(span.band).toEqual(["問四 （２）"]);
-    expect(span.chunks).toEqual([9, 1]);
-  });
-  it("祖先がなければ帯は常に1行(自ラベルだけ)", () => {
-    const span = packSection([leaf("問一", { n: 25 })], H)[0] as Span;
-    expect(span.band).toEqual(["問一"]);
-  });
   it("またぎのあとは自動改列せず、最終列の余りに後続を積む", () => {
-    // 問一 25マス → chunks=[9,9,7]。最終列は 帯1 + 7 = 8 使用、残り2。
+    // 問一 25マス(祖先なし=帯1行) → chunks=[9,9,7]。最終列は 帯1 + 7 = 8 使用、残り2。
     // 問二(1+1=2)はそこへ入るので新しい列を起こさない。
     const units = packSection([leaf("問一", { n: 25 }), leaf("問二", { n: 1 })], H);
     expect(units.length).toBe(1);

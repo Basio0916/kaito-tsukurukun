@@ -312,10 +312,11 @@ function spanColH(u: Extract<Unit, { kind: "span" }>, s: Scale, ci: number): num
   return 2 * s.line + u.chunks[ci] * s.cell + tail;
 }
 
+// またぎのラベル帯に描く行(col と同じく祖先ラベルから1行ずつ縦積み)。
+const spanBand = (u: Extract<Unit, { kind: "span" }>) => [...u.leaf.pre, u.leaf.q.label];
 // ラベル帯の高さ(上枠の外縁から帯底線の外縁の手前まで)= 上枠line + 行数 * label。
-// 帯は幅が足りれば1行、足りなければ祖先ラベルを縦積みした複数行になる(pack の band)。
 const spanBandH = (u: Extract<Unit, { kind: "span" }>, s: Scale) =>
-  s.line + u.band.length * s.label;
+  s.line + spanBand(u).length * s.label;
 
 // span の外形高(帯 + 端列の本体)。edge=0 は右端列(k=0)、edge=1 は左端列(最終列)。
 // F7 Step1: 帯底線と本体 top 枠を1本に融合したため、帯高(2line+label)と本体高
@@ -339,10 +340,10 @@ function emitSpan(
   const HW = s.cell + s.line; // Item A: 本体列の横線長(角重ね・平行重ねなし)
 
   // ラベル帯(横結合): 上枠+各行の下線(全幅・角重ね)。左右の帯縦線は本体外側縦線に融合する。
-  // 行は通常1つ(祖先+自ラベルをマージ)。帯が狭いときだけ col と同じ縦積みになる。
+  // 祖先ラベルは col と同じく1行ずつ縦積み(帯幅は狭いので1行にマージしない)。
   out.segments.push({ kind: "h", x: X, y, len: w, style: "solid" });
   let bandBottom = y + s.line;
-  u.band.forEach((text) => {
+  spanBand(u).forEach((text) => {
     out.texts.push({
       x: innerX(X, s), y: bandBottom, w: innerW(w, s), h: s.label, content: text,
       vertical: false, kind: "label", low: b.low, blockId: leaf.q.id,
