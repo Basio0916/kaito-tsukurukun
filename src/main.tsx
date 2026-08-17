@@ -10,6 +10,7 @@ import SignupPage from './auth/SignupPage'
 import ResetPasswordPage from './auth/ResetPasswordPage'
 import LegalPage from './legal/LegalPage'
 import { SessionProvider } from './auth/SessionProvider'
+import { AppOpened } from './metrics/AppOpened'
 import { SheetView } from './render/SheetView'
 import { PrintSheet } from './render/PrintSheet'
 import { buildCase01 } from './render/fixture'
@@ -48,7 +49,8 @@ if (fixture === 'case01' && print) {
     </StrictMode>,
   )
 } else {
-  // Vercel Web Analytics は通常ルートのみ(e2e用の fixture/print ルートには計測を混ぜない)。
+  // 計測(Vercel Web Analytics と利用イベント)は通常ルートのみ
+  // (e2e用の fixture/print ルートには計測を混ぜない)。
   // 本番(Vercel)以外では計測エンドポイントが無いため実質no-op。
   // `/` は紹介ページ(index.html、React 外)。アプリの入口はテスト管理画面(/app)。
   // エディタは個別のテスト(/tests/:id)で開く。この HTML(app.html)は `/` 以外の
@@ -57,6 +59,7 @@ if (fixture === 'case01' && print) {
     <StrictMode>
       <BrowserRouter>
         <SessionProvider>
+          <AppOpened />
           <Routes>
             <Route path="/app" element={<LibraryPage />} />
             <Route path="/tests/:id" element={<App />} />

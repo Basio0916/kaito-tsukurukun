@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { track } from "@vercel/analytics/react";
+import { logAnalyticsEvent } from "../metrics/logEvent";
 import { useSession } from "../auth/session";
 import {
   NOW_MINUTES_OPTIONS,
@@ -109,7 +109,7 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
       userId,
     })
       .then(() => {
-        track("feedback_submitted", { trigger });
+        logAnalyticsEvent("feedback_submitted", { trigger });
         setState("done");
       })
       // 失敗しても入力は保持する(再送できるように)
@@ -117,7 +117,7 @@ export function FeedbackCard({ trigger, testId, onClose }: Props) {
   };
 
   const dismiss = () => {
-    if (state !== "done") track("feedback_dismissed", { trigger });
+    if (state !== "done") logAnalyticsEvent("feedback_dismissed", { trigger });
     onClose();
   };
 

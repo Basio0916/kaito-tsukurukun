@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { track } from "@vercel/analytics/react";
+import { logAnalyticsEvent, logEvent } from "../metrics/logEvent";
+import type { ExtractFailureCode, PrintProps } from "../metrics/events";
+import { useSession } from "../auth/session";
 import type { LayoutConfig } from "../model/types";
 import { PAPERS, defaultLayoutConfig } from "../model/types";
 import { docReducer } from "./reducer";
-import { findQ } from "../model/tree";
+import { findQ, flattenLeaves } from "../model/tree";
 import { layoutSheet } from "../engine/layout";
 import { printScale, PX_PER_MM, DIMS } from "../engine/scale";
 import { importExtraction } from "../model/importExtraction";
@@ -65,6 +67,19 @@ const FAILURE_FALLBACK = "自動作成に失敗しました。";
 const FAILURE_MANUAL_HINT =
   "解答用紙は手動でも作成できます。左の「＋ ブロックを追加」から、問と解答欄を追加していってください。";
 
+// 計測に残す失敗の分類。サーバーが返す種別(src/server/extractError.ts)だけを採り、
+// 知らない値は unknown に倒す(応答の文字列をそのまま記録に流さない)。
+const SERVER_FAILURE_CODES: readonly string[] = ["config", "upstream", "parse"];
+const isFailureCode = (v: unknown): v is ExtractFailureCode =>
+  typeof v === "string" && SERVER_FAILURE_CODES.includes(v);
+
+// /api/extract が返すコール毎の usage のうち、コスト計測に使う数値だけを受ける。
+interface ExtractCallUsage {
+  input_tokens?: number;
+  cache_read_input_tokens?: number;
+  output_tokens?: number;
+}
+
 // File を data:プレフィックスなしの base64 に変換する。
 const toBase64 = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -85,6 +100,7 @@ export default function App() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const { store, ready: storeReady } = useTestStore();
+  const { userId } = useSession();
   const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
   // 保存の状態。失敗中は下書きを端末に退避し、復帰したら送り直す。
   const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
@@ -136,6 +152,16 @@ export default function App() {
   useEffect(() => {
     if (status === "missing") navigate("/app", { replace: true, state: { notFound: true } });
   }, [status, navigate]);
+
+  // 「テストを開いた」は管理画面のボタンではなくここで出す(URL 直打ちや再読込でも
+  // 取りこぼさない)。同じテストでは 1 回だけ = ログインで store が差し替わっても
+  // 二重に数えない。
+  const openedLogged = useRef<string | null>(null);
+  useEffect(() => {
+    if (status !== "ready" || openedLogged.current === id) return;
+    openedLogged.current = id;
+    logEvent("test_opened", undefined, { testId: id, userId });
+  }, [status, id, userId]);
   // 既定ズームは 0.5(A3 ≈ 420mm × 3.78px/mm × 0.5 ≈ 794px)で中央ペインに全紙が
   // 余裕を持って収まる。zoom=1.0 は実寸(96px/inch のリファレンスディスプレイ)。
   const [zoom, setZoom] = useState(0.5);
@@ -162,6 +188,29 @@ export default function App() {
 
   const paper = PAPERS[config.paperSize];
   const overflow = layout.meta.overflow.exceeded;
+
+  // 印刷時に添える紙面の要約。設定と規模の数値だけで、ラベルや文章は含めない。
+  // beforeprint の購読を張り直さずに最新値を読めるよう ref に映す。
+  const printProps = useMemo<PrintProps>(
+    () => ({
+      paper_size: config.paperSize,
+      cell_mm: config.cellSizeMm,
+      rubric_on: config.showRubricBoxes,
+      rubric_count: config.rubricCategories.length,
+      sections: doc.sections.length,
+      blocks: doc.sections.reduce(
+        (n, s) => n + flattenLeaves(s.questions).filter((l) => l.q.block?.type !== "break").length,
+        0,
+      ),
+      columns: layout.meta.totalColumns,
+      overflow,
+    }),
+    [config, doc, layout, overflow],
+  );
+  const printPropsRef = useRef(printProps);
+  useEffect(() => {
+    printPropsRef.current = printProps;
+  }, [printProps]);
 
   // unit → 画面 px。0.05mm/unit × PX_PER_MM × zoom。
   const toPx = (v: number) => `${v * 0.05 * PX_PER_MM * zoom}px`;
@@ -232,13 +281,13 @@ export default function App() {
 
   // 印刷/PDF保存時のヘッダ・ファイル名は document.title を使う。印刷中だけ解答用紙の
   // タイトルに差し替え、印刷後に元へ戻す(印刷ボタン・Cmd+P どちらでも効くよう購読方式)。
-  // 計測(track "print")もこの購読に相乗り: ツールバーの印刷ボタン以外(Cmd+P・
+  // 計測("print")もこの購読に相乗り: ツールバーの印刷ボタン以外(Cmd+P・
   // ブラウザメニュー)からの印刷も取りこぼさないため、window の beforeprint を単一の
   // 計測ポイントにする(onPrint 単体だと打鍵経由の印刷が漏れる)。
   useEffect(() => {
     const original = document.title;
     const onBefore = () => {
-      track("print");
+      logEvent("print", printPropsRef.current, { testId: id, userId });
       if (doc.title) document.title = doc.title;
     };
     const onAfter = () => {
@@ -254,7 +303,7 @@ export default function App() {
         (!!meta && isUntouchedSeededSample({ id, ...meta }, seededSampleId(), editedInSession.current));
       if (trial) return;
       markFeedbackAsked(new Date().toISOString());
-      track("feedback_shown", { trigger: "after_print" });
+      logAnalyticsEvent("feedback_shown", { trigger: "after_print" });
       setFeedback("after_print");
     };
     window.addEventListener("beforeprint", onBefore);
@@ -263,7 +312,7 @@ export default function App() {
       window.removeEventListener("beforeprint", onBefore);
       window.removeEventListener("afterprint", onAfter);
     };
-  }, [doc.title, id, status]);
+  }, [doc.title, id, status, userId]);
 
   // ブロック追加後、新規ブロックを自動選択する(mock: addBlock 後の setSel(nq.id))。
   // reducer が id を生成するため、追加対象 section を控えて反映後に末尾を選ぶ。
@@ -288,13 +337,27 @@ export default function App() {
   // オプトイン確認 → クライアント側サイズ事前チェック → base64化 → POST → ステータス別エラー処理。
   const runAI = (file: File) => {
     if (!window.confirm(OPT_IN_CONFIRM)) return;
+    // 計測: 1 回の抽出につき、成否が確定してから 1 行だけ残す(コストの実測)。
+    // PDF の中身・ファイル名は送らない。バイト数と所要時間だけ。
+    const startedAt = Date.now();
+    const pdfBytes = file.size;
+    const logFailure = (reason: ExtractFailureCode) =>
+      logEvent(
+        "ai_extract",
+        { status: "error", reason, duration_ms: Date.now() - startedAt, pdf_bytes: pdfBytes },
+        { testId: id, userId },
+      );
+
     if (file.size > MAX_PDF_BYTES) {
       setAiError(`このPDFは大きすぎます(上限3MB)。\n${FAILURE_MANUAL_HINT}`);
+      logFailure("too_large");
       return;
     }
     setAiState("running");
     setAiError(null);
-    track("pdf_upload");
+    logAnalyticsEvent("pdf_upload");
+    // 応答を受け取る前に落ちたら network。以降は分岐で上書きする。
+    let failure: ExtractFailureCode = "network";
     // note で配っているサンプルPDFかどうかをこの場で判定して控える(送信はしない)。
     void file
       .arrayBuffer()
@@ -315,19 +378,48 @@ export default function App() {
       )
       .then(async (res) => {
         if (!res.ok) {
-          if (res.status === 413) throw new Error("このPDFは大きすぎます(上限3MB)。");
+          if (res.status === 413) {
+            failure = "too_large";
+            throw new Error("このPDFは大きすぎます(上限3MB)。");
+          }
           const body = (await res.json().catch(() => null)) as { reason?: string } | null;
+          failure = isFailureCode(body?.reason) ? body.reason : "unknown";
           throw new Error(FAILURE_MESSAGE[body?.reason ?? ""] ?? FAILURE_FALLBACK);
         }
-        const body = (await res.json()) as { extraction: ExtractionResult };
+        // 応答は受け取れた。ここから先の失敗は読み取り側の問題。
+        failure = "unknown";
+        const body = (await res.json()) as {
+          extraction: ExtractionResult;
+          usage?: ExtractCallUsage[];
+          provider?: string;
+          model?: string;
+        };
         dispatch({ type: "loadDoc", doc: importExtraction(body.extraction) });
         setAiState("done");
-        track("pdf_generate_complete");
+        const usage = body.usage ?? [];
+        const sum = (pick: (u: ExtractCallUsage) => number | undefined) =>
+          usage.reduce((n, u) => n + (pick(u) ?? 0), 0);
+        logEvent(
+          "ai_extract",
+          {
+            status: "ok",
+            provider: body.provider ?? null,
+            model: body.model ?? null,
+            calls: usage.length,
+            input_tokens: sum((u) => u.input_tokens),
+            cache_read_tokens: sum((u) => u.cache_read_input_tokens),
+            output_tokens: sum((u) => u.output_tokens),
+            duration_ms: Date.now() - startedAt,
+            pdf_bytes: pdfBytes,
+          },
+          { testId: id, userId },
+        );
       })
       .catch((err: unknown) => {
         setAiState("idle");
         const head = err instanceof Error ? err.message : FAILURE_FALLBACK;
         setAiError(`${head}\n${FAILURE_MANUAL_HINT}`);
+        logFailure(failure);
       });
   };
 
@@ -374,7 +466,7 @@ export default function App() {
         onRunAI={runAI}
         onBack={() => navigate("/app")}
         onFeedback={() => {
-          track("feedback_shown", { trigger: "manual" });
+          logAnalyticsEvent("feedback_shown", { trigger: "manual" });
           setFeedback("manual");
         }}
         saveState={saveState}

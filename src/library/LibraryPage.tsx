@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { track } from "@vercel/analytics/react";
+import { logAnalyticsEvent, logEvent } from "../metrics/logEvent";
 import type { TestSummary } from "../model/types";
 import { defaultLayoutConfig } from "../model/types";
 import { useTestStore } from "../store/useTestStore";
@@ -44,7 +44,7 @@ const fmt = (iso: string) => {
 
 export default function LibraryPage() {
   const { store, signedIn, ready } = useTestStore();
-  const { status } = useSession();
+  const { status, userId } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
   const [tests, setTests] = useState<TestSummary[] | null>(null);
@@ -101,7 +101,7 @@ export default function LibraryPage() {
       return;
     }
     void store.create({ doc: emptyDoc(), config: defaultLayoutConfig() }).then((t) => {
-      track("test_created");
+      logEvent("test_created", { source: "blank" }, { testId: t.id, userId });
       navigate(`/tests/${t.id}`);
     });
   };
@@ -112,14 +112,20 @@ export default function LibraryPage() {
       setLimitHit(true);
       return;
     }
-    track("test_duplicated");
-    void store.duplicate(id).then(reload);
+    void store.duplicate(id).then((t) => {
+      // 複製で生まれた新しいテストの id を添える(元の id ではない)。
+      logEvent("test_duplicated", undefined, { testId: t.id, userId });
+      return reload();
+    });
   };
 
   const onRemove = (id: string, title: string) => {
     if (!store) return;
     if (!window.confirm(`「${title}」を削除します。元に戻せません。よろしいですか?`)) return;
-    void store.remove(id).then(reload);
+    void store.remove(id).then(() => {
+      logEvent("test_deleted", undefined, { testId: id, userId });
+      return reload();
+    });
   };
 
   return (
@@ -157,7 +163,7 @@ export default function LibraryPage() {
         <button
           style={btn}
           onClick={() => {
-            track("feedback_shown", { trigger: "manual" });
+            logAnalyticsEvent("feedback_shown", { trigger: "manual" });
             setFeedbackOpen(true);
           }}
           title="使いにくかったところを教えてください"
@@ -296,7 +302,8 @@ export default function LibraryPage() {
               >
                 <button
                   onClick={() => {
-                    track("test_reopened");
+                    // 「開いた」の記録はエディタ側(App.tsx)で 1 回だけ出す。
+                    // URL 直打ちで開いた場合も取りこぼさないため。
                     navigate(`/tests/${t.id}`);
                   }}
                   style={{
