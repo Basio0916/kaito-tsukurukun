@@ -8,7 +8,7 @@ const TINY_PDF_BASE64 = Buffer.from("%PDF-1.4\n%%EOF\n").toString("base64");
 
 /** 固定の結果を返すモック Extractor */
 function makeExtractorMock(outcome: ExtractOutcome): Extractor & { extract: ReturnType<typeof vi.fn> } {
-  return { extract: vi.fn(async () => outcome) };
+  return { provider: "gemini", model: "gemini-3.6-flash", extract: vi.fn(async () => outcome) };
 }
 
 const okOutcome: ExtractOutcome = {
@@ -63,6 +63,8 @@ describe("extractHandler 委譲と正規化", () => {
     const json = res.json as {
       extraction: import("../../src/model/schema").ExtractionResult;
       usage: typeof okOutcome.usage;
+      provider: string;
+      model: string;
     };
     expect(json.extraction.meta.title).toBe("テスト");
     expect(json.extraction.sections.map((s) => s.label)).toEqual(["一", "二"]);
@@ -73,12 +75,18 @@ describe("extractHandler 委譲と正規化", () => {
     expect(json.extraction.sections[1].questions[0].answerField!.confidence).toBe(0.6);
     // usage は Extractor の返した配列がそのまま載る
     expect(json.usage).toEqual(okOutcome.usage);
+    // どのモデルで何トークン使ったかを後から読めるよう、Extractor が名乗る
+    // provider / model も載せる(クライアント側の計測がそのまま記録する)
+    expect(json.provider).toBe("gemini");
+    expect(json.model).toBe("gemini-3.6-flash");
   });
 
   it("Extractor が例外を投げる → 500 + サーバーログに例外を記録(汎用メッセージのみ返す)", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const extractor: Extractor = {
+        provider: "gemini",
+        model: "gemini-3.6-flash",
         extract: vi.fn(async () => {
           throw new Error("upstream boom");
         }),
@@ -104,6 +112,8 @@ describe("extractHandler 委譲と正規化", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const extractor: Extractor = {
+        provider: "gemini",
+        model: "gemini-3.6-flash",
         extract: vi.fn(async () => {
           throw new ExtractError(reason, message);
         }),

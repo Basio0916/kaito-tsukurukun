@@ -116,6 +116,8 @@ try {
 
   console.log("");
   console.log("=== 抽出結果の概要 ===");
+  console.log(`プロバイダ    : ${parsed.provider ?? "(なし)"}`);
+  console.log(`モデル        : ${parsed.model ?? "(なし)"}`);
   console.log(`タイトル      : ${extraction.meta?.title ?? "(なし)"}`);
   console.log(`大問数        : ${sections.length}`);
   console.log(`設問数(葉)   : ${totalQuestions}`);

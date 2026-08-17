@@ -29,7 +29,7 @@ function okClient(): AnthropicLike {
 describe("handleExtractRequest", () => {
   it("非POSTは405を返す(ハンドラに委譲しない)", async () => {
     const spy = vi.fn();
-    const extractor: Extractor = { extract: vi.fn() };
+    const extractor: Extractor = { provider: "gemini", model: "gemini-3.6-flash", extract: vi.fn() };
     const res = await handleExtractRequest({
       method: "GET",
       body: {},
@@ -42,7 +42,7 @@ describe("handleExtractRequest", () => {
 
   it("POST なら extractHandler に body と extractor を委譲する", async () => {
     const spy = vi.fn().mockResolvedValue({ status: 200, json: { extraction: { ok: true } } });
-    const extractor: Extractor = { extract: vi.fn() };
+    const extractor: Extractor = { provider: "gemini", model: "gemini-3.6-flash", extract: vi.fn() };
     const res = await handleExtractRequest({
       method: "POST",
       body: { pdf: TINY_PDF_BASE64 },

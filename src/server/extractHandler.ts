@@ -63,8 +63,11 @@ export async function extractHandler(
       sections: outcome.sections,
     });
     // コール毎の usage(cache_read_input_tokens > 0 が本番で caching が効いている実証になる)。
+    // provider / model は、どのモデルで何トークン使ったかをクライアント側の計測に残すため
+    // (1回あたりの実コストを後から読めるようにする)。鍵や設定値は載せない。
     const usage: CallUsage[] = outcome.usage;
-    return { status: 200, json: { extraction: merged, usage } };
+    const { provider, model } = deps.extractor;
+    return { status: 200, json: { extraction: merged, usage, provider, model } };
   } catch (err) {
     // 詳細(メッセージ)はサーバーログのみ。クライアントには種別だけを返す
     // (APIキー・PDF本体・モデル出力はログにもレスポンスにも含めない)。

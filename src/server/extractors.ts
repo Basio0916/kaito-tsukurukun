@@ -35,6 +35,9 @@ export interface ExtractOutcome {
 
 /** 抽出ストラテジ。実装がコール構成・リトライ・キー検証(呼出時)まで請け負う。 */
 export interface Extractor {
+  /** どのプロバイダ・どのモデルで抽出したかを名乗る(200応答に載せ、コストの実測に使う)。 */
+  readonly provider: string;
+  readonly model: string;
   extract(pdfBase64: string): Promise<ExtractOutcome>;
 }
 
@@ -113,6 +116,8 @@ interface OutlineSection {
 }
 
 export class AnthropicExtractor implements Extractor {
+  readonly provider = "anthropic" as const;
+  readonly model = ANTHROPIC_MODEL_ID;
   private readonly client: AnthropicLike;
 
   constructor(client: AnthropicLike) {
@@ -240,8 +245,9 @@ export interface GeminiExtractorOptions {
 }
 
 export class GeminiExtractor implements Extractor {
+  readonly provider = "gemini" as const;
+  readonly model: string;
   private readonly apiKey: string | undefined;
-  private readonly model: string;
   private readonly mediaResolution: string;
   private readonly fetchFn: typeof fetch;
 
@@ -384,8 +390,11 @@ export function makeExtractor(
     };
     return new AnthropicExtractor(lazy);
   }
-  // 不正な設定は呼出時に表面化させる(リクエスト検証 400/413 を先に働かせる)
+  // 不正な設定は呼出時に表面化させる(リクエスト検証 400/413 を先に働かせる)。
+  // extract が必ず throw するので provider / model が 200 応答に載ることはない。
   return {
+    provider,
+    model: "",
     async extract() {
       throw new ExtractError("config", `EXTRACT_PROVIDER が不正です: ${provider}(anthropic|gemini)`);
     },
