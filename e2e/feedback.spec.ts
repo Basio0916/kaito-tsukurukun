@@ -196,7 +196,7 @@ test.describe("印刷後のフィードバックカード", () => {
       .click();
 
     // 別のテスト(サンプルを編集して自分のものにしたもの)でも出ない
-    await page.getByRole("button", { name: "← 一覧" }).click();
+    await page.getByRole("button", { name: "テスト一覧へ戻る" }).click();
     await page.getByText("前期中間テスト(三年国語)").click();
     await page.getByRole("textbox").first().fill("前期期末テスト(三年国語)");
     await waitSaved(page, "前期期末テスト");

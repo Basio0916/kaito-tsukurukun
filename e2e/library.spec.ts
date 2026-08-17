@@ -43,7 +43,7 @@ test("新規作成でエディタが開き、一覧に戻ると先頭に出る",
   await expect(page).toHaveURL(/\/tests\/[^/]+$/);
   await expect(page.getByRole("button", { name: "PDFから自動作成" })).toBeVisible();
 
-  await page.getByRole("button", { name: "← 一覧" }).click();
+  await page.getByRole("button", { name: "テスト一覧へ戻る" }).click();
 
   const titles = page.locator("li >> css=div").first();
   await expect(titles).toContainText("無題のテスト");
@@ -65,7 +65,7 @@ test("未ログインでは自分で作れるのは1件まで(初回のサンプ
   await page.getByRole("button", { name: "新規作成" }).click();
   await expect(page).toHaveURL(/\/tests\/[^/]+$/);
 
-  await page.getByRole("button", { name: "← 一覧" }).click();
+  await page.getByRole("button", { name: "テスト一覧へ戻る" }).click();
   // 2 件目はアカウント作成の案内になる
   await page.getByRole("button", { name: "新規作成" }).click();
   await expect(page).toHaveURL(/\/app$/);

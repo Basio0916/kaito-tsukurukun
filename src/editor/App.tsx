@@ -29,6 +29,7 @@ import { PrintSheet } from "../render/PrintSheet";
 import { Toolbar } from "./Toolbar";
 import { TreePane } from "./TreePane";
 import { DetailPane } from "./DetailPane";
+import { CanvasControls } from "./CanvasControls";
 
 // PDF送信前のクライアント側サイズ上限(サーバーと同じ3MB)。無駄な送信を避ける。
 const MAX_PDF_BYTES = 3 * 1024 * 1024;
@@ -472,15 +473,8 @@ export default function App() {
         aiState={aiState}
         onRunAI={runAI}
         onBack={() => navigate("/app")}
-        onFeedback={() => {
-          logAnalyticsEvent("feedback_shown", { trigger: "manual" });
-          setFeedback("manual");
-        }}
         saveState={saveState}
         onPrint={() => window.print()}
-        zoom={zoom}
-        onZoomStep={(d) => setZoom((z) => clampZoom(z + d))}
-        onZoomReset={() => setZoom(1)}
       />
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
@@ -496,7 +490,8 @@ export default function App() {
           onAddSection={() => dispatch({ type: "addSection" })}
         />
 
-        {/* 中央: 紙 */}
+        {/* 中央: 紙。外側は浮かぶ操作(ズーム・ご意見)の基準、内側がスクロール領域。 */}
+        <div style={{ flex: 1, minWidth: 0, position: "relative", display: "flex" }}>
         <div
           ref={centerRef}
           style={{
@@ -584,6 +579,16 @@ export default function App() {
               />
             </div>
           </div>
+        </div>
+        <CanvasControls
+          zoom={zoom}
+          onZoomStep={(d) => setZoom((z) => clampZoom(z + d))}
+          onZoomReset={() => setZoom(1)}
+          onFeedback={() => {
+            logAnalyticsEvent("feedback_shown", { trigger: "manual" });
+            setFeedback("manual");
+          }}
+        />
         </div>
 
         <DetailPane
