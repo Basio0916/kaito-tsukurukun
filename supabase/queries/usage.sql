@@ -7,6 +7,13 @@
 -- 既定は anon_id。アカウント基準で見たいときは user_id 版を使う。
 --
 -- 期間はどれも「直近 N 日」で書いてある。数字を変えて使う。
+--
+-- どのクエリも開発中の行(app_version = 'dev')を除いてある。ローカルの
+-- `npm run dev` は .env の値でこの本番プロジェクトに直接書くため、動作確認の操作が
+-- そのまま先生 1 人ぶんの利用として混ざるのを避ける。本番(Vercel)の行には
+-- コミット SHA が入るので、除外条件に引っかからない。
+-- 開発中の行も含めて見たいときは `app_version is distinct from 'dev'` を外す。
+-- (is distinct from にしてあるのは、app_version が入らなかった行を落とさないため。)
 
 
 -- ────────────────────────────────────────────────────────────────
@@ -18,6 +25,7 @@ with per_subject as (
   from public.usage_events
   where event = 'ai_extract'
     and created_at >= now() - interval '365 days'
+    and app_version is distinct from 'dev'
   group by anon_id
 )
 select uses as 抽出回数, count(*) as 人数
@@ -32,6 +40,7 @@ with per_user as (
   where event = 'ai_extract'
     and user_id is not null
     and created_at >= now() - interval '365 days'
+    and app_version is distinct from 'dev'
   group by user_id
 )
 select uses as 抽出回数, count(*) as 人数
@@ -49,6 +58,7 @@ with spans as (
   select anon_id, min(created_at) as first_at, max(created_at) as last_at
   from public.usage_events
   where created_at >= now() - interval '365 days'
+    and app_version is distinct from 'dev'
   group by anon_id
 )
 select
@@ -68,11 +78,13 @@ with created as (
   from public.usage_events
   where event = 'test_created' and test_id is not null
     and created_at >= now() - interval '365 days'
+    and app_version is distinct from 'dev'
 ),
 printed as (
   select distinct test_id
   from public.usage_events
   where event = 'print' and test_id is not null
+    and app_version is distinct from 'dev'
 )
 select
   (select count(*) from created)                                             as 作成されたテスト数,
@@ -98,6 +110,7 @@ select
 from public.usage_events
 where event = 'print'
   and created_at >= now() - interval '365 days'
+  and app_version is distinct from 'dev'
 group by 1, 2, 3
 order by 印刷回数 desc;
 
@@ -113,6 +126,7 @@ select
   count(*) filter (where event = 'ai_extract')              as AI抽出,
   count(distinct anon_id)                                   as 主体数
 from public.usage_events
+where app_version is distinct from 'dev'
 group by 1
 order by 1 desc;
 
@@ -141,6 +155,7 @@ select
 from public.usage_events
 where event = 'ai_extract'
   and created_at >= now() - interval '365 days'
+  and app_version is distinct from 'dev'
 group by 1, 2
 order by 試行回数 desc;
 
@@ -152,5 +167,17 @@ from public.usage_events
 where event = 'ai_extract'
   and props ->> 'status' = 'error'
   and created_at >= now() - interval '365 days'
+  and app_version is distinct from 'dev'
 group by 1
 order by 件数 desc;
+
+
+-- ────────────────────────────────────────────────────────────────
+-- dev_rows: 開発中に書き込んだ行(ローカルの動作確認ぶん)を確かめる用。
+--   上の集計から除いているのがこれ。配線の確認にも使う。
+-- ────────────────────────────────────────────────────────────────
+select event, count(*) as 件数, max(created_at) as 最終
+from public.usage_events
+where app_version = 'dev'
+group by event
+order by 最終 desc;
