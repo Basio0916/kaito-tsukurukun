@@ -27,6 +27,16 @@ describe("importExtraction(case01)", () => {
     const kanji = doc.sections[0].questions[0].children[0];
     expect(kanji.block?.kanten).toBe("knowledge");
   });
+  it("配点は読み取れた値がそのまま入る(case01 は全問 null なので全て未設定)", () => {
+    const pts: (number | null | undefined)[] = [];
+    const walk = (qs: QNode[]) => qs.forEach((q) => {
+      if (q.block) pts.push(q.block.points);
+      walk(q.children);
+    });
+    doc.sections.forEach((s) => walk(s.questions));
+    expect(pts.length).toBeGreaterThan(0);
+    expect(pts.every((p) => p === null)).toBe(true);
+  });
   it("全リーフに一意な id が振られる", () => {
     const ids: string[] = [];
     const walk = (qs: QNode[]) => qs.forEach((q) => { ids.push(q.id); walk(q.children); });
@@ -88,6 +98,11 @@ describe("importExtraction(合成データ)", () => {
     expect(blockOf(af({ type: "kanji_writing" })).kanten).toBe("knowledge");
     expect(blockOf(af({ type: "ordering" })).kanten).toBe("knowledge");
     expect(blockOf(af({})).kanten).toBe("thinking"); // description
+  });
+  it("配点は points をそのまま写す(null は未設定、0 は 0)", () => {
+    expect(blockOf(af({ points: 4 })).points).toBe(4);
+    expect(blockOf(af({ points: null })).points).toBeNull();
+    expect(blockOf(af({ points: 0 })).points).toBe(0);
   });
   it("未対応の解答欄タイプは例外を投げる", () => {
     expect(() => blockOf(af({ type: "unknown_type" }))).toThrow("未対応の解答欄タイプ: unknown_type");

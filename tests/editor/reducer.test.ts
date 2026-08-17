@@ -125,6 +125,25 @@ describe("docReducer", () => {
       expect(added.low).toBe(false);
       expect(added.reviewed).toBe(false);
     });
+    it("(a') 配点も引き継ぐ(未設定なら未設定のまま)", () => {
+      const withPoints: EditorDoc = {
+        version: 1, title: "T",
+        sections: [{ id: "s1", label: "一", questions: [
+          { id: "a", label: "問一", children: [], block: { ...defaultBlock(), points: 3 } },
+        ]}],
+      };
+      const d1 = docReducer(withPoints, { type: "addBlock", sectionIndex: 0 });
+      expect(d1.sections[0].questions[1].block?.points).toBe(3);
+
+      const unset: EditorDoc = {
+        version: 1, title: "T",
+        sections: [{ id: "s1", label: "一", questions: [
+          { id: "a", label: "問一", children: [], block: { ...defaultBlock(), points: null } },
+        ]}],
+      };
+      const d2 = docReducer(unset, { type: "addBlock", sectionIndex: 0 });
+      expect(d2.sections[0].questions[1].block?.points).toBeNull();
+    });
     it("(b) 大問が空なら前の大問の最後のブロックを引き継ぐ", () => {
       const d0: EditorDoc = {
         version: 1, title: "T",
@@ -186,6 +205,18 @@ describe("docReducer", () => {
       const added = p.children[1].block!;
       expect(added.type).toBe("cells");
       expect(added.n).toBe(15);
+    });
+    it("(a') 子の配点も引き継ぐ", () => {
+      const d0: EditorDoc = {
+        version: 1, title: "T",
+        sections: [{ id: "s1", label: "一", questions: [
+          { id: "p", label: "問一", block: undefined, children: [
+            { id: "c1", label: "①", children: [], block: { ...defaultBlock(), points: 2 } },
+          ] },
+        ]}],
+      };
+      const d1 = docReducer(d0, { type: "addChild", id: "p" });
+      expect(findQ(d1.sections[0].questions, "p")!.children[1].block?.points).toBe(2);
     });
     it("(b) 子が無ければ対象ノード自身のブロックを引き継ぐ", () => {
       const d0: EditorDoc = {
