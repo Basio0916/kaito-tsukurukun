@@ -61,7 +61,7 @@ create table public.usage_events (
 - 退会: `user_id` を `on delete set null`(feedback と同じ)。行は残る。
 
 ### 4. 匿名 id はブラウザ単位・ランダム UUID・localStorage
-- 決定: `src/metrics/anonId.ts`。キー `kaito:anon-id`。初回に `crypto.randomUUID()` で生成して保存、以後同じ値。生成不能(localStorage 不可)の環境ではセッション内だけの値を使う。
+- 決定: `src/metrics/anonId.ts`。キー `kaito-tsukurukun:anonId`(既存キーの流儀に合わせる)。初回に `crypto.randomUUID()` で生成して保存、以後同じ値。localStorage に書けない環境ではセッション内だけの値を使う。保存値が UUID の形でなければ作り直す(DB の uuid 列に壊れた値を渡さない)。`crypto.randomUUID()` 自体が使えない環境では `null` を返し、呼び出し側は記録を諦める。
 - 理由: 継続率と「ログイン前→後」の突き合わせに要る。本人特定情報から導出しないので、単体では誰かは分からない。
 - 代替: Supabase の匿名認証。認証層を触ることになり、未ログイン利用の設計(1 件まで)にも影響するので採らない。
 - 注意: `migrateLocalToRemote`(ログイン時のローカル→アカウント移送)と同じく、匿名 id と `user_id` の対応は「同じ行に両方が入る」ことで得られる。別途の対応表は作らない。
@@ -98,4 +98,4 @@ create table public.usage_events (
 
 ## Open Questions
 
-- `test_created.source` の判別: 現状 `LibraryPage` の新規作成は空テストのみで、seeded sample は `bootstrap` が投入する。sample の投入をイベントにするか(`test_created` に `source: 'seeded_sample'`)は実装時に `bootstrap.ts` の呼び出し位置を見て決める。集計への影響は「作成数に sample を含めるか」だけ。
+- ~~`test_created.source` の判別~~ **解決(実装時)**: `bootstrap` が投入する seeded sample は記録しない。`test_created` は `LibraryPage` の「新規作成」だけが出し、`source: 'blank'` が入る。理由: サンプルは先生の意思で作ったものではなく、これを作成に数えると印刷到達率(§7 の `print_reach`)の分母が水増しされる。`source` は型と DB の許可リストに `seeded_sample` を残してあるので、後から数えたくなったら値を足すだけでよい。
