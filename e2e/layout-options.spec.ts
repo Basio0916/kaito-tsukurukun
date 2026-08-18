@@ -34,7 +34,7 @@ test("下帯を大問ごとにすると配点の分母が出る(観点ラベル�
   // 既定(列ごと)で「/12」が出るのは「計」の 1 か所だけ
   await expect.poll(() => countOf(page, "/12")).toBe(1);
 
-  await page.getByRole("radio", { name: "大問ごと" }).check();
+  await page.getByLabel("観点欄").selectOption("sections");
   // 下帯にも分母が出て 2 か所になる
   await expect.poll(() => countOf(page, "/12")).toBe(2);
   // どの行がどの観点かが分かるよう、行ラベルはどちらのモードでも出す
@@ -81,7 +81,7 @@ test("タイトル文字を大にすると帯が広がる", async ({ page }) => 
   const title = page.locator(".editor-chrome #sheet > div", { hasText: "e2eテスト" }).first();
   const before = (await title.boundingBox())!.width;
 
-  await page.getByLabel("タイトル文字").selectOption("l");
+  await page.getByLabel("タイトルの文字サイズ").selectOption("l");
   await expect.poll(async () => (await title.boundingBox())!.width).toBeGreaterThan(before);
 });
 
@@ -93,10 +93,10 @@ test("設定は保存され、再読み込みしても残る", async ({ page }) 
   await expect(page).toHaveURL(/\/tests\/[^/]+$/);
 
   await page.getByLabel("配点を印字").check();
-  await page.getByRole("radio", { name: "大問ごと" }).check();
+  await page.getByLabel("観点欄").selectOption("sections");
   await page.getByLabel("観点別合計").check();
-  await page.getByLabel("タイトル文字").selectOption("l");
-  await page.getByLabel("氏名欄文字").selectOption("s");
+  await page.getByLabel("タイトルの文字サイズ").selectOption("l");
+  await page.getByLabel("氏名欄の文字サイズ").selectOption("s");
   await page.getByLabel("氏名欄", { exact: true }).fill("教室名　　コース　　氏名　　");
 
   // 自動保存(500ms デバウンス)を待って再読み込み
@@ -104,20 +104,23 @@ test("設定は保存され、再読み込みしても残る", async ({ page }) 
   await page.reload();
 
   await expect(page.getByLabel("配点を印字")).toBeChecked();
-  await expect(page.getByRole("radio", { name: "大問ごと" })).toBeChecked();
+  await expect(page.getByLabel("観点欄")).toHaveValue("sections");
   await expect(page.getByLabel("観点別合計")).toBeChecked();
-  await expect(page.getByLabel("タイトル文字")).toHaveValue("l");
-  await expect(page.getByLabel("氏名欄文字")).toHaveValue("s");
+  await expect(page.getByLabel("タイトルの文字サイズ")).toHaveValue("l");
+  await expect(page.getByLabel("氏名欄の文字サイズ")).toHaveValue("s");
   await expect(page.getByLabel("氏名欄", { exact: true })).toHaveValue("教室名　　コース　　氏名　　");
   await expect.poll(() => sheetTexts(page)).toContain("教室名　　コース　　氏名　　");
 });
 
-test("観点欄をオフにすると下帯の種類は操作できない", async ({ page }) => {
+// 観点欄の有無と下帯の種類は 1 つの選択にまとめてあるので、「なし」を選べば
+// 下帯そのもの(観点ラベルを含む)が紙面から消える。
+test("観点欄をなしにすると下帯が消える", async ({ page }) => {
   await seedEditorTest(page);
   await page.goto(`/tests/${E2E_TEST_ID}`);
 
-  await expect(page.getByRole("radio", { name: "大問ごと" })).toBeEnabled();
-  await page.getByLabel("観点欄").uncheck();
-  await expect(page.getByRole("radio", { name: "大問ごと" })).toBeDisabled();
-  await expect(page.getByRole("radio", { name: "列ごと" })).toBeDisabled();
+  await expect.poll(() => sheetTexts(page)).toContain("知・技");
+
+  await page.getByLabel("観点欄").selectOption("none");
+  await expect.poll(() => sheetTexts(page)).not.toContain("知・技");
+  expect(await sheetTexts(page)).not.toContain("思・判・表");
 });

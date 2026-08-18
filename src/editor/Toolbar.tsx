@@ -45,9 +45,16 @@ function rubricPatch(v: RubricChoice): Partial<LayoutConfig> {
   return v === "none" ? { showRubricBoxes: false } : { showRubricBoxes: true, rubricBandMode: v };
 }
 
-function SizeSelect({ value, onChange }: { value: SizeStep; onChange: (v: SizeStep) => void }) {
+// 可視ラベル(「タイトル」「氏名欄」)は「文字サイズ」の並びの中でしか意味が通らず、
+// 氏名欄は入力欄とも文言が衝突するので、読み上げ用の名前は単体で意味の通る形にする。
+function SizeSelect({ value, onChange, label }: { value: SizeStep; onChange: (v: SizeStep) => void; label: string }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value as SizeStep)} style={selStyle}>
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as SizeStep)}
+      aria-label={label}
+      style={selStyle}
+    >
       {SIZE_LABELS.map(([v, label]) => (
         <option key={v} value={v}>
           {label}
@@ -227,11 +234,19 @@ export function Toolbar({ title, onTitle, nameText, onNameText, config, onConfig
           文字サイズ
           <label style={lbl}>
             タイトル
-            <SizeSelect value={config.titleSize ?? "m"} onChange={(v) => onConfig({ titleSize: v })} />
+            <SizeSelect
+              value={config.titleSize ?? "m"}
+              onChange={(v) => onConfig({ titleSize: v })}
+              label="タイトルの文字サイズ"
+            />
           </label>
           <label style={lbl}>
             氏名欄
-            <SizeSelect value={config.nameSize ?? "m"} onChange={(v) => onConfig({ nameSize: v })} />
+            <SizeSelect
+              value={config.nameSize ?? "m"}
+              onChange={(v) => onConfig({ nameSize: v })}
+              label="氏名欄の文字サイズ"
+            />
           </label>
         </div>
       </div>
