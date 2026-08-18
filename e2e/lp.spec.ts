@@ -19,6 +19,12 @@ test("スクリプトを実行しなくても本文・CTA・OGP・JSON-LD が HT
   expect(html).toContain("AIは完璧ではありません");
   expect(html).toContain("サーバーに保存しません");
   expect(html).toContain("生徒の個人情報は不要");
+  // 無料の約束と AI 自動作成の回数上限の予告(約束→予告の順)
+  const promise = html.indexOf("解答用紙を作って印刷することは無料で、これは今後も変わりません");
+  const notice = html.indexOf("無料でお使いいただける回数に上限を設ける予定です");
+  expect(promise).toBeGreaterThan(-1);
+  expect(notice).toBeGreaterThan(promise);
+  expect(html).toContain("上限に達しても、画面での作成・保存・印刷はそのまま使えます");
   // メタ情報
   expect(html).toMatch(/<meta\s+name="description"\s+content="[^"]+"/);
   expect(html).toContain('<link rel="canonical" href="https://kaito-tsukurukun.com/"');
