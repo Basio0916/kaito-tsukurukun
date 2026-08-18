@@ -37,6 +37,7 @@
 - `src/legal/` — 利用規約・プライバシーポリシー(Markdown をビルド時に取り込む)。
 - `src/feedback/` — 印刷後アンケートと常設「ご意見」。Supabase の feedback テーブルへ送信。
 - `supabase/migrations/` — DBスキーマ(0001=feedback / 0002=tests + RLS)。
+- `src/pdf/` — 送信前のPDF焼き直し(rasterize)。送信上限3MB(=Vercelのボディ上限4.5MB÷base64)を超えたときだけ、pdf.jsでページを長辺1570pxの画像に描き直して収める。モデルはどのみちページを固定解像度の画像に落とすため情報は失われない(実測: 入力トークンが元と完全に同一)。ただし文字埋め込みPDFを焼くとテキストレイヤーを失い精度が落ちるので、上限以内のPDFには絶対に適用しない。
 - `src/editor/` — 作成画面(App/Toolbar/TreePane/DetailPane/reducer)。3ペイン構成の手動エディタ。`/tests/:id` 配下で 1 件のテストの上で動く。
 - `src/server/` — AI抽出のフレームワーク非依存ハンドラ(extractHandler/prompts/extractors/normalize/vercelAdapter)。プロンプト正本は prompts.ts、モデル呼び出しは Strategy(extractors.ts): AnthropicExtractor=Sonnet 4.6×2フェーズ(既定) / GeminiExtractor=gemini-3.6-flash×1コール。環境変数 EXTRACT_PROVIDER(anthropic|gemini)・EXTRACT_MODEL・EXTRACT_MEDIA_RESOLUTION で切替。
 - `api/` — Vercel サーバーレス関数(`extract.ts` / `health.ts` / `account-delete.ts`)。`src/server/` を薄く公開する。service role キーを使うのはこの層だけ。

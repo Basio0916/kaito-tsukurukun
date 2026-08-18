@@ -32,6 +32,8 @@ import { DetailPane } from "./DetailPane";
 import { CanvasControls } from "./CanvasControls";
 
 // PDF送信前のクライアント側サイズ上限(サーバーと同じ3MB)。無駄な送信を避ける。
+// Vercel関数のリクエストボディ上限4.5MBを base64(1.33倍)で割った値が根拠。
+// これを超えたPDFは画像として焼き直してから送る(src/pdf/rasterize.ts)。
 const MAX_PDF_BYTES = 3 * 1024 * 1024;
 // AI抽出のオプトイン確認文言(要件: AI抽出は明示同意)。
 // 送信先はビルド時に埋め込むプロバイダ(__EXTRACT_PROVIDER__ = サーバー側 EXTRACT_PROVIDER と同値)で切替。
@@ -67,6 +69,10 @@ const FAILURE_MESSAGE: Record<string, string> = {
   parse: "AIの読み取りがうまくいきませんでした。もう一度お試しいただくと成功することがあります。",
 };
 const FAILURE_FALLBACK = "自動作成に失敗しました。もう一度お試しください。";
+// 焼き直しても収まらないケース。原因はサイズではなくページ数なので、そう伝える。
+const TOO_LARGE_MESSAGE =
+  "このPDFはページ数が多すぎます。16ページ程度までに分割してからお試しください。";
+const UNREADABLE_MESSAGE = "このPDFを読み取れませんでした。別のPDFでお試しください。";
 const FAILURE_MANUAL_HINT =
   "解答用紙は手動でも作成できます。左の「＋ ブロックを追加」から、問と解答欄を追加していってください。";
 
@@ -94,6 +100,32 @@ const toBase64 = (file: File): Promise<string> =>
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+
+// バイト列を base64 に変換する。btoa は引数長に上限があるため小分けにして渡す。
+const bytesToBase64 = (bytes: Uint8Array): string => {
+  let bin = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(bin);
+};
+
+// 焼き直しても上限に収まらなかった(≒ページ数が多すぎる)ことを表す。
+class PdfTooLargeError extends Error {}
+
+/**
+ * 送信するPDFを用意する。上限以内ならそのまま送り、超えたときだけ画像に焼き直す。
+ * 常に焼かないのは、文字埋め込みPDFのテキストレイヤーを失うと精度が落ちるため
+ * (実測では Anthropic 経路で F1 0.97 → 0.56。src/pdf/rasterize.ts の冒頭コメント参照)。
+ */
+const preparePdf = async (file: File): Promise<string> => {
+  if (file.size <= MAX_PDF_BYTES) return toBase64(file);
+  const { rasterizePdf } = await import("../pdf/rasterize");
+  const raster = await rasterizePdf(await file.arrayBuffer());
+  if (raster.byteLength > MAX_PDF_BYTES) throw new PdfTooLargeError();
+  return bytesToBase64(raster);
+};
 
 // 表示ズームのクランプ(0.5〜2.0、0.1刻み)。ズームのロジックは App に集約する。
 const clampZoom = (z: number) => Math.min(2, Math.max(0.5, Math.round(z * 10) / 10));
@@ -342,7 +374,7 @@ export default function App() {
   };
 
   // 「PDFから自動作成」: 選択されたPDFを /api/extract に送り、抽出結果を importExtraction → loadDoc。
-  // オプトイン確認 → クライアント側サイズ事前チェック → base64化 → POST → ステータス別エラー処理。
+  // オプトイン確認 → PDF準備(上限超過なら焼き直し) → POST → ステータス別エラー処理。
   const runAI = (file: File) => {
     if (!window.confirm(OPT_IN_CONFIRM)) return;
     // 計測: 1 回の抽出につき、成否が確定してから 1 行だけ残す(コストの実測)。
@@ -356,11 +388,6 @@ export default function App() {
         { testId: id, userId },
       );
 
-    if (file.size > MAX_PDF_BYTES) {
-      setAiError(`このPDFは大きすぎます(上限3MB)。\n${FAILURE_MANUAL_HINT}`);
-      logFailure("too_large");
-      return;
-    }
     setAiState("running");
     setAiError(null);
     logAnalyticsEvent("pdf_upload");
@@ -376,7 +403,12 @@ export default function App() {
       .catch(() => {
         // 判定できなくても抽出は続ける
       });
-    toBase64(file)
+    preparePdf(file)
+      .catch((err: unknown) => {
+        // 送信前の失敗。fetch まで到達していないので network とは区別する。
+        failure = err instanceof PdfTooLargeError ? "too_large" : "unknown";
+        throw new Error(err instanceof PdfTooLargeError ? TOO_LARGE_MESSAGE : UNREADABLE_MESSAGE);
+      })
       .then((pdf) =>
         fetch("/api/extract", {
           method: "POST",
@@ -388,7 +420,7 @@ export default function App() {
         if (!res.ok) {
           if (res.status === 413) {
             failure = "too_large";
-            throw new Error("このPDFは大きすぎます(上限3MB)。");
+            throw new Error(TOO_LARGE_MESSAGE);
           }
           const body = (await res.json().catch(() => null)) as { reason?: string } | null;
           failure = isFailureCode(body?.reason) ? body.reason : "unknown";
