@@ -58,12 +58,32 @@ describe("importExtraction(合成データ)", () => {
   const blockOf = (answerField: ExAnswerField) =>
     importExtraction(wrap(answerField)).sections[0].questions[0].block!;
 
-  it("endpoints は nStart/nEnd に昇格(null は 3)", () => {
+  it("start/end が両方そろっている時だけ endpoints", () => {
     const b = blockOf(af({ type: "extraction",
-      extractionFormat: { style: "endpoints", endpointCharCount: { start: 5, end: null } } }));
+      extractionFormat: { style: "endpoints", endpointCharCount: { start: 5, end: 3 } } }));
     expect(b.type).toBe("endpoints");
     expect(b.nStart).toBe(5);
     expect(b.nEnd).toBe(3);
+  });
+  it("end が null の endpoints は cells(start 字)に落とす", () => {
+    const b = blockOf(af({ type: "extraction",
+      extractionFormat: { style: "endpoints", endpointCharCount: { start: 5, end: null } } }));
+    expect(b.type).toBe("cells");
+    expect(b.n).toBe(5);
+    expect(b.nStart).toBeUndefined();
+    expect(b.nEnd).toBeUndefined();
+  });
+  it("start が null の endpoints は cells(end 字)に落とす", () => {
+    const b = blockOf(af({ type: "extraction",
+      extractionFormat: { style: "endpoints", endpointCharCount: { start: null, end: 4 } } }));
+    expect(b.type).toBe("cells");
+    expect(b.n).toBe(4);
+  });
+  it("字数が全くない endpoints は full と同じ扱い(charLimit なし → box(n=8))", () => {
+    const b = blockOf(af({ type: "extraction",
+      extractionFormat: { style: "endpoints", endpointCharCount: null } }));
+    expect(b.type).toBe("box");
+    expect(b.n).toBe(8);
   });
   it("charLimit あり description は cells(fixedParts を prefix/suffix に写す)", () => {
     const b = blockOf(af({ charLimit: { min: null, max: 22, approximate: false, includesPunctuation: null },
@@ -88,10 +108,24 @@ describe("importExtraction(合成データ)", () => {
     expect(b.type).toBe("cells");
     expect(b.n).toBe(15);
   });
-  it("term/fill_in は cells(n 既定4)", () => {
-    expect(blockOf(af({ type: "term" })).type).toBe("cells");
+  it("term は box(自由枠。高さ 既定4字分)", () => {
+    expect(blockOf(af({ type: "term" })).type).toBe("box");
     expect(blockOf(af({ type: "term" })).n).toBe(4);
+  });
+  it("term に charLimit があれば box の高さがその字数", () => {
+    const b = blockOf(af({ type: "term",
+      charLimit: { min: null, max: 6, approximate: false, includesPunctuation: null } }));
+    expect(b.type).toBe("box");
+    expect(b.n).toBe(6);
+  });
+  it("fill_in は cells(n 既定1)", () => {
     expect(blockOf(af({ type: "fill_in" })).type).toBe("cells");
+    expect(blockOf(af({ type: "fill_in" })).n).toBe(1);
+  });
+  it("fill_in でも charLimit があればその字数", () => {
+    const b = blockOf(af({ type: "fill_in",
+      charLimit: { min: null, max: 5, approximate: false, includesPunctuation: null } }));
+    expect(b.n).toBe(5);
   });
   it("kanten 既定は抽出タイプ基準(term/kanji/choice → 知技, description → 思表)", () => {
     expect(blockOf(af({ type: "term" })).kanten).toBe("knowledge");

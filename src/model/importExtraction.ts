@@ -19,23 +19,28 @@ function toBlock(af: ExAnswerField, qConf: number): Block {
   switch (af.type) {
     case "kanji_reading": case "kanji_writing":
       type = "box"; out.n = 4; break;
-    case "extraction":
-      if (af.extractionFormat?.style === "endpoints") {
-        type = "endpoints";
-        out.nStart = af.extractionFormat.endpointCharCount?.start ?? 3;
-        out.nEnd = af.extractionFormat.endpointCharCount?.end ?? 3;
+    case "extraction": {
+      // 端点は「最初の◯字と最後の◯字」が両方そろって初めて成立する。片方だけの
+      // 「最初の五字を抜き出せ」型は端点ではなく、その字数のマス目にする。
+      const ep = af.extractionFormat?.style === "endpoints" ? af.extractionFormat.endpointCharCount : null;
+      if (ep?.start != null && ep.end != null) {
+        type = "endpoints"; out.nStart = ep.start; out.nEnd = ep.end;
+      } else if (ep?.start != null || ep?.end != null) {
+        type = "cells"; out.n = (ep.start ?? ep.end)!;
       } else if (n != null) {
         type = "cells"; out.n = n;
       } else {
         type = "box"; out.n = 8;
       }
       break;
+    }
     case "description":
       if (n != null) { type = "cells"; out.n = n; }
       else { type = "box"; out.n = 8; }
       break;
     case "composition": type = "composition"; out.n = n ?? 100; out.colLen = 20; break;
-    case "term": case "fill_in": type = "cells"; out.n = n ?? 4; break;
+    case "term": type = "box"; out.n = n ?? 4; break;
+    case "fill_in": type = "cells"; out.n = n ?? 1; break;
     case "choice": case "ordering": type = "choice"; break;
     default:
       throw new Error(`未対応の解答欄タイプ: ${af.type}`);
