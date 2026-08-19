@@ -305,7 +305,10 @@ Supabase ダッシュボードの **SQL Editor** で読む。よく使うクエ�
 > アンケートが出てしまい、1人1回の枠を使い切る(**エラーにならず静かに壊れる**)。
 > 手順: 公開するファイルを `eval/smoke/` に置き、同じものを `public/sample/` にコピーし、
 > `shasum -a 256 <ファイル>` の値を定数に反映して `npm test` を通す(定数・両ファイルのずれは
-> vitest が検出する)。紹介ページの入出力画像も `node scripts/make-lp-assets.mjs --extract` で作り直す。
+> vitest が検出する)。紹介ページの入出力画像も作り直す: 新しいサンプルをアプリに通して作った
+> 解答用紙を PDF に印刷し `eval/smoke/サンプル解答用紙.pdf` に置いてから、
+> `node scripts/make-lp-assets.mjs` を実行する(入力=問題用紙、出力=解答用紙の 1 ページ目)。
+> `index.html` のサンプル節にある画像の width/height・alt・ファイルサイズ・出典の注記も合わせる。
 
 ### 紹介ページ(LP)・SEO まわり
 
