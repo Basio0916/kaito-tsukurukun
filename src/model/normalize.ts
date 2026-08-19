@@ -6,7 +6,7 @@ import { defaultLayoutConfig, PAPERS } from "./types";
 // 4 経路が同じ関数を通る。呼び忘れが一番の事故なので、書き込み側は素通しのまま)。
 
 /** 学年ラベルが無い旧データ・新規作成で使う既定の学年。 */
-export const DEFAULT_GRADE_LABEL = "三年";
+export const DEFAULT_GRADE_LABEL = "一年";
 
 // 学年に続く既定の並び。全角スペースが記入スペース(1 文字分)で、
 // 組の前に 2・号の前に 3・氏名の前に 1・氏名の後ろに 8 マスぶん空ける。

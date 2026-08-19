@@ -172,7 +172,7 @@ export function Toolbar({ title, onTitle, nameText, onNameText, config, onConfig
           <input
             value={nameText}
             onChange={(e) => onNameText(e.target.value)}
-            placeholder="三年　　組　　　号　氏名　　　　　　　　"
+            placeholder="一年　　組　　　号　氏名　　　　　　　　"
             style={{ ...selStyle, width: 200 }}
           />
         </label>
