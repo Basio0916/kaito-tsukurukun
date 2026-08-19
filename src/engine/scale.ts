@@ -6,11 +6,11 @@ export const DIMS = {
   marginMm: 8,        // 上下左右余白
   headerBandMm: 10,   // 上部ヘッダ帯(大問ラベル行)
   rubricGapMm: 5,     // 解答列と観点欄の間
-  rubricRowFactor: 0.7, // 観点マス高さ = cell * factor
+  rubricRowFactor: 0.7, // 観点マス高さ = 基準マス寸 * factor
 };
 
 export interface Scale {
-  cell: number; line: number; label: number;
+  cell: number; furniture: number; line: number; label: number;
   sectionGap: number;
   rubricH: number; titleW: number; nameW: number;
 }
@@ -19,18 +19,26 @@ export interface Scale {
 // 列高から引く予約量はこの 1 つの値から導く(ずれると予約と実寸が食い違う)。
 export const LABEL_CELLS = 0.5;
 
+// 什器(タイトル帯・氏名欄・計ボックス)の寸法を導く基準マス寸(mm)。マス寸の既定値と
+// 同じにしてあるので、既定(10mm)では従来と 1unit も変わらない。
+export const FURNITURE_CELL_MM = 10;
+
 // F6(枠融合)で piece 間・unit 間の隙間を撤廃したため pieceGap/unitGap は廃止。
 // sectionHead 帯と解答列域の間、および観点表との間の「呼吸」だけは残す。
 // 大問(section)は依然独立させるので sectionGap は維持する。
 const make = (u: number, cellSizeMm: number, line: number): Scale => {
   const cell = Math.round(cellSizeMm * u);
+  // 什器(タイトル帯・氏名欄・計/観点別合計のボックス)は生徒が書くマスではなく
+  // 先生と採点者が読む部分。マス寸を 8mm に落としても文字が読みにくくなるだけなので、
+  // 寸法は基準マス寸(FURNITURE_CELL_MM)から導き、cellSizeMm に連動させない。
+  const furniture = Math.round(FURNITURE_CELL_MM * u);
   return {
-    cell, line,
+    cell, furniture, line,
     label: Math.round(cell * LABEL_CELLS),
     sectionGap: Math.round(u * 7),
-    rubricH: Math.round(cell * DIMS.rubricRowFactor),
-    titleW: Math.round(cell * 1.2),
-    nameW: Math.round(cell * 1.6),
+    rubricH: Math.round(furniture * DIMS.rubricRowFactor),
+    titleW: Math.round(furniture * 1.2),
+    nameW: Math.round(furniture * 1.6),
   };
 };
 
@@ -57,7 +65,7 @@ export function applyTextSizes(s: Scale, config: LayoutConfig): Scale {
 export function deriveH(config: LayoutConfig): number {
   const paper = PAPERS[config.paperSize];
   const rubricMm = config.showRubricBoxes
-    ? config.cellSizeMm * DIMS.rubricRowFactor * 2 + DIMS.rubricGapMm
+    ? FURNITURE_CELL_MM * DIMS.rubricRowFactor * 2 + DIMS.rubricGapMm
     : 0;
   const avail = paper.h - DIMS.marginMm * 2 - DIMS.headerBandMm - rubricMm;
   return Math.max(4, Math.floor(avail / config.cellSizeMm));

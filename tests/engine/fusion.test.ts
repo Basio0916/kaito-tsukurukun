@@ -8,7 +8,7 @@ const config: LayoutConfig = {
   rubricCategories: ["知・技", "思・表"],
 };
 // 手計算しやすい素朴なスケール(pieceGap/unitGap は F6 で撤廃)
-const S = { cell: 10, line: 1, label: 5, sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
+const S = { cell: 10, furniture: 10, line: 1, label: 5, sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
 
 // --- Item A: 角の直交重ね(実線の横線が外形全幅を張る) ---
 describe("Item A: 実線の横線は外形全幅(W)を張り、角で縦線と直交重ねする", () => {

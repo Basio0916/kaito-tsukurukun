@@ -613,18 +613,18 @@ function emitFurnitureRight(
   //     観点表の上線と y を共有する(観点表の band に余計な y 水準を持ち込まない)。
   //   - 観点OFF: 観点表が無いので、タイトル列(=解答列域)の下端 contentH に底辺を
   //     合わせる。底枠線を contentH に一致させる(お手本と同様に右下へ置く)。
-  // 幅は 2.4c。ただし帯(タイトル + 氏名欄)より広いと解答欄に食い込むので、帯の幅で
-  // 頭打ちにする(文字サイズを小・小にすると帯が 2.24c まで縮むため)。
-  const totW = Math.min(Math.round(s.cell * 2.4), s.titleW + s.nameW);
-  const totH = Math.round(s.cell * 1.8);
+  // 幅は基準寸の 2.4 倍。ただし帯(タイトル + 氏名欄)より広いと解答欄に食い込むので、
+  // 帯の幅で頭打ちにする(文字サイズを小・小にすると帯が 2.24 倍まで縮むため)。
+  const totW = Math.min(Math.round(s.furniture * 2.4), s.titleW + s.nameW);
+  const totH = Math.round(s.furniture * 1.8);
   const totBottom = config.showRubricBoxes ? rubricY : contentH;
   const totY = totBottom - totH + s.line;
   emitFrame(titleX, totY, totW, totH, s, out);
   // 「計」はボックス中央だと採点者が数字を書き込めない。枠内の左上角に置く。
-  const labelH = Math.round(s.cell * 0.55);          // 「計」「知・技」の字の大きさ
-  const labelW = Math.round(s.cell * 1.7);           // 「思・判・表」5 文字が折り返さない幅
+  const labelH = Math.round(s.furniture * 0.55);     // 「計」「知・技」の字の大きさ
+  const labelW = Math.round(s.furniture * 1.7);      // 「思・判・表」5 文字が折り返さない幅
   const denH = s.rubricH;                            // 分母は下帯の分母と同じ大きさ
-  const denW = Math.round(s.cell * 1.4);             // 「/100」4 文字が折り返さない幅
+  const denW = Math.round(s.furniture * 1.4);        // 「/100」4 文字が折り返さない幅
   emitCornerText(titleX, totY, totW, totH, "計", "total", "topLeft", labelH, labelH, s, out);
   // 配点が 1 つでも入力されていれば、全体の合計を分母として右下に印字する。
   const total = totalPoints(doc);
@@ -637,7 +637,7 @@ function emitFurnitureRight(
   // 1 本に畳む。分母は観点ごとの配点合計(その観点に配点が無ければ空欄)。
   let stackTop = totY;
   if (config.showKantenTotals) {
-    const boxH = Math.round(s.cell * 1.4);
+    const boxH = Math.round(s.furniture * 1.4);
     const byKanten = pointsByKanten(doc);
     // 下から積む(最後の観点が「計」のすぐ上)。上の箱の底線と下の箱の上枠を共有する。
     for (let i = config.rubricCategories.length - 1; i >= 0; i--) {

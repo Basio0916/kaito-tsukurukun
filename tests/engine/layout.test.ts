@@ -11,7 +11,7 @@ const config: LayoutConfig = {
   rubricCategories: ["知・技", "思・表"],
 };
 // 手計算しやすい素朴なスケール
-const S = { cell: 10, line: 1, label: 5, sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
+const S = { cell: 10, furniture: 10, line: 1, label: 5, sectionGap: 10, rubricH: 7, titleW: 12, nameW: 16 };
 
 const miniDoc: EditorDoc = {
   version: 1, title: "T",
