@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { E2E_TEST_ID, seedEditorTest } from "./fixtures";
 
 // 実際の Supabase には繋がず、認証とテーブルの応答を route で作る。
 // 見たいのは「ログイン状態でアプリがどう振る舞うか」であって Supabase の動作ではない。
@@ -179,8 +180,8 @@ test.describe("ログイン中の振る舞い", () => {
 
 test.describe("保存状態", () => {
   test("編集すると保存中になり、保存済みに戻る", async ({ page }) => {
-    await page.goto("/app");
-    await page.getByText("前期中間テスト(三年国語)").click();
+    await seedEditorTest(page);
+    await page.goto(`/tests/${E2E_TEST_ID}`);
 
     const state = page.locator("text=保存済み");
     await expect(state).toBeVisible();

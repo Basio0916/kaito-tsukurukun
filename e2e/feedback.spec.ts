@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { E2E_TEST_ID, seedEditorTest } from "./fixtures";
+import { E2E_TEST_ID, LEGACY_SAMPLE_TITLE, seedEditorTest, seedLegacySample } from "./fixtures";
 
 // note で公開しているサンプル問題用紙(=試用と判定される)と、それ以外のPDF。
 const SAMPLE_PDF_PATH = fileURLToPath(new URL("../eval/smoke/サンプル問題用紙.pdf", import.meta.url));
@@ -77,17 +77,21 @@ const firePrintDone = async (page: Page) => {
 };
 
 test.describe("サンプル試用ではアンケートを出さない", () => {
-  test("初回に置かれたサンプルを、編集せず印刷しただけでは出ない", async ({ page }) => {
+  // サンプルのシードは廃止したが、以前シードされた人の手元には 1 件残っている。
+  // その 1 件の扱いは変えないので、シード済みブラウザを再現して確かめる。
+  test("以前シードされたサンプルを、編集せず印刷しただけでは出ない", async ({ page }) => {
+    await seedLegacySample(page);
     await page.goto("/app");
-    await page.getByText("前期中間テスト(三年国語)").click();
+    await page.getByText(LEGACY_SAMPLE_TITLE).click();
 
     await firePrintDone(page);
     await expect(page.getByRole("dialog", { name: "ご意見" })).toBeHidden();
   });
 
   test("サンプルを編集してから印刷すれば出る(書き換えて使う人は本番利用)", async ({ page }) => {
+    await seedLegacySample(page);
     await page.goto("/app");
-    await page.getByText("前期中間テスト(三年国語)").click();
+    await page.getByText(LEGACY_SAMPLE_TITLE).click();
     await expect(page.getByRole("button", { name: "印刷" })).toBeVisible();
 
     // タイトルを書き換える = 自分の解答用紙にした
@@ -186,6 +190,8 @@ test.describe("印刷後のフィードバックカード", () => {
   });
 
   test("別のテストを印刷しても 2 回目は出ない", async ({ page }) => {
+    // 2 件目が要るので、上限の対象外である以前シードされたサンプルを使う。
+    await seedLegacySample(page);
     await page.goto("/app");
     // 自分で作ったテストを印刷 → カードを閉じる
     await page.getByRole("button", { name: "新規作成" }).click();
@@ -197,7 +203,7 @@ test.describe("印刷後のフィードバックカード", () => {
 
     // 別のテスト(サンプルを編集して自分のものにしたもの)でも出ない
     await page.getByRole("button", { name: "テスト一覧へ戻る" }).click();
-    await page.getByText("前期中間テスト(三年国語)").click();
+    await page.getByText(LEGACY_SAMPLE_TITLE).click();
     await page.getByRole("textbox").first().fill("前期期末テスト(三年国語)");
     await waitSaved(page, "前期期末テスト");
     await firePrintDone(page);

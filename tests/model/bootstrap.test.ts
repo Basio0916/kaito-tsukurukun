@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createLocalTestStore, type StorageLike } from "../../src/model/localTestStore";
-import { bootstrapLibrary, emptyDoc, sampleDoc } from "../../src/model/bootstrap";
+import { bootstrapLibrary, emptyDoc } from "../../src/model/bootstrap";
 import { defaultBlock, defaultLayoutConfig } from "../../src/model/types";
 import type { EditorDoc } from "../../src/model/types";
 
@@ -39,16 +39,14 @@ const setup = () => {
 };
 
 describe("bootstrapLibrary", () => {
-  it("テストも旧データも無ければサンプルを 1 件シードする", async () => {
+  it("テストも旧データも無ければ何も作らない(0 件から始める)", async () => {
     const { storage, store } = setup();
     await bootstrapLibrary(store, storage);
 
-    const list = await store.list();
-    expect(list).toHaveLength(1);
-    expect(list[0].title).toBe(sampleDoc().title);
+    expect(await store.list()).toHaveLength(0);
   });
 
-  it("旧データがあればそれを 1 件として引き継ぎ、サンプルはシードしない", async () => {
+  it("旧データがあればそれを 1 件として引き継ぐ", async () => {
     const { storage, store } = setup();
     storage.setItem("kaito-tsukurukun:doc", JSON.stringify(legacyDoc));
 
@@ -88,28 +86,31 @@ describe("bootstrapLibrary", () => {
     expect(list[0].title).toBe("無題のテスト");
   });
 
-  it("同時に走っても 1 件しかシードしない(StrictMode の二重実行)", async () => {
+  it("同時に走っても引き継ぎは 1 件だけ(StrictMode の二重実行)", async () => {
     const { storage, store } = setup();
+    storage.setItem("kaito-tsukurukun:doc", JSON.stringify(legacyDoc));
+
     await Promise.all([bootstrapLibrary(store, storage), bootstrapLibrary(store, storage)]);
 
     expect(await store.list()).toHaveLength(1);
   });
 
-  it("2 回目以降は何もしない(全件削除後にサンプルが復活しない)", async () => {
+  it("2 回目以降は何もしない(引き継いだ分を消しても復活しない)", async () => {
     const { storage, store } = setup();
+    storage.setItem("kaito-tsukurukun:doc", JSON.stringify(legacyDoc));
     await bootstrapLibrary(store, storage);
-    const seeded = (await store.list())[0];
-    await store.remove(seeded.id);
+    const migrated = (await store.list())[0];
+    await store.remove(migrated.id);
 
     await bootstrapLibrary(store, storage);
     expect(await store.list()).toHaveLength(0);
   });
 
-  it("旧データが壊れていればサンプルにフォールバックする", async () => {
+  it("旧データが壊れていれば何も作らない", async () => {
     const { storage, store } = setup();
     storage.setItem("kaito-tsukurukun:doc", "{ not json");
 
     await bootstrapLibrary(store, storage);
-    expect((await store.list())[0].title).toBe(sampleDoc().title);
+    expect(await store.list()).toHaveLength(0);
   });
 });

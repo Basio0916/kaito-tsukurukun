@@ -72,7 +72,7 @@ export default function LibraryPage() {
 
   useEffect(() => {
     if (!store) return;
-    // 初期化(サンプルのシード・旧データ移行)はこのブラウザの保存にだけ関係する。
+    // 初期化(旧データ移行)はこのブラウザの保存にだけ関係する。
     const prepare = signedIn ? Promise.resolve() : bootstrapLibrary(store);
     void prepare.then(reload);
   }, [store, signedIn, reload]);
@@ -87,8 +87,8 @@ export default function LibraryPage() {
     if (notFound) window.history.replaceState({}, "");
   }, [notFound]);
 
-  // 未ログインで保持できるのは「自分で作ったテスト」1 件まで。初回に用意される
-  // サンプルは数に含めない(含めると初回訪問者が 1 件も作れなくなる)。
+  // 未ログインで保持できるのは「自分で作ったテスト」1 件まで。以前のバージョンで
+  // シードされたサンプルを持つ人がいるので、それは数に含めない。
   // 作る操作のときだけ判定し、既にある分は開く・編集・削除ができる。
   const sampleId = seededSampleId();
   const ownCount = (tests ?? []).filter((t) => t.id !== sampleId).length;
