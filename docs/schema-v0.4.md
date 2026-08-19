@@ -89,10 +89,12 @@ AIは関与しない。論理構造 → レイアウトのルールテーブル(
 |---|---|
 | extraction (style: full) / description + charLimit あり | `cells`(マス目。縦書き、1行20字で折返し) |
 | **extraction (style: full) / description + charLimit なし** | **`box`(自由枠。内側区切りなし・高さ字数換算・既定8)** |
-| extraction (style: endpoints) | `endpoints`(端点ボックス×2。各 endpointCharCount 字)。連結表記は LayoutConfig |
+| extraction (style: endpoints) / start・end 両方あり | `endpoints`(端点ボックス×2。各 endpointCharCount 字)。連結表記は LayoutConfig |
+| extraction (style: endpoints) / 片方だけ(「最初の五字」型) | `cells`(マス目。指定された側の字数) |
 | composition | `composition`(原稿用紙グリッド。行字数は15/20/25から選択・既定20。行数 = 総字数 ÷ 行字数 切上げ) |
 | kanji_reading / kanji_writing | `box`(自由枠。内側区切りなし・高さ字数換算・既定4) |
-| term / fill_in | `cells`(マス目。既定4字) |
+| term | `box`(自由枠。内側区切りなし・高さ字数換算・既定4) |
+| fill_in | `cells`(マス目。既定1字) |
 | choice / ordering | `choice`(小型の正方形枠) |
 
 補足: カラムまたぎ時は列を隙間なく連結し、問ラベルは群全体の上に1つ(横結合)。`fixedParts` がある場合、固定文字列はマス目内に印字し(1字1マス)、生徒記入分のマスを空欄として前後に配置する。
