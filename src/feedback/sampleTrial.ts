@@ -10,7 +10,7 @@ import type { SavedTest } from "../model/types";
 //    note の配布リンクも差し替えること。忘れると静かに壊れる(試用でアンケートが出て、
 //    1 回を使い切る)。tests/feedback/sampleTrial.test.ts が同一バイトを照合している。
 //    取得: shasum -a 256 <公開するPDF>
-export const SAMPLE_PDF_SHA256 = "c0444787cca994a2f0566e7feaad71b46d9c720ea5b05ad85823122a1f20c409";
+export const SAMPLE_PDF_SHA256 = "4bba671aad9274353438d7ee72e0d6c43bcd6d50a2565fb38cfbf1b5807f4928";
 
 // 試用として扱ったテストの id。localStorage に置く(端末ごとで十分)。
 const TRIAL_KEY = "kaito-tsukurukun:samplePdfTests";
