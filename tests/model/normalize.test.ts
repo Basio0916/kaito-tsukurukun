@@ -193,3 +193,34 @@ describe("旧形式を 3 経路で開く", () => {
     expect(t!.config).toEqual(expected.config);
   });
 });
+
+describe("normalizeDoc: 模範解答の補完", () => {
+  it("模範解答フィールドの無い旧データは未入力(空)として読める", () => {
+    const raw = {
+      version: 1, title: "t", nameText: "n",
+      sections: [{ id: "s", label: "一", questions: [
+        { id: "q", label: "問一", children: [], block: { ...defaultBlock(), answer: undefined } },
+        { id: "p", label: "問二", children: [
+          { id: "c", label: "①", children: [], block: { ...defaultBlock(), answer: { text: "花" } } },
+        ] },
+        { id: "b", label: "", children: [], block: { ...defaultBlock(), type: "break", answer: undefined } },
+      ] }],
+    };
+    const doc = normalizeDoc(raw);
+    const [q, p, b] = doc.sections[0].questions;
+    expect(q.block!.answer).toEqual({ text: "", start: "", end: "", marks: [] });
+    // 部分欠損は残りだけ補う
+    expect(p.children[0].block!.answer).toEqual({ text: "花", start: "", end: "", marks: [] });
+    // 改行ブロックには持たせない
+    expect(b.block!.answer).toBeUndefined();
+  });
+  it("不正な型の値は空に倒す", () => {
+    const raw = {
+      version: 1, title: "t", nameText: "n",
+      sections: [{ id: "s", label: "一", questions: [
+        { id: "q", label: "問一", children: [], block: { ...defaultBlock(), answer: { text: 3, marks: "ア" } } },
+      ] }],
+    };
+    expect(normalizeDoc(raw).sections[0].questions[0].block!.answer).toEqual({ text: "", start: "", end: "", marks: [] });
+  });
+});

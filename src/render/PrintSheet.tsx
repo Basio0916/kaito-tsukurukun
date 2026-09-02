@@ -14,15 +14,19 @@ const pageSizeMm = (p: LayoutConfig["paperSize"]): string => {
   return `${w}mm ${h}mm`;
 };
 
-type Props = { doc: EditorDoc; config: LayoutConfig; forceVisible?: boolean };
+type Props = { doc: EditorDoc; config: LayoutConfig; forceVisible?: boolean; showAnswers?: boolean };
 
 // 印刷ビュー。design-decisions §3・§6 に従い、画面プレビュー(px)の拡縮ではなく
 // printScale(1unit=0.05mm)で layoutSheet を呼び直して mm 実寸で描く。
 // → マスは常に 10.000mm。通常時 display:none、@media print でのみ表示。
 // forceVisible は印刷インク照合テストの固定ルート専用(編集UIを介さず常時表示する)。
-export function PrintSheet({ doc, config, forceVisible = false }: Props) {
+// showAnswers: 模範解答入り(正解シート)。文字色は渡さない=黒(スキャン前提で濃さを最大にする)。
+export function PrintSheet({ doc, config, forceVisible = false, showAnswers = false }: Props) {
   const scale = useMemo(() => printScale(config.cellSizeMm), [config.cellSizeMm]);
-  const layout = useMemo(() => layoutSheet(doc, config, scale), [doc, config, scale]);
+  const layout = useMemo(
+    () => layoutSheet(doc, config, scale, { showAnswers }),
+    [doc, config, scale, showAnswers],
+  );
 
   return (
     <div className="print-sheet" style={forceVisible ? { display: "block" } : undefined}>

@@ -2,7 +2,8 @@ import type { EditorDoc, LayoutConfig, Block, Kanten } from "../model/types";
 import { PAPERS } from "../model/types";
 import { pointsByKanten, sectionKantenTotals, totalPoints } from "../model/points";
 import { packSection } from "./pack";
-import { blockWidthFactor, boxItemCells, printedCells, printedEmCells } from "./blocks";
+import { answerSlots, blockWidthFactor, boxItemCells, fitBoxEm, PRINTED_EM_CELLS, printedCells, printedEmCells } from "./blocks";
+import { answerOf } from "../model/answers";
 import type { Unit, Piece } from "./pack";
 import type { Scale } from "./scale";
 import { applyTextSizes, deriveH, DIMS } from "./scale";
@@ -15,7 +16,10 @@ export interface TextItem {
     | "label" | "marker" | "printed" | "sectionHead" | "title" | "nameBox" | "rubricLabel" | "total"
     // 配点まわり: ラベルセル右下の配点、下帯(大問ごと)の分母、計・観点別合計欄の分母、
     // 観点別合計欄の観点名。
-    | "points" | "rubricDenominator" | "denominator" | "kantenTotal";
+    | "points" | "rubricDenominator" | "denominator" | "kantenTotal"
+    // 模範解答: answer=空マスに 1 文字ずつ(printed と同じ置き方)、answerFree=自由枠の
+    // 生徒記入部分に 1 つのテキストを縦書きで折り返して置く(em は枠に収まる大きさ)。
+    | "answer" | "answerFree";
   // 矩形の中での横の寄せ方。省略時は中央(従来どおり)。枠内に添える文字は、文字数で
   // 位置が動かないよう端に寄せる(ラベル=左・分母=右)。
   align?: "start" | "end";
@@ -162,42 +166,46 @@ export function normalizeSegments(segments: Seg[], line: number): Seg[] {
 }
 
 // ---- 解答欄の run 分解(layout_engine_v2.py answer_columns と同仕様) ----
+// chars は固定印字の構造(prefix 文字 / 生徒記入の空マス=null / suffix 文字)で、高さと
+// 区切りはこれだけで決まる。answers は chars と同じ長さで、空マスの位置にだけ模範解答の
+// 文字が入る(出さないときは全 null)。模範解答は構造に触れないので紙面は変わらない。
 type Run =
-  | { kind: "cells"; chars: (string | null)[] }
+  | { kind: "cells"; chars: (string | null)[]; answers: (string | null)[] }
   | { kind: "marker"; text: "始" | "終" };
 
-function cellRuns(b: Block): Run[] {
+const nulls = (n: number): null[] => Array(n).fill(null);
+
+// prefix / 生徒記入 / suffix の並びに沿った chars と answers の組。
+function bodyRun(b: Block, body: (string | null)[]): Extract<Run, { kind: "cells" }> {
+  const pre = [...b.prefix];
+  const suf = [...b.suffix];
+  return {
+    kind: "cells",
+    chars: [...pre, ...nulls(body.length), ...suf],
+    answers: [...nulls(pre.length), ...body, ...nulls(suf.length)],
+  };
+}
+
+function cellRuns(b: Block, showAnswers = false): Run[] {
+  const slots = answerSlots(b, showAnswers);
   if (b.type === "endpoints") {
     const ns = b.nStart ?? 3;
     const ne = b.nEnd ?? 3;
     return [
       { kind: "marker", text: "始" },
-      { kind: "cells", chars: Array(ns).fill(null) },
+      { kind: "cells", chars: nulls(ns), answers: slots.slice(0, ns) },
       { kind: "marker", text: "終" },
-      { kind: "cells", chars: Array(ne).fill(null) },
+      { kind: "cells", chars: nulls(ne), answers: slots.slice(ns, ns + ne) },
     ];
-  }
-  if (b.type === "box") {
-    // 自由枠: 内部区切りなしの1run。上端に prefix・下端に suffix を固定印字する
-    // (F14-4)。生徒記入部分は n(既定8)マス。印字は emitRun が isFree で区切り線を
-    // 引かないまま printed テキストとして出す。
-    const chars: (string | null)[] = [
-      ...[...b.prefix],
-      ...Array(b.n || 8).fill(null),
-      ...[...b.suffix],
-    ];
-    return [{ kind: "cells", chars }];
   }
   if (b.type === "choice") {
-    return [{ kind: "cells", chars: Array(b.count).fill(null) }];
+    return [{ kind: "cells", chars: nulls(b.count), answers: slots }];
   }
+  // 自由枠: 内部区切りなしの1run。上端に prefix・下端に suffix を固定印字する
+  // (F14-4)。生徒記入部分は n(既定8)マス。印字は emitRun が isFree で区切り線を
+  // 引かないまま printed テキストとして出す。
   // その他(cells): prefix文字 + 空n個 + suffix文字
-  const chars: (string | null)[] = [
-    ...[...b.prefix],
-    ...Array(b.n || 0).fill(null),
-    ...[...b.suffix],
-  ];
-  return [{ kind: "cells", chars }];
+  return [bodyRun(b, slots)];
 }
 
 // セル 1 つの高さ。自由枠の印字は printedCells(小なら 0.5 マス)、それ以外は 1 マス。
@@ -218,9 +226,11 @@ function runH(run: Run, b: Block, s: Scale): number {
 // hLen: マーカー実線h線の角重ね長。呼び出し元(emitCol)の実線h線と揃える
 // (section 最左 unit では左角も覆うため +line される)。
 // cw: この列のマス幅(自由枠の幅倍率込み)。hLen(横線長)もこれに合わせる。
+// freeText: 自由枠(単一列)の模範解答。空でなければ生徒記入部分に 1 つの折り返しテキスト
+// (answerFree)を置き、1 マス 1 文字の answers は使わない。
 function emitRun(
   run: Run, b: Block, X: number, y: number, s: Scale, out: SheetLayout,
-  cw: number, isFirst = false,
+  cw: number, isFirst = false, freeText = "",
 ): void {
   const hLen = cw + s.line;
   const xInner = innerX(X, s); // テキスト矩形の水平内寸(左右 v 線の内縁)
@@ -244,16 +254,35 @@ function emitRun(
   const n = run.chars.length;
   const isFree = b.type === "box";
   const em = Math.round(s.cell * printedEmCells(b));
+  // 模範解答の字の高さは種類・固定印字のサイズによらず中サイズで揃える。
+  const answerEm = Math.round(s.cell * PRINTED_EM_CELLS);
+  if (isFree && freeText) {
+    // 生徒記入部分(連続する空マス)の矩形に 1 つのテキストを置く。
+    const first = run.chars.indexOf(null);
+    const last = run.chars.lastIndexOf(null);
+    if (first >= 0) {
+      const top = y + run.chars.slice(0, first).reduce((a, ch) => a + charH(ch, b, s), 0);
+      const bodyH = (last - first + 1) * s.cell;
+      const pad = Math.round(s.cell * 0.1);
+      const len = [...freeText].length;
+      out.texts.push({
+        x: xInner + pad, y: top + pad, w: cw - 2 * pad, h: bodyH - 2 * pad, content: freeText,
+        vertical: true, kind: "answerFree",
+        em: fitBoxEm(len, cw - 2 * pad, bodyH - 2 * pad, answerEm, Math.round(s.cell * 0.2)),
+      });
+    }
+  }
   let cy = y;
   for (let i = 0; i < n; i++) {
     const ch = run.chars[i];
     const h = charH(ch, b, s);
-    if (ch != null) {
+    const ans = isFree && freeText ? null : run.answers[i];
+    if (ch != null || ans != null) {
       // 1マス1文字でも縦書きで描く。横書きだと句読点・括弧が横書き字形
       // (、が左下、（ が横向き)になり、縦書きの解答用紙として位置がずれる。
       out.texts.push({
-        x: xInner, y: cy, w: cw, h, content: ch,
-        vertical: true, kind: "printed", em,
+        x: xInner, y: cy, w: cw, h, content: ch ?? ans!,
+        vertical: true, kind: ch != null ? "printed" : "answer", em: ch != null ? em : answerEm,
       });
     }
     cy += h;
@@ -281,7 +310,7 @@ function pieceInnerH(p: Piece, s: Scale): number {
 // Item C 対応: 左縦線(継ぎ目)は leftNeighborH まで、右縦線は最右 unit のときだけ出す。
 function emitCol(
   u: Extract<Unit, { kind: "col" }>, X: number, y0: number, s: Scale, out: SheetLayout,
-  leftNeighborH: number, isRightmost: boolean, showPoints: boolean,
+  leftNeighborH: number, isRightmost: boolean, showPoints: boolean, showAnswers: boolean,
 ): number {
   const cw = unitCellW(u, s);
   const HW = cw + s.line;
@@ -298,7 +327,7 @@ function emitCol(
     out.segments.push({ kind: "v", x: X, y: y0, len: fusedH, style: "solid" });
   }
 
-  emitPieces(u.pieces, X, y0 + s.line, s, out, cw, showPoints);
+  emitPieces(u.pieces, X, y0 + s.line, s, out, cw, showPoints, showAnswers);
 
   return fusedH;
 }
@@ -309,7 +338,7 @@ function emitCol(
 // col unit の本体と、span 最終列の tail(またぎの下に続く piece)で共用する。
 function emitPieces(
   pieces: Piece[], X: number, cyTop0: number, s: Scale, out: SheetLayout,
-  cw: number, showPoints: boolean,
+  cw: number, showPoints: boolean, showAnswers: boolean,
 ): void {
   const W = colW(s, cw);
   const HW = cw + s.line;
@@ -317,8 +346,10 @@ function emitPieces(
   pieces.forEach((p) => {
     const b = p.q.block!;
     const labels = [...p.pre, p.q.label];
-    const runs = cellRuns(b);
+    const runs = cellRuns(b, showAnswers);
     const innerH = pieceInnerH(p, s);
+    // 単一列の自由枠は模範解答を 1 つの折り返しテキストで置く(またぎは 1 マス 1 文字)。
+    const freeText = showAnswers && b.type === "box" ? answerOf(b).text : "";
 
     // ラベル帯。テキスト矩形・網掛けは innerX/innerW(左右 v 線の内縁)から導出する。
     let cy = cyTop;
@@ -340,7 +371,7 @@ function emitPieces(
 
     // セル run(点線区切り・マーカー・印字)。マーカー実線h線は枠のh線と同じ長さ。
     runs.forEach((run, i) => {
-      emitRun(run, b, X, cy, s, out, cw, i === 0);
+      emitRun(run, b, X, cy, s, out, cw, i === 0, freeText);
       cy += runH(run, b, s);
     });
 
@@ -382,7 +413,7 @@ function spanEdgeH(u: Extract<Unit, { kind: "span" }>, s: Scale, edge: 0 | 1): n
 // 帯〜端列本体を貫く全高1本に融合し、右縦線は最右 unit のみ、左縦線は leftNeighborH まで伸ばす。
 function emitSpan(
   u: Extract<Unit, { kind: "span" }>, X: number, y: number, s: Scale, out: SheetLayout,
-  leftNeighborH: number, isRightmost: boolean, showPoints: boolean,
+  leftNeighborH: number, isRightmost: boolean, showPoints: boolean, showAnswers: boolean,
 ): void {
   const { leaf, chunks } = u;
   const b = leaf.q.block!;
@@ -443,6 +474,7 @@ function emitSpan(
     const chunkRun: Run = {
       kind: "cells",
       chars: chunkChars(b, chunks, ci, nCells),
+      answers: chunkAnswers(b, chunks, ci, nCells, showAnswers),
     };
     emitRun(chunkRun, b, colX, bodyY + s.line, s, out, cw);
     // 底線: 各列が自分の高さで打ち切る(角重ね)
@@ -452,7 +484,7 @@ function emitSpan(
     rects.push({ x: colX, y: bodyY, w: colW(s, cw), h: bodyH + 2 * s.line });
     // tail: 最終列(左端)の底線の下に後続 piece を続けて積む。境界線は本体の底線を共有。
     if (ci === chunks.length - 1 && u.tail.length) {
-      emitPieces(u.tail, colX, bodyBottom + s.line, s, out, cw, showPoints);
+      emitPieces(u.tail, colX, bodyBottom + s.line, s, out, cw, showPoints, showAnswers);
     }
   });
   out.regions.push({ blockId: leaf.q.id, rects });
@@ -461,19 +493,29 @@ function emitSpan(
 // span の各チャンクのセル内容(印字文字を最終列 suffix / 先頭列 prefix に割り当てる)
 function chunkChars(b: Block, chunks: number[], ci: number, nCells: number): (string | null)[] {
   // またぎになる型は主に composition / cells。
-  // prefix は全体先頭に、suffix は全体末尾に付く。チャンク境界で通し番号を割る。
   if (b.type === "choice" || b.type === "endpoints") {
     return Array(nCells).fill(null);
   }
-  // box は生徒記入部分の既定が8。cells 系は b.n(既定0)。prefix は全体先頭、
-  // suffix は全体末尾に付き、チャンク境界で通し番号を割る(F14-4: box もまたぎ時に
-  // prefix=先頭列先頭・suffix=最終列末尾)。
   const body = b.type === "box" ? (b.n || 8) : (b.n || 0);
-  const full: (string | null)[] = [
-    ...[...b.prefix],
-    ...Array(body).fill(null),
-    ...[...b.suffix],
-  ];
+  return sliceChunk(b, [...[...b.prefix], ...nulls(body), ...[...b.suffix]], chunks, ci, nCells);
+}
+
+// span の各チャンクの模範解答(chunkChars と同じ切り方で、空マスの位置にだけ文字が入る)。
+function chunkAnswers(
+  b: Block, chunks: number[], ci: number, nCells: number, showAnswers: boolean,
+): (string | null)[] {
+  if (b.type === "choice" || b.type === "endpoints") {
+    return Array(nCells).fill(null);
+  }
+  return sliceChunk(b, bodyRun(b, answerSlots(b, showAnswers)).answers, chunks, ci, nCells);
+}
+
+// prefix → 生徒記入 → suffix の並び(full)から、チャンク ci に入る要素を返す。
+// prefix は全体先頭に、suffix は全体末尾に付き、チャンク境界で通し番号を割る(F14-4:
+// box もまたぎ時に prefix=先頭列先頭・suffix=最終列末尾)。
+function sliceChunk(
+  b: Block, full: (string | null)[], chunks: number[], ci: number, nCells: number,
+): (string | null)[] {
   const start = chunks.slice(0, ci).reduce((a, c) => a + c, 0);
   if (b.type === "box") {
     // 自由枠は要素の高さが 0.5/1 マスで混ざる(pack は要素境界で切っている)ので、
@@ -743,12 +785,19 @@ function emitFurnitureRight(
   }
 }
 
-export function layoutSheet(doc: EditorDoc, config: LayoutConfig, rawScale: Scale): SheetLayout {
+export interface LayoutOptions {
+  showAnswers?: boolean; // 模範解答を空マスに印字する(紙面設定ではなく表示状態。線分・網掛けは変えない)
+}
+
+export function layoutSheet(
+  doc: EditorDoc, config: LayoutConfig, rawScale: Scale, opts: LayoutOptions = {},
+): SheetLayout {
   // 文字サイズ(大中小)はタイトル帯・氏名欄帯の幅の倍率として効く。実寸固定・容量可変の
   // 原則どおり、帯が広がったぶん解答域の列数が減る(マス寸は変えない)。
   const scale = applyTextSizes(rawScale, config);
   const H = deriveH(config);
   const showPoints = config.showPoints ?? false;
+  const showAnswers = opts.showAnswers ?? false;
   const out: SheetLayout = {
     segments: [], texts: [], shades: [], regions: [],
     meta: { H, totalColumns: 0, sheetW: 0, sheetH: 0, overflow: { exceeded: false, byUnits: 0 } },
@@ -790,9 +839,9 @@ export function layoutSheet(doc: EditorDoc, config: LayoutConfig, rawScale: Scal
       const leftNeighborH = ui < units.length - 1 ? rightEdgeH(units[ui + 1]) : 0;
       const isRightmost = ui === 0;
       if (u.kind === "col") {
-        emitCol(u, x, y0, scale, out, leftNeighborH, isRightmost, showPoints);
+        emitCol(u, x, y0, scale, out, leftNeighborH, isRightmost, showPoints, showAnswers);
       } else {
-        emitSpan(u, x, y0, scale, out, leftNeighborH, isRightmost, showPoints);
+        emitSpan(u, x, y0, scale, out, leftNeighborH, isRightmost, showPoints, showAnswers);
       }
       secProjs.push({ x, w, kanten: unitKanten(u) });
       // 次 unit の右辺 = この unit の左縦線位置(継ぎ目共有)。最後の unit は

@@ -1,7 +1,59 @@
 import type { Block } from "../model/types";
+import { answerMarks, answerOf, boxBodyCells, compositionSlots } from "../model/answers";
 import { LABEL_CELLS, SIZE_FACTOR } from "./scale";
 
 const EPS = 1e-9;
+
+// 文字列を n マスに割り付ける。超えるぶんは捨て、足りないマスは null(空)。
+const fill = (chars: (string | null)[], n: number): (string | null)[] =>
+  Array.from({ length: n }, (_, i) => chars[i] ?? null);
+
+/**
+ * 生徒記入部分(空マス)に入れる模範解答のスロット列。長さは常に生徒記入部分のマス数と
+ * 同じ(cells/composition=n、box=n||8、choice=count、endpoints=nStart+nEnd の順)で、
+ * 模範解答を出さないときは全 null。長さを変えないので列またぎ・高さの計算はそのまま成り立つ。
+ */
+export function answerSlots(b: Block, showAnswers: boolean): (string | null)[] {
+  const n = studentCells(b);
+  if (!showAnswers) return fill([], n);
+  const a = answerOf(b);
+  switch (b.type) {
+    case "choice":
+      return fill(answerMarks(b).map((m) => m || null), n);
+    case "endpoints":
+      return [...fill([...a.start], b.nStart ?? 3), ...fill([...a.end], b.nEnd ?? 3)];
+    case "composition":
+      return fill(compositionSlots(a.text, b.colLen ?? 20), n);
+    default:
+      return fill([...a.text], n);
+  }
+}
+
+// 生徒記入部分のマス数(固定印字・マーカーを含まない)。
+export function studentCells(b: Block): number {
+  switch (b.type) {
+    case "break": return 0;
+    case "choice": return b.count;
+    case "box": return boxBodyCells(b);
+    case "endpoints": return (b.nStart ?? 3) + (b.nEnd ?? 3);
+    default: return b.n || 0;
+  }
+}
+
+/**
+ * 自由枠の模範解答を枠(内寸 innerW × innerH)に縦書きで折り返して収める字の高さ。
+ * emMax(固定印字の中サイズ)から 1 unit ずつ下げ、行数 × 1 行の字数 ≥ 文字数 を満たす
+ * 最大値を返す(整数刻みの決定的探索。画面と印刷で同じ結果になる)。収まらなければ emMin。
+ * 行間・字幅の丸めで 1 行増えることがあるので、幅 4%・高さ 2% の余裕を見る。
+ */
+export function fitBoxEm(len: number, innerW: number, innerH: number, emMax: number, emMin: number): number {
+  for (let em = emMax; em >= emMin; em--) {
+    const lines = Math.floor((innerW * 0.96) / em);
+    const perLine = Math.floor((innerH * 0.98) / em);
+    if (lines * perLine >= len) return em;
+  }
+  return emMin;
+}
 
 // 自由枠の印字(書き出し・末尾)の文字送り(マス換算)。小は 0.5 マスに詰める。
 // マス目型は字数に数える印字なので常に 1 マス 1 文字のまま。

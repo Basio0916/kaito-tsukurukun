@@ -24,7 +24,16 @@ export interface Block {
   low: boolean;             // AI confidence<0.85 の投影
   reviewed: boolean;        // エディタで「確認済み」にした
   points?: number | null;   // 配点。非負の数(小数 2 桁まで)。null/undefined=未設定。改行は持たない。親は子の合計
+  answer?: Answer;          // 模範解答(生徒記入部分だけ)。種類ごとに使う欄が違い、種類を切り替えても消さない。欠損=未入力
 }
+
+/**
+ * 模範解答。生徒が記入する部分だけを持ち、書き出し・末尾の固定印字は含めない。
+ * text=マス目・自由枠・作文 / start・end=端点抜き出し / marks=記号枠(解答数ぶん、各 1 文字)。
+ * marks の長さは count に同期させない(描画・集計側で count に合わせて読む)。
+ */
+export interface Answer { text: string; start: string; end: string; marks: string[]; }
+export const emptyAnswer = (): Answer => ({ text: "", start: "", end: "", marks: [] });
 
 export interface QNode { id: string; label: string; children: QNode[]; block?: Block; }
 export interface SectionNode { id: string; label: string; questions: QNode[]; }
@@ -81,5 +90,5 @@ export interface TestSummary {
 }
 export const defaultBlock = (): Block => ({
   type: "cells", n: 10, prefix: "", suffix: "", count: 1,
-  kanten: "thinking", low: false, reviewed: false, points: null,
+  kanten: "thinking", low: false, reviewed: false, points: null, answer: emptyAnswer(),
 });

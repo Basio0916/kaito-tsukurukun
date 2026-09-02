@@ -1,5 +1,5 @@
-import type { EditorDoc, LayoutConfig, SavedTest, SectionNode, SizeStep } from "./types";
-import { defaultLayoutConfig, PAPERS } from "./types";
+import type { Answer, EditorDoc, LayoutConfig, QNode, SavedTest, SectionNode, SizeStep } from "./types";
+import { defaultLayoutConfig, emptyAnswer, PAPERS } from "./types";
 
 // 保存データの読み込み口。設定は省略可能フィールドで足していくので、欠損・不正値を
 // 既定値で補う処理をここ 1 か所に閉じ込める(local / remote / draft / 旧単一スロットの
@@ -56,6 +56,29 @@ export function normalizeLayoutConfig(raw: unknown): LayoutConfig {
   };
 }
 
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** 模範解答を既定値で補う。欠損・不正値は未入力(空)に倒す。 */
+export function normalizeAnswer(raw: unknown): Answer {
+  const a = asObject(raw);
+  const d = emptyAnswer();
+  return {
+    text: str(a.text) || d.text,
+    start: str(a.start) || d.start,
+    end: str(a.end) || d.end,
+    marks: Array.isArray(a.marks) ? a.marks.map(str) : d.marks,
+  };
+}
+
+// 設問ツリーを再帰して、解答欄ブロックの模範解答を補う(改行ブロックは持たせない)。
+const normalizeQuestions = (qs: QNode[]): QNode[] =>
+  qs.map((q) => ({
+    ...q,
+    children: Array.isArray(q.children) ? normalizeQuestions(q.children) : [],
+    block:
+      q.block && q.block.type !== "break" ? { ...q.block, answer: normalizeAnswer(q.block.answer) } : q.block,
+  }));
+
 /**
  * 設問ツリーを既定値で補う。氏名欄の文字列が無い(導入前の)データは、
  * 学年ラベルから既定の形を組み立てる。gradeLabel はそのまま残す(読むだけ)。
@@ -67,7 +90,12 @@ export function normalizeDoc(raw: unknown): EditorDoc {
     ...(d as Partial<EditorDoc>),
     version: 1,
     title: typeof d.title === "string" ? d.title : "",
-    sections: Array.isArray(d.sections) ? (d.sections as SectionNode[]) : [],
+    sections: Array.isArray(d.sections)
+      ? (d.sections as SectionNode[]).map((s) => ({
+          ...s,
+          questions: Array.isArray(s.questions) ? normalizeQuestions(s.questions) : [],
+        }))
+      : [],
     nameText:
       typeof d.nameText === "string"
         ? d.nameText

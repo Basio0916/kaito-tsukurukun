@@ -20,7 +20,10 @@ type Props = {
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
   showLow?: boolean; // 低信頼の赤枠を出すか(既定true)。印刷では編集補助なので false
+  answerColor?: string; // 模範解答の文字色。画面では固定印字と区別する色、印刷は省略(黒)
 };
+
+const isAnswer = (kind: string) => kind === "answer" || kind === "answerFree";
 
 // F10: 網掛け+罫線は常に単一の <svg>(SvgInk)で描く。画面も印刷も同一の 0.05mm
 // 整数座標系をラスタライズする単一パスなので、h/v の独立丸めに起因するジャンクション
@@ -33,6 +36,7 @@ export function SheetView({
   selectedId,
   onSelect,
   showLow = true,
+  answerColor = INK,
 }: Props) {
   const u = toUnit;
   return (
@@ -61,8 +65,9 @@ export function SheetView({
             // よう下端へ寄せる。横の寄せは align(枠に添える文字は端寄せ)。
             alignItems: t.kind === "points" ? "flex-end" : "center",
             // 縦書きの主軸は上下。1マス1文字の印字はマスの中央に置く。
+            // 自由枠の模範解答(answerFree)は枠の上端から折り返して流す。
             justifyContent: t.vertical
-              ? t.kind === "printed" ? "center" : "flex-start"
+              ? t.kind === "printed" || t.kind === "answer" ? "center" : "flex-start"
               : t.align === "start"
                 ? "flex-start"
                 : t.align === "end"
@@ -70,6 +75,7 @@ export function SheetView({
                   : "center",
             writingMode: t.vertical ? "vertical-rl" : undefined,
             fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
+            color: isAnswer(t.kind) ? answerColor : undefined,
             outline: showLow && t.low ? `2px solid #c43c3c` : undefined,
             // 縦書きの字サイズは幅基準。ただし氏名欄は w=cell*1.6 と広く、w*0.6 だと
             // ~19px で大きすぎる(mock は 11px 相当)。氏名欄だけ w*0.38(≈12px@cell20)に落とす。
@@ -78,7 +84,7 @@ export function SheetView({
             // 印字はエンジンが決めた字の高さ(em)をそのまま使う(矩形を詰めても字は変えない)。
             fontSize: u(
               Math.round(
-                t.kind === "printed" && t.em != null
+                (t.kind === "printed" || isAnswer(t.kind)) && t.em != null
                   ? t.em
                   : t.vertical
                   ? t.w * (t.kind === "nameBox" ? 0.38 : 0.6)
@@ -93,9 +99,11 @@ export function SheetView({
             letterSpacing: t.kind === "nameBox" ? "0.4em" : undefined,
             // 氏名欄はフリーテキストなので全角スペース(記入スペース)を潰さない。
             // 横書きのラベル・分母は 1 行に収める(折り返させない)。
-            whiteSpace: t.kind === "nameBox" ? "pre" : t.vertical ? undefined : "nowrap",
-            // 枠からあふれる氏名欄はクリップする。
-            overflow: t.kind === "nameBox" ? "hidden" : undefined,
+            // 自由枠の模範解答は改行を残して折り返す。
+            whiteSpace:
+              t.kind === "nameBox" ? "pre" : t.kind === "answerFree" ? "pre-wrap" : t.vertical ? undefined : "nowrap",
+            // 枠からあふれる氏名欄・自由枠の模範解答はクリップする。
+            overflow: t.kind === "nameBox" || t.kind === "answerFree" ? "hidden" : undefined,
           } as CSSProperties}
         >
           {t.content}
