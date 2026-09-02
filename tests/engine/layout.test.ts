@@ -87,6 +87,10 @@ describe("自由枠(box)の prefix/suffix 固定印字(F14-4)", () => {
   it("box は内側の区切り線(点線)を引かない", () => {
     expect(L.segments.filter((s) => s.style === "dashed").length).toBe(0);
   });
+  it("印字は縦書きで出す(句読点・括弧が縦書き字形になるように)", () => {
+    const printed = L.texts.filter((t) => t.kind === "printed");
+    expect(printed.every((t) => t.vertical)).toBe(true);
+  });
 });
 
 describe("観点表(rubric)の疎なマス描画と網掛け", () => {

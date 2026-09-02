@@ -60,8 +60,9 @@ export function SheetView({
             // 配点はラベルセルと同じ矩形に重ねて出す。ラベル文字(中央)と食い合わない
             // よう下端へ寄せる。横の寄せは align(枠に添える文字は端寄せ)。
             alignItems: t.kind === "points" ? "flex-end" : "center",
+            // 縦書きの主軸は上下。1マス1文字の印字はマスの中央に置く。
             justifyContent: t.vertical
-              ? "flex-start"
+              ? t.kind === "printed" ? "center" : "flex-start"
               : t.align === "start"
                 ? "flex-start"
                 : t.align === "end"
@@ -77,7 +78,7 @@ export function SheetView({
             fontSize: u(
               Math.round(
                 t.vertical
-                  ? t.w * (t.kind === "nameBox" ? 0.38 : 0.6)
+                  ? t.w * (t.kind === "nameBox" ? 0.38 : t.kind === "printed" ? TEXT_RATIO : 0.6)
                   : Math.min(
                       t.h * (t.kind === "points" ? POINTS_RATIO : TEXT_RATIO),
                       t.w / Math.max(1, advanceEm(t.content)),

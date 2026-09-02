@@ -225,9 +225,11 @@ function emitRun(
   for (let i = 0; i < n; i++) {
     const ch = run.chars[i];
     if (ch != null) {
+      // 1マス1文字でも縦書きで描く。横書きだと句読点・括弧が横書き字形
+      // (、が左下、（ が横向き)になり、縦書きの解答用紙として位置がずれる。
       out.texts.push({
         x: xInner, y: cy, w: s.cell, h: s.cell, content: ch,
-        vertical: false, kind: "printed",
+        vertical: true, kind: "printed",
       });
     }
     cy += s.cell;
