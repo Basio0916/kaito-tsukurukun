@@ -91,9 +91,10 @@ describe("自由枠(box)の prefix/suffix 固定印字(F14-4)", () => {
     const printed = L.texts.filter((t) => t.kind === "printed");
     expect(printed.every((t) => t.vertical)).toBe(true);
   });
-  it("固定文字のサイズはブロックの printSize を写し、未設定は中(m)", () => {
+  it("固定文字の字の高さ(em)は printSize から決まり、大は中より大きい", () => {
     const printed = L.texts.filter((t) => t.kind === "printed");
-    expect(printed.every((t) => t.size === "m")).toBe(true);
+    const emM = Math.round(S.cell * 0.55);
+    expect(printed.every((t) => t.em === emM)).toBe(true);
     const large: EditorDoc = {
       ...boxDoc,
       sections: [{ id: "s1", label: "一", questions: [
@@ -104,7 +105,7 @@ describe("自由枠(box)の prefix/suffix 固定印字(F14-4)", () => {
     const L2 = layoutSheet(large, config, S);
     const printed2 = L2.texts.filter((t) => t.kind === "printed");
     expect(printed2.length).toBe(printed.length);
-    expect(printed2.every((t) => t.size === "l")).toBe(true);
+    expect(printed2.every((t) => t.em === Math.round(S.cell * 0.55 * 1.25))).toBe(true);
   });
 });
 
@@ -484,5 +485,34 @@ describe("自由枠の枠幅(widthFactor)", () => {
     // 上枠・ラベル下線は隣の列と y が揃って 1 本に畳まれるので、高さの違う底線で見る。
     const bottom = L.segments.find((g) => g.kind === "h" && g.y === wide.y + wide.h && g.x === wide.x)!;
     expect(bottom.x + bottom.len).toBe(wide.x + wide.w);
+  });
+});
+
+describe("自由枠の小さい印字は 0.5 マス送りで詰める", () => {
+  const mk = (printSize: "s" | "m"): EditorDoc => ({
+    version: 1, title: "P",
+    sections: [{ id: "s1", label: "一", questions: [
+      { id: "qp", label: "問一", children: [],
+        block: { ...defaultBlock(), type: "box", n: 4, prefix: "例", suffix: "こと。", printSize } },
+    ]}],
+  });
+  const Ls = layoutSheet(mk("s"), config, S);
+  const Lm = layoutSheet(mk("m"), config, S);
+  const half = S.cell / 2;
+
+  it("印字テキストの高さと送りが 0.5 マスになる", () => {
+    const printed = Ls.texts.filter((t) => t.kind === "printed").sort((a, b) => a.y - b.y);
+    expect(printed.map((t) => t.content).join("")).toBe("例こと。");
+    expect(printed.every((t) => t.h === half)).toBe(true);
+    // suffix の 3 文字は連続して 0.5 マス刻み
+    expect(printed[2].y - printed[1].y).toBe(half);
+    expect(printed[3].y - printed[2].y).toBe(half);
+    // prefix(0.5) のあとに生徒マス 4 つ(4 マス)が続き、その下に suffix
+    expect(printed[1].y - printed[0].y).toBe(half + 4 * S.cell);
+  });
+  it("枠の高さは印字ぶんが半分になる(中より 2 マス低い)", () => {
+    const hs = Ls.regions.find((r) => r.blockId === "qp")!.rects[0].h;
+    const hm = Lm.regions.find((r) => r.blockId === "qp")!.rects[0].h;
+    expect(hm - hs).toBe(4 * half);
   });
 });

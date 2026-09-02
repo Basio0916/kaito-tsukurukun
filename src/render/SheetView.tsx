@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
 import type { SheetLayout } from "../engine/layout";
-import { SIZE_FACTOR } from "../engine/scale";
 
 const INK = "#1f1d1a";
 
@@ -76,11 +75,11 @@ export function SheetView({
             // ~19px で大きすぎる(mock は 11px 相当)。氏名欄だけ w*0.38(≈12px@cell20)に落とす。
             // 横書きは矩形の高さ基準だが、文字数ぶんの幅が無ければ
             // そこまで縮めて 1 行に収める(「思・判・表」のような長いラベルを折り返さない)。
-            // 印字(1マス1文字)はマスの高さ基準。枠を広げても字は大きくしない。
+            // 印字はエンジンが決めた字の高さ(em)をそのまま使う(矩形を詰めても字は変えない)。
             fontSize: u(
               Math.round(
-                t.kind === "printed"
-                  ? t.h * TEXT_RATIO * SIZE_FACTOR[t.size ?? "m"]
+                t.kind === "printed" && t.em != null
+                  ? t.em
                   : t.vertical
                   ? t.w * (t.kind === "nameBox" ? 0.38 : 0.6)
                   : Math.min(

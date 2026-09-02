@@ -18,6 +18,11 @@ describe("blockCells", () => {
     expect(blockCells(b({ type: "box", n: 0, suffix: "べからず。" }))).toBe(13);
     expect(blockCells(b({ type: "box", n: 4, prefix: "例", suffix: "こと。" }))).toBe(8);
   });
+  it("box の印字を小にすると印字は 0.5 マス送りになる(マス目型は 1 マスのまま)", () => {
+    expect(blockCells(b({ type: "box", n: 8, prefix: "例", suffix: "こと。", printSize: "s" }))).toBe(10);
+    expect(blockCells(b({ type: "box", n: 8, suffix: "こと。", printSize: "m" }))).toBe(11);
+    expect(blockCells(b({ type: "cells", n: 8, suffix: "こと。", printSize: "s" }))).toBe(11);
+  });
   it("endpoints は 始n + 終n + マーカー2(1つ 0.5 マス)", () => {
     expect(blockCells(b({ type: "endpoints", nStart: 5, nEnd: 3 }))).toBe(9);
   });

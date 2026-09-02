@@ -1,8 +1,8 @@
-import type { EditorDoc, LayoutConfig, Block, Kanten, SizeStep } from "../model/types";
+import type { EditorDoc, LayoutConfig, Block, Kanten } from "../model/types";
 import { PAPERS } from "../model/types";
 import { pointsByKanten, sectionKantenTotals, totalPoints } from "../model/points";
 import { packSection } from "./pack";
-import { blockWidthFactor } from "./blocks";
+import { blockWidthFactor, boxItemCells, printedCells, printedEmCells } from "./blocks";
 import type { Unit, Piece } from "./pack";
 import type { Scale } from "./scale";
 import { applyTextSizes, deriveH, DIMS } from "./scale";
@@ -19,8 +19,9 @@ export interface TextItem {
   // 矩形の中での横の寄せ方。省略時は中央(従来どおり)。枠内に添える文字は、文字数で
   // 位置が動かないよう端に寄せる(ラベル=左・分母=右)。
   align?: "start" | "end";
-  // 文字サイズの段階(固定印字)。描画層が基準サイズに倍率を掛ける。
-  size?: SizeStep;
+  // 字の高さ(engine 単位)。印字は矩形の高さではなくこれで字サイズを決める
+  // (小は矩形を 0.5 マスに詰めるため、矩形基準だと字まで縮んでしまう)。
+  em?: number;
   low?: boolean; blockId?: string;
 }
 
@@ -199,9 +200,16 @@ function cellRuns(b: Block): Run[] {
   return [{ kind: "cells", chars }];
 }
 
-// run の高さ(マス単位): marker は label帯1つ分、cells は文字数分
-function runH(run: Run, s: Scale): number {
-  return run.kind === "marker" ? s.label : run.chars.length * s.cell;
+// セル 1 つの高さ。自由枠の印字は printedCells(小なら 0.5 マス)、それ以外は 1 マス。
+function charH(ch: string | null, b: Block, s: Scale): number {
+  return ch != null && b.type === "box" ? Math.round(s.cell * printedCells(b)) : s.cell;
+}
+
+// run の高さ: marker は label帯1つ分、cells は各セルの高さの合計
+function runH(run: Run, b: Block, s: Scale): number {
+  return run.kind === "marker"
+    ? s.label
+    : run.chars.reduce((a, ch) => a + charH(ch, b, s), 0);
 }
 
 // 1本の縦列(右辺 X)に run を上から y に配置する。
@@ -235,18 +243,20 @@ function emitRun(
   }
   const n = run.chars.length;
   const isFree = b.type === "box";
+  const em = Math.round(s.cell * printedEmCells(b));
   let cy = y;
   for (let i = 0; i < n; i++) {
     const ch = run.chars[i];
+    const h = charH(ch, b, s);
     if (ch != null) {
       // 1マス1文字でも縦書きで描く。横書きだと句読点・括弧が横書き字形
       // (、が左下、（ が横向き)になり、縦書きの解答用紙として位置がずれる。
       out.texts.push({
-        x: xInner, y: cy, w: cw, h: s.cell, content: ch,
-        vertical: true, kind: "printed", size: b.printSize ?? "m",
+        x: xInner, y: cy, w: cw, h, content: ch,
+        vertical: true, kind: "printed", em,
       });
     }
-    cy += s.cell;
+    cy += h;
     // セル区切り(点線)。最後のセルの下は描かない(底線が受ける)。box は区切りなし。
     // dashed は正規化対象外なので縦線間精度(innerX〜innerX+cell)を維持する。
     if (!isFree && i < n - 1) {
@@ -259,7 +269,7 @@ function emitRun(
 function pieceInnerH(p: Piece, s: Scale): number {
   const labels = [...p.pre, p.q.label];
   const runs = cellRuns(p.q.block!);
-  return labels.length * s.label + runs.reduce((a, r) => a + runH(r, s), 0);
+  return labels.length * s.label + runs.reduce((a, r) => a + runH(r, p.q.block!, s), 0);
 }
 
 // col unit 1個を X(外形右辺), y0(外形上端)に配置。戻り値は融合後の外形高さ。
@@ -331,7 +341,7 @@ function emitPieces(
     // セル run(点線区切り・マーカー・印字)。マーカー実線h線は枠のh線と同じ長さ。
     runs.forEach((run, i) => {
       emitRun(run, b, X, cy, s, out, cw, i === 0);
-      cy += runH(run, s);
+      cy += runH(run, b, s);
     });
 
     // 底線(= 下の piece との共有境界、または列の底)。角重ね。
@@ -350,7 +360,7 @@ function spanColH(u: Extract<Unit, { kind: "span" }>, s: Scale, ci: number): num
   const tail = ci === u.chunks.length - 1
     ? u.tail.reduce((a, p) => a + pieceInnerH(p, s) + s.line, 0)
     : 0;
-  return 2 * s.line + u.chunks[ci] * s.cell + tail;
+  return 2 * s.line + Math.round(u.chunks[ci] * s.cell) + tail;
 }
 
 // またぎのラベル帯に描く行(col と同じく祖先ラベルから1行ずつ縦積み)。
@@ -436,9 +446,10 @@ function emitSpan(
     };
     emitRun(chunkRun, b, colX, bodyY + s.line, s, out, cw);
     // 底線: 各列が自分の高さで打ち切る(角重ね)
-    const bodyBottom = bodyY + s.line + nCells * s.cell;
+    const bodyH = Math.round(nCells * s.cell);
+    const bodyBottom = bodyY + s.line + bodyH;
     out.segments.push({ kind: "h", x: colX, y: bodyBottom, len: hw, style: "solid" });
-    rects.push({ x: colX, y: bodyY, w: colW(s, cw), h: nCells * s.cell + 2 * s.line });
+    rects.push({ x: colX, y: bodyY, w: colW(s, cw), h: bodyH + 2 * s.line });
     // tail: 最終列(左端)の底線の下に後続 piece を続けて積む。境界線は本体の底線を共有。
     if (ci === chunks.length - 1 && u.tail.length) {
       emitPieces(u.tail, colX, bodyBottom + s.line, s, out, cw, showPoints);
@@ -464,6 +475,18 @@ function chunkChars(b: Block, chunks: number[], ci: number, nCells: number): (st
     ...[...b.suffix],
   ];
   const start = chunks.slice(0, ci).reduce((a, c) => a + c, 0);
+  if (b.type === "box") {
+    // 自由枠は要素の高さが 0.5/1 マスで混ざる(pack は要素境界で切っている)ので、
+    // 要素を前から辿って、このチャンクの高さ範囲 [start, start+nCells) に入る要素を返す。
+    const items = boxItemCells(b);
+    const out: (string | null)[] = [];
+    let acc = 0;
+    items.forEach((h, i) => {
+      if (acc >= start - 1e-9 && acc < start + nCells - 1e-9) out.push(full[i]);
+      acc += h;
+    });
+    return out;
+  }
   return full.slice(start, start + nCells);
 }
 

@@ -187,3 +187,22 @@ describe("自由枠の枠幅(widthFactor)による列の分離", () => {
     expect(units.length).toBe(1);
   });
 });
+
+describe("自由枠の小さい印字(0.5 マス送り)のまたぎ", () => {
+  it("チャンクは要素境界で切り、生徒のマスを列またぎで割らない", () => {
+    // 帯 0.5 → avail=9。要素は印字 0.5 + 生徒 1×15 + 印字 0.5。先頭列は 0.5+8=8.5
+    // (次の生徒マスを足すと 9.5 で超える)、残りは 7+0.5。
+    const q = leaf("問一", { type: "box", n: 15, prefix: "例", suffix: "。", printSize: "s" });
+    const units = pack([q], H);
+    expect(units[0].kind).toBe("span");
+    const span = units[0] as Span;
+    expect(span.chunks).toEqual([8.5, 7.5]);
+    expect(span.chunks.reduce((a, c) => a + c, 0)).toBe(blockCells(q.block!));
+  });
+  it("印字だけでは列境界を越えられないときは生徒マスの手前で切る", () => {
+    // avail=9。印字 3 文字(1.5) + 生徒 8 = 9.5 → 先頭列は 1.5+7=8.5、次列に 1 + 印字 0.5。
+    const q = leaf("問一", { type: "box", n: 8, prefix: "例えば", suffix: "。", printSize: "s" });
+    const span = pack([q], H)[0] as Span;
+    expect(span.chunks).toEqual([8.5, 1.5]);
+  });
+});

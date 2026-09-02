@@ -1,6 +1,6 @@
 import type { QNode } from "../model/types";
 import { flattenLeaves } from "../model/tree";
-import { blockCells, blockWidthFactor } from "./blocks";
+import { blockCells, blockWidthFactor, boxItemCells, chunkItems } from "./blocks";
 import { LABEL_CELLS } from "./scale";
 
 // マス換算の高さは 0.5 刻み + 罫線ぶん(line/cell)なので二進小数の誤差が乗る。
@@ -76,9 +76,14 @@ export function packSection(questions: QNode[], H: number, lineCells: number): U
         const band = labelRows * LABEL_CELLS + lineCells;
         const avail = Math.floor(H - band + EPS);
         const chunkSize = isComp ? Math.min(b.colLen ?? 20, avail) : avail;
+        // 自由枠は要素(印字 0.5 or 1 マス・生徒マス 1)の境界で切り、マスを割らない。
         const chunks: number[] = [];
-        let remain = cells;
-        while (remain > 0) { const t = Math.min(chunkSize, remain); chunks.push(t); remain -= t; }
+        if (b.type === "box") {
+          chunks.push(...chunkItems(boxItemCells(b), chunkSize));
+        } else {
+          let remain = cells;
+          while (remain > 0) { const t = Math.min(chunkSize, remain); chunks.push(t); remain -= t; }
+        }
         const span: Extract<Unit, { kind: "span" }> =
           { kind: "span", leaf: { q: leaf.q, pre }, chunks, tail: [] };
         units.push(span);

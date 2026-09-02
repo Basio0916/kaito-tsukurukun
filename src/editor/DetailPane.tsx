@@ -281,7 +281,7 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
                 />
               </label>
               <label>
-                固定文字のサイズ
+                {block.type === "box" ? "固定文字のサイズ(小は 0.5 マスに詰めます)" : "固定文字のサイズ"}
                 <select
                   value={block.printSize ?? "m"}
                   onChange={(e) => onUpdate(node.id, { block: { printSize: e.target.value as SizeStep } })}
