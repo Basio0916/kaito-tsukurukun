@@ -1,17 +1,9 @@
 import type { CSSProperties } from "react";
 import type { SheetLayout } from "../engine/layout";
 
+import { fontSizeUnits } from "./textSize";
+
 const INK = "#1f1d1a";
-
-// ラベルセルに重ねる配点だけは、ラベル文字と食い合わないよう矩形の高さの 1/3 に落とす。
-// 分母(下帯・計・観点別合計)は矩形の高さで大きさを決め、どれも同じ大きさに揃える。
-const POINTS_RATIO = 0.35;
-const TEXT_RATIO = 0.55;
-
-// 折り返さない字サイズを見積もるための「1 行の長さ」(em 単位)。分母は半角数字なので
-// 全角 1 文字ぶんで数えると過剰に縮み、枠の幅ごとに字サイズが変わってしまう。
-const advanceEm = (text: string): number =>
-  [...text].reduce((n, ch) => n + (ch.charCodeAt(0) < 0x100 ? 0.5 : 1), 0);
 
 type Props = {
   layout: SheetLayout;
@@ -77,23 +69,8 @@ export function SheetView({
             fontFamily: "'Hiragino Mincho ProN','Yu Mincho',serif",
             color: isAnswer(t.kind) ? answerColor : undefined,
             outline: showLow && t.low ? `2px solid #c43c3c` : undefined,
-            // 縦書きの字サイズは幅基準。ただし氏名欄は w=cell*1.6 と広く、w*0.6 だと
-            // ~19px で大きすぎる(mock は 11px 相当)。氏名欄だけ w*0.38(≈12px@cell20)に落とす。
-            // 横書きは矩形の高さ基準だが、文字数ぶんの幅が無ければ
-            // そこまで縮めて 1 行に収める(「思・判・表」のような長いラベルを折り返さない)。
-            // 印字はエンジンが決めた字の高さ(em)をそのまま使う(矩形を詰めても字は変えない)。
-            fontSize: u(
-              Math.round(
-                (t.kind === "printed" || isAnswer(t.kind)) && t.em != null
-                  ? t.em
-                  : t.vertical
-                  ? t.w * (t.kind === "nameBox" ? 0.38 : 0.6)
-                  : Math.min(
-                      t.h * (t.kind === "points" ? POINTS_RATIO : TEXT_RATIO),
-                      t.w / Math.max(1, advanceEm(t.content)),
-                    ),
-              ),
-            ),
+            // 字の大きさの規則は textSize.ts(Excel 出力と共有)。
+            fontSize: u(fontSizeUnits(t)),
             lineHeight: 1,
             // 氏名欄は mock 同様に字間(letterSpacing)を開けて読みやすくする。
             letterSpacing: t.kind === "nameBox" ? "0.4em" : undefined,

@@ -47,6 +47,11 @@ const make = (u: number, cellSizeMm: number, line: number): Scale => {
 // (SheetView の toUnit)。旧 screenScale(1unit=1px)は退役した。
 export const printScale = (cellSizeMm: number): Scale => make(20, cellSizeMm, 8);   // 1unit=0.05mm, 罫線0.4mm
 
+// Excel 出力用。Excel の罫線はセル境界に引かれ幅を持たないので、線幅 0 で組む。
+// 線幅があると piece 境界ごとに line が積まれて列ごとにマスの縦位置がずれ、
+// セル境界に写したとき線幅ぶんの細い行が生まれる。線幅 0 ならマスが cell の格子に載る。
+export const xlsxScale = (cellSizeMm: number): Scale => make(20, cellSizeMm, 0);
+
 // CSS リファレンスピクセル(96px/inch)。zoom=1.0 で標準ディスプレイの実寸表示になる。
 export const PX_PER_MM = 96 / 25.4;
 

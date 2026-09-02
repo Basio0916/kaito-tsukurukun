@@ -160,6 +160,8 @@ export default function App() {
   const showAnswers = viewMode === "answers";
   // 抽出の失敗はアラートではなく画面に残す(押した瞬間に消えると読み返せない)。
   const [aiError, setAiError] = useState<string | null>(null);
+  const [xlsxState, setXlsxState] = useState<"idle" | "running">("idle");
+  const [xlsxError, setXlsxError] = useState<string | null>(null);
 
   // 開いているテストを読み込む。存在しなければ管理画面へ戻す。
   // 前回保存できずに残った下書きの方が新しければ、そちらを採用する。
@@ -263,6 +265,32 @@ export default function App() {
   useEffect(() => {
     printPropsRef.current = printProps;
   }, [printProps]);
+
+  // Excel 出力: 表示中の側(生徒用 / 模範解答)の紙面を .xlsx にしてダウンロードする。
+  // ExcelJS(約 1MB)は必要になるまで読まない。ファイル名は印刷の document.title と同じ規則。
+  const exportXlsx = async () => {
+    setXlsxState("running");
+    setXlsxError(null);
+    try {
+      const { buildXlsx } = await import("../render/xlsx/workbook");
+      const buf = await buildXlsx(doc, config, { showAnswers });
+      const blob = new Blob([buf as BlobPart], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${doc.title || "解答用紙"}${showAnswers ? "(模範解答)" : ""}.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      logEvent("export_xlsx", printPropsRef.current, { testId: id, userId });
+    } catch (err) {
+      console.error(err);
+      setXlsxError("Excel ファイルを作れませんでした。時間をおいてもう一度お試しください。");
+    } finally {
+      setXlsxState("idle");
+    }
+  };
 
   // unit → 画面 px。0.05mm/unit × PX_PER_MM × zoom。
   const toPx = (v: number) => `${v * 0.05 * PX_PER_MM * zoom}px`;
@@ -523,6 +551,8 @@ export default function App() {
         onBack={() => navigate("/app")}
         saveState={saveState}
         onPrint={() => window.print()}
+        onExportXlsx={exportXlsx}
+        xlsxState={xlsxState}
         viewMode={viewMode}
         onViewMode={setViewMode}
         answerStatus={answerStatus}
@@ -583,6 +613,23 @@ export default function App() {
               >
                 ×
               </button>
+            </div>
+          )}
+          {xlsxError && (
+            <div
+              role="alert"
+              data-testid="xlsx-error"
+              style={{
+                marginBottom: 10,
+                fontSize: 12,
+                color: "#8a1f1f",
+                background: "#fdf0f0",
+                border: "1px solid #e7c2c2",
+                borderRadius: 6,
+                padding: "6px 12px",
+              }}
+            >
+              {xlsxError}
             </div>
           )}
           {overflow && (
