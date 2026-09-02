@@ -23,7 +23,7 @@ export interface Block {
   kanten: Kanten;
   low: boolean;             // AI confidence<0.85 の投影
   reviewed: boolean;        // エディタで「確認済み」にした
-  points?: number | null;   // 配点。非負の整数。null/undefined=未設定。改行は持たない。親は子の合計
+  points?: number | null;   // 配点。非負の数(小数 2 桁まで)。null/undefined=未設定。改行は持たない。親は子の合計
 }
 
 export interface QNode { id: string; label: string; children: QNode[]; block?: Block; }

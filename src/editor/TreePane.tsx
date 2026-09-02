@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { BlockType, QNode, SectionNode } from "../model/types";
-import { countUnset, sumPoints } from "../model/points";
+import { countUnset, roundPoints, sumPoints } from "../model/points";
 
 // mock の TYPES マップ(表示名)。詳細ペインと共有する。
 // break は種類 select に出さない(TreeNode/DetailPane で特別扱い)ため除外する。
@@ -248,7 +248,7 @@ type Props = {
 };
 
 export function TreePane({ sections, sel, onSelect, onMove, onSectionLabel, onMoveSection, onAddBlock, onAddBreak, onAddSection }: Props) {
-  const total = sections.reduce((sum, s) => sum + sumPoints(s.questions), 0);
+  const total = roundPoints(sections.reduce((sum, s) => sum + sumPoints(s.questions), 0));
   const unset = sections.reduce((n, s) => n + countUnset(s.questions), 0);
   return (
     <div

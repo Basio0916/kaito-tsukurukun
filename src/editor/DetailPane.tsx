@@ -1,5 +1,5 @@
 import type { Block, QNode, SizeStep, WidthFactor } from "../model/types";
-import { sumPoints } from "../model/points";
+import { roundPoints, sumPoints } from "../model/points";
 import { TYPES } from "./TreePane";
 
 const inp = {
@@ -22,12 +22,12 @@ type Props = {
   onRemove: (id: string) => void;
 };
 
-// 入力値 → 配点。空欄は未設定(null)、それ以外は非負の整数に丸める。
+// 入力値 → 配点。空欄は未設定(null)、それ以外は非負・小数 2 桁までに丸める。
 const toPoints = (v: string): number | null => {
   if (v.trim() === "") return null;
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
-  return Math.max(0, Math.round(n));
+  return roundPoints(n);
 };
 
 export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove }: Props) {
@@ -153,7 +153,7 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
             <input
               type="number"
               min="0"
-              step="1"
+              step="any"
               placeholder="未設定"
               value={block.points ?? ""}
               onChange={(e) => onUpdate(node.id, { block: { points: toPoints(e.target.value) } })}

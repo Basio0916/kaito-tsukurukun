@@ -10,6 +10,14 @@ import type { EditorDoc, Kanten, QNode } from "./types";
 
 const hasPoints = (q: QNode): boolean => !!q.block && q.block.type !== "break";
 
+/**
+ * 配点の丸め。小数は 2 桁まで(0.5 刻み・0.25 刻みを想定)、負は 0 に倒す。
+ * 入力値の正規化と、合計の浮動小数誤差(0.1 + 0.2)の除去の両方に使う。
+ */
+export function roundPoints(n: number): number {
+  return Math.max(0, Math.round((n + Number.EPSILON) * 100) / 100);
+}
+
 // 配点を持てるブロックを深さ優先で列挙する。
 function eachScorable(nodes: QNode[], fn: (q: QNode) => void): void {
   for (const q of nodes) {
@@ -25,7 +33,7 @@ export function sumPoints(nodes: QNode[]): number {
     const p = q.block!.points;
     if (p != null) sum += p;
   });
-  return sum;
+  return roundPoints(sum);
 }
 
 /** 部分木のうち配点が未設定の解答欄の数(改行は数えない)。 */
@@ -44,7 +52,7 @@ export function sectionTotals(doc: EditorDoc): Array<{ id: string; label: string
 
 /** 紙面全体の合計。 */
 export function totalPoints(doc: EditorDoc): number {
-  return doc.sections.reduce((sum, s) => sum + sumPoints(s.questions), 0);
+  return roundPoints(doc.sections.reduce((sum, s) => sum + sumPoints(s.questions), 0));
 }
 
 /** 紙面全体で配点が未設定の解答欄の数。 */
@@ -59,7 +67,7 @@ function accumulateByKanten(nodes: QNode[], acc: Record<Kanten, number | null>):
     const p = q.block!.points;
     if (p == null) return;
     const k = q.block!.kanten;
-    acc[k] = (acc[k] ?? 0) + p;
+    acc[k] = roundPoints((acc[k] ?? 0) + p);
   });
 }
 

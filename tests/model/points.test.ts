@@ -3,6 +3,7 @@ import {
   countUnset,
   countUnsetPoints,
   pointsByKanten,
+  roundPoints,
   sectionKantenTotals,
   sectionTotals,
   sumPoints,
@@ -119,5 +120,34 @@ describe("points", () => {
     };
     expect(totalPoints(d)).toBe(0);
     expect(countUnsetPoints(d)).toBe(0);
+  });
+});
+
+describe("小数の配点", () => {
+  const decDoc = (): EditorDoc => ({
+    version: 1, title: "D",
+    sections: [
+      { id: "s1", label: "一", questions: [
+        leaf("a", { points: 0.1 }),
+        leaf("b", { points: 0.2, kanten: "knowledge" }),
+        leaf("c", { points: 1.5 }),
+      ] },
+    ],
+  });
+  it("合計は浮動小数の誤差を残さない(0.1 + 0.2 + 1.5 = 1.8)", () => {
+    expect(totalPoints(decDoc())).toBe(1.8);
+    expect(sectionTotals(decDoc())[0].total).toBe(1.8);
+  });
+  it("観点ごとの合計も丸める", () => {
+    const k = pointsByKanten(decDoc());
+    expect(k.thinking).toBe(1.6);
+    expect(k.knowledge).toBe(0.2);
+    expect(sectionKantenTotals(decDoc()).s1.thinking).toBe(1.6);
+  });
+  it("roundPoints: 2 桁に丸め、負は 0 に倒す", () => {
+    expect(roundPoints(1.005)).toBe(1.01);
+    expect(roundPoints(0.125)).toBe(0.13);
+    expect(roundPoints(2)).toBe(2);
+    expect(roundPoints(-1)).toBe(0);
   });
 });
