@@ -1,4 +1,4 @@
-import type { Block, QNode } from "../model/types";
+import type { Block, QNode, SizeStep } from "../model/types";
 import { sumPoints } from "../model/points";
 import { TYPES } from "./TreePane";
 
@@ -265,6 +265,18 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
                   onChange={(e) => onUpdate(node.id, { block: { suffix: e.target.value } })}
                   style={inp}
                 />
+              </label>
+              <label>
+                固定文字のサイズ
+                <select
+                  value={block.printSize ?? "m"}
+                  onChange={(e) => onUpdate(node.id, { block: { printSize: e.target.value as SizeStep } })}
+                  style={inp}
+                >
+                  <option value="s">小</option>
+                  <option value="m">中</option>
+                  <option value="l">大</option>
+                </select>
               </label>
             </>
           )}

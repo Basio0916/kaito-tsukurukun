@@ -14,6 +14,7 @@ export interface Block {
   nEnd?: number;            // endpoints: 終わりの字数
   prefix: string;           // 固定印字(書き出し)
   suffix: string;           // 固定印字(末尾。例: べからず。)
+  printSize?: SizeStep;     // 固定印字の文字サイズ(書き出し・末尾で共通)。既定 "m"
   count: number;            // choice: 解答数
   colLen?: 15 | 20 | 25;    // composition の行字数
   kanten: Kanten;

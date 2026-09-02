@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { SheetLayout } from "../engine/layout";
+import { SIZE_FACTOR } from "../engine/scale";
 
 const INK = "#1f1d1a";
 
@@ -78,7 +79,12 @@ export function SheetView({
             fontSize: u(
               Math.round(
                 t.vertical
-                  ? t.w * (t.kind === "nameBox" ? 0.38 : t.kind === "printed" ? TEXT_RATIO : 0.6)
+                  ? t.w *
+                    (t.kind === "nameBox"
+                      ? 0.38
+                      : t.kind === "printed"
+                        ? TEXT_RATIO * SIZE_FACTOR[t.size ?? "m"]
+                        : 0.6)
                   : Math.min(
                       t.h * (t.kind === "points" ? POINTS_RATIO : TEXT_RATIO),
                       t.w / Math.max(1, advanceEm(t.content)),

@@ -1,4 +1,4 @@
-import type { EditorDoc, LayoutConfig, Block, Kanten } from "../model/types";
+import type { EditorDoc, LayoutConfig, Block, Kanten, SizeStep } from "../model/types";
 import { PAPERS } from "../model/types";
 import { pointsByKanten, sectionKantenTotals, totalPoints } from "../model/points";
 import { packSection } from "./pack";
@@ -18,6 +18,8 @@ export interface TextItem {
   // 矩形の中での横の寄せ方。省略時は中央(従来どおり)。枠内に添える文字は、文字数で
   // 位置が動かないよう端に寄せる(ラベル=左・分母=右)。
   align?: "start" | "end";
+  // 文字サイズの段階(固定印字)。描画層が基準サイズに倍率を掛ける。
+  size?: SizeStep;
   low?: boolean; blockId?: string;
 }
 
@@ -229,7 +231,7 @@ function emitRun(
       // (、が左下、（ が横向き)になり、縦書きの解答用紙として位置がずれる。
       out.texts.push({
         x: xInner, y: cy, w: s.cell, h: s.cell, content: ch,
-        vertical: true, kind: "printed",
+        vertical: true, kind: "printed", size: b.printSize ?? "m",
       });
     }
     cy += s.cell;

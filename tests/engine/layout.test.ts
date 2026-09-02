@@ -91,6 +91,21 @@ describe("自由枠(box)の prefix/suffix 固定印字(F14-4)", () => {
     const printed = L.texts.filter((t) => t.kind === "printed");
     expect(printed.every((t) => t.vertical)).toBe(true);
   });
+  it("固定文字のサイズはブロックの printSize を写し、未設定は中(m)", () => {
+    const printed = L.texts.filter((t) => t.kind === "printed");
+    expect(printed.every((t) => t.size === "m")).toBe(true);
+    const large: EditorDoc = {
+      ...boxDoc,
+      sections: [{ id: "s1", label: "一", questions: [
+        { id: "qb", label: "問一", children: [],
+          block: { ...boxDoc.sections[0].questions[0].block!, printSize: "l" } },
+      ]}],
+    };
+    const L2 = layoutSheet(large, config, S);
+    const printed2 = L2.texts.filter((t) => t.kind === "printed");
+    expect(printed2.length).toBe(printed.length);
+    expect(printed2.every((t) => t.size === "l")).toBe(true);
+  });
 });
 
 describe("観点表(rubric)の疎なマス描画と網掛け", () => {
