@@ -13,6 +13,7 @@ export type UsageEventName =
   | "test_duplicated"
   | "test_deleted"
   | "print"
+  | "export_xlsx"
   | "ai_extract";
 
 /**
@@ -87,8 +88,27 @@ export interface UsageEventProps {
   test_duplicated: void;
   test_deleted: void;
   print: PrintProps;
+  // Excel 出力(.xlsx)。印刷と同じ紙面の要約を添える。
+  export_xlsx: PrintProps;
   ai_extract: AiExtractProps;
 }
+
+const PRINT_KEYS = [
+  "paper_size",
+  "cell_mm",
+  "rubric_on",
+  "rubric_count",
+  "sections",
+  "blocks",
+  "columns",
+  "overflow",
+  "show_points",
+  "rubric_band",
+  "kanten_totals",
+  "title_size",
+  "name_size",
+  "answers",
+] as const;
 
 // 実行時の許可リスト。型は開発時にしか効かないので、送る直前にもここで絞る。
 const ALLOWED_KEYS: Record<UsageEventName, readonly string[]> = {
@@ -97,22 +117,8 @@ const ALLOWED_KEYS: Record<UsageEventName, readonly string[]> = {
   test_opened: [],
   test_duplicated: [],
   test_deleted: [],
-  print: [
-    "paper_size",
-    "cell_mm",
-    "rubric_on",
-    "rubric_count",
-    "sections",
-    "blocks",
-    "columns",
-    "overflow",
-    "show_points",
-    "rubric_band",
-    "kanten_totals",
-    "title_size",
-    "name_size",
-    "answers",
-  ],
+  print: PRINT_KEYS,
+  export_xlsx: PRINT_KEYS,
   ai_extract: [
     "status",
     "reason",

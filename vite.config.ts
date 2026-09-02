@@ -101,6 +101,10 @@ export default defineConfig(({ mode }) => {
   const appVersion = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev'
   return {
     plugins: [react(), devExtractApi(), appRoutes()],
+    // exceljs は Excel 出力時に import() で初めて読む。開発サーバーが初回の動的 import で
+    // 依存最適化→全体再読込を起こすと、押した「Excel」のクリックが失われる(e2e が
+    // 初回だけ落ちる)ので、起動時に事前バンドルしておく。
+    optimizeDeps: { include: ['exceljs'] },
     // 2 エントリ: index.html=紹介ページ(静的本文)、app.html=React アプリ。
     // Vercel はファイルシステム優先で rewrite するため、紹介ページは index.html でなければならない。
     build: {

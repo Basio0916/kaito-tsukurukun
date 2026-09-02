@@ -28,6 +28,9 @@ type Props = {
   onBack: () => void;
   saveState: "saved" | "saving" | "failed";
   onPrint: () => void;
+  // Excel 出力(.xlsx)。生成中はボタンを無効にする(ExcelJS の遅延読込と生成に数秒かかる)。
+  onExportXlsx: () => void;
+  xlsxState: "idle" | "running";
   viewMode: ViewMode;
   onViewMode: (v: ViewMode) => void;
   answerStatus: { unset: number; over: number };
@@ -83,7 +86,7 @@ function SizeSelect({ value, onChange, label }: { value: SizeStep; onChange: (v:
 
 export function Toolbar({
   title, onTitle, nameText, onNameText, config, onConfig, aiState, onRunAI, onBack, saveState, onPrint,
-  viewMode, onViewMode, answerStatus,
+  onExportXlsx, xlsxState, viewMode, onViewMode, answerStatus,
 }: Props) {
   const pdfRef = useRef<HTMLInputElement>(null);
 
@@ -193,6 +196,14 @@ export function Toolbar({
             title="印刷ダイアログでは 余白:なし・倍率:100% を選択してください"
           >
             印刷
+          </button>
+          <button
+            style={{ ...ioBtn, cursor: xlsxState === "running" ? "wait" : "pointer" }}
+            onClick={onExportXlsx}
+            disabled={xlsxState === "running"}
+            title="Excel ファイル(.xlsx)で保存します。Windows の Excel で開いて手直し・印刷できます"
+          >
+            {xlsxState === "running" ? "作成中…" : "Excel"}
           </button>
         </div>
       </div>

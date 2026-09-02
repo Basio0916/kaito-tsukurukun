@@ -29,7 +29,8 @@
 - `eval/case01/` — 検証データ。`teacher-made.pdf`(妻が手作りしたお手本) / `extraction-raw.json`(Sonnet生出力) / `extraction.json`(ラベル補正後)。
 - `src/model/` — データモデル(types/tree/schema/importExtraction)と保存層(testStore/localTestStore/remoteTestStore/bootstrap/draft/migrateLocalToRemote)。React に依存させない(eslint で禁止)。schema-v0.4 準拠の型と親子ツリー操作。保存単位は「テスト」= `EditorDoc` + `LayoutConfig` + メタ。`TestStore` は非同期インタフェースで、実装は localStorage 版のみ(将来アカウント保存を差し込む口)。
 - `src/engine/` — レイアウトエンジン(scale/blocks/pack/layout)。実寸導出→ブロック化→パッキング→線分リスト出力。
-- `src/render/` — 描画層(SheetView/PrintSheet/print.css)。線分リストを置くだけの縦書き・マス目・またぎ描画。
+- `src/render/` — 描画層(SheetView/PrintSheet/print.css)。線分リストを置くだけの縦書き・マス目・またぎ描画。字サイズの規則は `textSize.ts`(画面と Excel で共有)。
+- `src/render/xlsx/` — Excel 出力(もう一つの描画層)。`grid.ts` が線幅 0 の Scale(`xlsxScale`)で組んだ線分・文字・網掛けを座標圧縮グリッド(線の位置と文字矩形の端をそのまま列・行境界にした不等間隔グリッド)に写し、`workbook.ts` が ExcelJS で罫線・結合セル・塗り・縦書き(@游明朝+90°回転、Windows 向け)・印刷設定を組む。ExcelJS は App から `import()` で遅延読込。
 - `index.html` + `src/lp/` — 紹介ページ(LP)。ルート `/` で配信する静的 HTML(本文・OGP・JSON-LD を直書き)+ `lp.css` + 少量の `main.ts`(Analytics・CTA計測・reduced-motion)。ログイン済みブラウザは `<head>` のインラインスクリプトで `/app` へ送る。React アプリの HTML エントリは `app.html`(Vite 複数ページ構成。`/` 以外の HTML 要求は `app.html` に rewrite: `vercel.json` / `vite.config.ts` の `appRoutes`)。サンプル PDF・動画・入出力画像・robots/sitemap は `public/`。入出力画像は `scripts/make-lp-assets.mjs` で再生成。
 - `src/library/` — テスト管理画面(LibraryPage)。アプリの入口(`/app`)。一覧・新規作成・開く・複製・削除・アカウント表示。
 - `src/auth/` — 認証(SessionProvider/session/LoginPage/SignupPage/ResetPasswordPage)。Supabase Auth(メール+パスワード / Google)。
@@ -76,6 +77,10 @@
 ## PDF出力の方針
 
 一次方式はブラウザ印刷(CSS `@page` でサイズ指定)。縦書き・マス目・カラムまたぎは CSS で再現可能なことを確認済み。将来ピクセル精度や文字埋め込みが必要なら Playwright/Puppeteer のサーバー生成へ差し替える(インタフェースを分離しておく)。
+
+## Excel出力の方針
+
+「Excel で細かく直したい」「学校ではつくるくんが使えないが Excel なら可」への出口として、表示中の紙面(生徒用 / 模範解答)を `.xlsx` でダウンロードできる(change `excel-export`、2026-09)。方式は Excel 方眼紙への置き直しではなく、エンジン出力をそのまま Excel のセル境界に写す(`src/render/xlsx/`)。肝は線幅 0 の Scale で組むこと: Excel の罫線は幅を持たないので、線幅ぶんの列ごとの位相ずれが消えてマスが 10mm 格子に載る。印刷と同じ紙面(什器の寸法込み)を保つため均一方眼には正規化しない。Windows の Excel が対象(縦書きは @フォント)。
 
 ## やらないこと(MVP)
 
