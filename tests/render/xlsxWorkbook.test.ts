@@ -79,6 +79,28 @@ describe("buildXlsx(case01・B4・模範解答入り)", () => {
     expect(filled).toBeGreaterThan(0);
   });
 
+  it("結合範囲の各セルが自分の罫線を持ち、内部に罫線は無く、タイトルは「計」の上で止まる", () => {
+    const merges = ws.model.merges.map((m) => ws.getCell(m.split(":")[0]).fullAddress).length;
+    expect(merges).toBeGreaterThan(0);
+    for (const m of ws.model.merges) {
+      const [a, b] = m.split(":");
+      const r1 = ws.getCell(a).fullAddress.row, c1 = ws.getCell(a).fullAddress.col;
+      const r2 = ws.getCell(b).fullAddress.row, c2 = ws.getCell(b).fullAddress.col;
+      for (let r = r1; r < r2; r++) for (let c = c1; c <= c2; c++)
+        expect(ws.getCell(r, c).border?.bottom?.style, `${m} 行${r}`).toBeUndefined();
+      for (let c = c1; c < c2; c++) for (let r = r1; r <= r2; r++)
+        expect(ws.getCell(r, c).border?.right?.style, `${m} 列${c}`).toBeUndefined();
+    }
+    const found = cellsWithText(ws);
+    const title = found.find((f) => f.value === doc.title)!.cell;
+    const total = found.find((f) => f.value === "計")!.cell;
+    const titleMerge = ws.model.merges.find((m) => m.startsWith(`${title.address}:`))!;
+    const titleBottom = ws.getCell(titleMerge.split(":")[1]).fullAddress.row;
+    expect(titleBottom).toBeLessThan(total.fullAddress.row);
+    // 「計」ボックスの上辺は、タイトルの結合の最下行のセルが自分の bottom 罫線として持つ
+    expect(ws.getCell(titleBottom, title.fullAddress.col).border?.bottom?.style).toBe("thin");
+  });
+
   it("タイトルは縦書き(@フォント + 90 度回転)、大問ラベルは横書き", () => {
     const found = cellsWithText(ws);
     const title = found.find((f) => f.value === doc.title)!.cell;

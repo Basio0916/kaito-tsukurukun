@@ -163,6 +163,23 @@ describe("buildGrid case01(実データ)", () => {
     for (const t of ans) expect(g.ys[t.r2 + 1] - g.ys[t.r1]).toBe(s.cell);
   });
 
+  it("結合セルの内部に罫線は無い(内部に落ちた線は Excel で描かれないため、線で切る)", () => {
+    for (const t of g.texts) {
+      for (let r = t.r1; r < t.r2; r++) for (let c = t.c1; c <= t.c2; c++)
+        expect(g.cells[r][c].bottom, `${t.item.kind} ${t.item.content} 行${r}`).toBeUndefined();
+      for (let c = t.c1; c < t.c2; c++) for (let r = t.r1; r <= t.r2; r++)
+        expect(g.cells[r][c].right, `${t.item.kind} ${t.item.content} 列${c}`).toBeUndefined();
+    }
+  });
+
+  it("タイトルの結合は「計」ボックスの上辺で止まる(エンジンのタイトル矩形はボックスに重なる)", () => {
+    const title = g.texts.find((t) => t.item.kind === "title")!;
+    const total = g.texts.find((t) => t.item.kind === "total")!;
+    expect(title.r2).toBeLessThan(total.r1);
+    // ボックスの上辺(タイトルの結合の直下)は罫線として残る
+    expect(g.cells[title.r2][title.c1].bottom).toBe("solid");
+  });
+
   it("紙面からはみ出した内容(overflow)も境界に含める", () => {
     expect(L.meta.overflow.exceeded).toBe(true); // case01 は B4 + 観点欄で 2 列分あふれる
     expect(g.xs[0]).toBeLessThan(0);

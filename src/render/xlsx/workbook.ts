@@ -76,21 +76,24 @@ export async function buildXlsx(
   // 行高はポイントで正確に指定できる。
   for (let j = 0; j < nRows; j++) ws.getRow(j + 1).height = pt(g.ys[j + 1] - g.ys[j]);
 
-  // 結合セルと文字。ExcelJS は結合範囲のスタイルを master と共有するため、範囲の外周にある
-  // 罫線の和を master にだけ載せる(文字矩形は線で囲まれた領域に収まるので実害はない)。
-  const done: boolean[][] = Array.from({ length: nRows }, () => Array(nCols).fill(false));
+  // 罫線と塗りは全セルに個別に載せる。Excel は結合範囲の外周を各セル自身の罫線で描くので、
+  // 結合の一辺に部分的にしか線が無い箇所(氏名欄の下を「計」ボックスの上辺が半分だけ通る等)
+  // もそのまま写る。ExcelJS の mergeCells は結合範囲のスタイルを master と共有してしまう
+  // ため、共有しない mergeCellsWithoutStyle を使う。
+  for (let j = 0; j < nRows; j++) for (let i = 0; i < nCols; i++) {
+    const cm = g.cells[j][i];
+    if (!cm.top && !cm.bottom && !cm.left && !cm.right && !cm.fill) continue;
+    const cell = ws.getCell(j + 1, i + 1);
+    cell.border = bordersOf(cm);
+    if (cm.fill) cell.fill = FILL;
+  }
+  // 結合セルと文字(値・フォント・寄せは master に)。
   for (const p of g.texts) {
-    const m: CellStyle = {};
-    for (let r = p.r1; r <= p.r2; r++) for (let c = p.c1; c <= p.c2; c++) {
-      const cm = g.cells[r][c];
-      if (r === p.r1 && cm.top) m.top = cm.top;
-      if (r === p.r2 && cm.bottom) m.bottom = cm.bottom;
-      if (c === p.c1 && cm.left) m.left = cm.left;
-      if (c === p.c2 && cm.right) m.right = cm.right;
-      if (cm.fill) m.fill = true;
-      done[r][c] = true;
+    if (p.r2 > p.r1 || p.c2 > p.c1) {
+      ws.mergeCellsWithoutStyle(
+        `${ws.getColumn(p.c1 + 1).letter}${p.r1 + 1}:${ws.getColumn(p.c2 + 1).letter}${p.r2 + 1}`,
+      );
     }
-    if (p.r2 > p.r1 || p.c2 > p.c1) ws.mergeCells(p.r1 + 1, p.c1 + 1, p.r2 + 1, p.c2 + 1);
     const cell = ws.getCell(p.r1 + 1, p.c1 + 1);
     const t = p.item;
     cell.value = t.content;
@@ -100,17 +103,6 @@ export async function buildXlsx(
       color: { argb: isAnswer(t) ? ANSWER_INK : INK },
     };
     cell.alignment = alignmentOf(t);
-    cell.border = bordersOf(m);
-    if (m.fill) cell.fill = FILL;
-  }
-  // 残りのセルの罫線と塗り。
-  for (let j = 0; j < nRows; j++) for (let i = 0; i < nCols; i++) {
-    if (done[j][i]) continue;
-    const cm = g.cells[j][i];
-    if (!cm.top && !cm.bottom && !cm.left && !cm.right && !cm.fill) continue;
-    const cell = ws.getCell(j + 1, i + 1);
-    cell.border = bordersOf(cm);
-    if (cm.fill) cell.fill = FILL;
   }
 
   // 印刷設定: 紙面設定の用紙・横向き・余白 8mm・倍率 100%。開いてそのまま印刷できる。

@@ -127,10 +127,25 @@ export function buildGrid(layout: SheetLayout, cell: number): XlsxGrid {
   }
 
   // ---- 3. 結合セルと文字 ----
+  // 結合範囲の内部に落ちた罫線は Excel では描かれない(外周しか出ない)。エンジンの文字矩形は
+  // 線をまたいでよい(例: タイトル帯は「計」ボックスの上まで伸びる)ので、内部に線が入る
+  // 範囲は最初の線で切り、文字の始点側(上・左)を残す。
+  const trim = (p: Omit<TextCell, "item">): Omit<TextCell, "item"> => {
+    let { r2, c2 } = p;
+    for (let r = p.r1 + 1; r <= r2; r++) {
+      if (cells[r - 1].slice(p.c1, c2 + 1).some((cm) => cm.bottom)) { r2 = r - 1; break; }
+    }
+    for (let c = p.c1 + 1; c <= c2; c++) {
+      let crossed = false;
+      for (let r = p.r1; r <= r2; r++) if (cells[r][c - 1].right) { crossed = true; break; }
+      if (crossed) { c2 = c - 1; break; }
+    }
+    return { ...p, r2, c2 };
+  };
   // 配点以外を先に置き、配点はラベルの右端を切り出して置く(ラベルの結合を縮める)。
   const texts: TextCell[] = [];
   const dropped: TextItem[] = [];
-  for (const t of layout.texts) if (t.kind !== "points") texts.push({ ...rectCells(t), item: t });
+  for (const t of layout.texts) if (t.kind !== "points") texts.push({ ...trim(rectCells(t)), item: t });
   for (const t of layout.texts) {
     if (t.kind !== "points") continue;
     const full = rectCells(t);
