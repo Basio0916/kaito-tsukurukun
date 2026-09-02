@@ -13,6 +13,9 @@ const selStyle = {
   borderRadius: 5,
 };
 
+/** 紙面の表示: 生徒用 / 模範解答入り。 */
+export type ViewMode = "student" | "answers";
+
 type Props = {
   title: string;
   onTitle: (t: string) => void;
@@ -25,7 +28,21 @@ type Props = {
   onBack: () => void;
   saveState: "saved" | "saving" | "failed";
   onPrint: () => void;
+  viewMode: ViewMode;
+  onViewMode: (v: ViewMode) => void;
+  answerStatus: { unset: number; over: number };
 };
+
+const segBtn = (active: boolean) =>
+  ({
+    background: active ? "#1f4e9c" : "#fff",
+    color: active ? "#fff" : "#444",
+    border: "none",
+    padding: "6px 12px",
+    fontSize: 12,
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  }) as const;
 
 const ioBtn = {
   background: "#fff",
@@ -64,7 +81,10 @@ function SizeSelect({ value, onChange, label }: { value: SizeStep; onChange: (v:
   );
 }
 
-export function Toolbar({ title, onTitle, nameText, onNameText, config, onConfig, aiState, onRunAI, onBack, saveState, onPrint }: Props) {
+export function Toolbar({
+  title, onTitle, nameText, onNameText, config, onConfig, aiState, onRunAI, onBack, saveState, onPrint,
+  viewMode, onViewMode, answerStatus,
+}: Props) {
   const pdfRef = useRef<HTMLInputElement>(null);
 
   const onPickPdf = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,6 +143,26 @@ export function Toolbar({ title, onTitle, nameText, onNameText, config, onConfig
           {saveState === "failed" ? "保存できていません" : saveState === "saving" ? "保存中…" : "保存済み"}
         </span>
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+          {/* 生徒用 / 模範解答の切替。模範解答側では未入力・超過の数を隣に出す(印刷は止めない)。 */}
+          <div
+            role="group"
+            aria-label="紙面の表示"
+            style={{ display: "flex", border: "1px solid #ccc6b8", borderRadius: 6, overflow: "hidden" }}
+          >
+            <button aria-pressed={viewMode === "student"} onClick={() => onViewMode("student")} style={segBtn(viewMode === "student")}>
+              生徒用
+            </button>
+            <button aria-pressed={viewMode === "answers"} onClick={() => onViewMode("answers")} style={segBtn(viewMode === "answers")}>
+              模範解答
+            </button>
+          </div>
+          {viewMode === "answers" && (
+            <span data-testid="answer-status" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+              <span style={{ color: answerStatus.unset ? "#9b6b1c" : "#a09a8c" }}>未入力 {answerStatus.unset}</span>
+              <span style={{ color: "#a09a8c" }}> / </span>
+              <span style={{ color: answerStatus.over ? "#9b1c1c" : "#a09a8c" }}>超過 {answerStatus.over}</span>
+            </span>
+          )}
           <button
             onClick={() => pdfRef.current?.click()}
             disabled={aiState === "running"}

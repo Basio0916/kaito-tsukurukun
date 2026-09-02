@@ -86,6 +86,7 @@ describe("logEvent", () => {
         kanten_totals: false,
         title_size: "m",
         name_size: "l",
+        answers: false,
         // 型では弾かれるが、実行時にも落ちることを確かめる
         title: "二学期期末考査",
         doc: { sections: [] },
@@ -107,6 +108,7 @@ describe("logEvent", () => {
       kanten_totals: false,
       title_size: "m",
       name_size: "l",
+      answers: false,
     });
   });
 
@@ -126,6 +128,7 @@ describe("logEvent", () => {
       kanten_totals: false,
       title_size: "m",
       name_size: "m",
+      answers: false,
     })).not.toThrow();
     await Promise.resolve();
   });

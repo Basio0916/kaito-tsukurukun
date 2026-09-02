@@ -1,6 +1,8 @@
-import type { Block, QNode, SizeStep, WidthFactor } from "../model/types";
+import type { Answer, Block, QNode, SizeStep, WidthFactor } from "../model/types";
 import { roundPoints, sumPoints } from "../model/points";
+import { answerMarks, answerOf, answerParts, compositionSlots } from "../model/answers";
 import { TYPES } from "./TreePane";
+import type { ViewMode } from "./Toolbar";
 
 const inp = {
   display: "block",
@@ -16,6 +18,7 @@ const inp = {
 
 type Props = {
   node: QNode | null;
+  viewMode: ViewMode;
   onUpdate: (id: string, patch: { label?: string; block?: Partial<Block> }) => void;
   onAddChild: (id: string) => void;
   onMakeParent: (id: string) => void;
@@ -30,7 +33,108 @@ const toPoints = (v: string): number | null => {
   return roundPoints(n);
 };
 
-export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove }: Props) {
+// 「使用 / 上限」の字数表示。超過は赤字。
+function Count({ used, limit }: { used: number; limit: number }) {
+  const over = used > limit;
+  return (
+    <span data-over={over || undefined} style={{ marginLeft: 6, fontSize: 11, color: over ? "#9b1c1c" : "#999" }}>
+      {used} / {limit}字{over ? "(超過)" : ""}
+    </span>
+  );
+}
+
+// 模範解答の入力欄。種類ごとに専用の形(区切りのルールを覚えずに済むようにする)。
+// 入力は生徒記入部分だけ(書き出し・末尾の固定文字は含めない)。
+function AnswerFields({ node, block, onUpdate }: { node: QNode; block: Block; onUpdate: Props["onUpdate"] }) {
+  const a = answerOf(block);
+  const patch = (p: Partial<Answer>) => onUpdate(node.id, { block: { answer: { ...a, ...p } } });
+  const [part0, part1] = answerParts(block);
+  const box = (label: string, over: boolean, child: React.ReactNode) => (
+    <label style={{ display: "block" }}>
+      <span style={{ color: over ? "#9b1c1c" : undefined }}>{label}</span>
+      {child}
+    </label>
+  );
+  const ta = (over: boolean) => ({ ...inp, minHeight: 64, resize: "vertical" as const, borderColor: over ? "#c43c3c" : inp.border.split(" ")[2] });
+  return (
+    <div
+      data-testid="answer-fields"
+      style={{ background: "#eef3fb", border: "1px solid #c5d3ea", borderRadius: 6, padding: "8px 8px 10px", display: "flex", flexDirection: "column", gap: 8 }}
+    >
+      <div style={{ fontSize: 11, color: "#1f4e9c", fontWeight: 600 }}>模範解答</div>
+      {block.type === "cells" && (
+        box(
+          "解答(固定文字は除く)",
+          part0.used > (part0.limit ?? Infinity),
+          <>
+            <Count used={part0.used} limit={part0.limit!} />
+            <textarea aria-label="模範解答" value={a.text} onChange={(e) => patch({ text: e.target.value })} style={ta(part0.used > part0.limit!)} />
+          </>,
+        )
+      )}
+      {block.type === "composition" && (
+        box(
+          "解答(改行は次の行の先頭へ送ります)",
+          part0.used > part0.limit!,
+          <>
+            <Count used={compositionSlots(a.text, block.colLen ?? 20).length} limit={part0.limit!} />
+            <textarea aria-label="模範解答" value={a.text} onChange={(e) => patch({ text: e.target.value })} style={ta(part0.used > part0.limit!)} />
+          </>,
+        )
+      )}
+      {block.type === "box" && (
+        box(
+          "解答(枠に収まる大きさで印字します)",
+          false,
+          <textarea aria-label="模範解答" value={a.text} onChange={(e) => patch({ text: e.target.value })} style={ta(false)} />,
+        )
+      )}
+      {block.type === "endpoints" && (
+        <>
+          {box(
+            "始め",
+            part0.used > part0.limit!,
+            <>
+              <Count used={part0.used} limit={part0.limit!} />
+              <input aria-label="模範解答(始め)" value={a.start} onChange={(e) => patch({ start: e.target.value })} style={{ ...inp, borderColor: part0.used > part0.limit! ? "#c43c3c" : undefined }} />
+            </>,
+          )}
+          {box(
+            "終わり",
+            part1.used > part1.limit!,
+            <>
+              <Count used={part1.used} limit={part1.limit!} />
+              <input aria-label="模範解答(終わり)" value={a.end} onChange={(e) => patch({ end: e.target.value })} style={{ ...inp, borderColor: part1.used > part1.limit! ? "#c43c3c" : undefined }} />
+            </>,
+          )}
+        </>
+      )}
+      {block.type === "choice" && (
+        <div>
+          <span>記号(解答数ぶん)</span>
+          <div style={{ display: "flex", gap: 4, marginTop: 3, flexWrap: "wrap" }}>
+            {answerMarks(block).map((m, i) => (
+              <input
+                key={i}
+                aria-label={`模範解答 ${i + 1}つ目`}
+                value={m}
+                maxLength={1}
+                onChange={(e) => {
+                  const marks = answerMarks(block);
+                  marks[i] = [...e.target.value].slice(0, 1).join("");
+                  patch({ marks });
+                }}
+                style={{ ...inp, width: 34, marginTop: 0, textAlign: "center" }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function DetailPane({ node, viewMode, onUpdate, onAddChild, onMakeParent, onRemove }: Props) {
   const block = node?.block;
   return (
     <div
@@ -105,6 +209,7 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12 }}>
+          {viewMode === "answers" && <AnswerFields node={node} block={block} onUpdate={onUpdate} />}
           {block.low && (
             <div
               style={{

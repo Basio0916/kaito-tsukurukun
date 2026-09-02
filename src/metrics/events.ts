@@ -42,6 +42,7 @@ export interface PrintProps {
   kanten_totals: boolean;
   title_size: "s" | "m" | "l";
   name_size: "s" | "m" | "l";
+  answers: boolean; // 模範解答入り(正解シート)の印刷か
 }
 
 /**
@@ -110,6 +111,7 @@ const ALLOWED_KEYS: Record<UsageEventName, readonly string[]> = {
     "kanten_totals",
     "title_size",
     "name_size",
+    "answers",
   ],
   ai_extract: [
     "status",

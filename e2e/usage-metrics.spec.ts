@@ -106,6 +106,7 @@ test("印刷の記録は紙面の設定と規模だけで、入力した文章�
       "kanten_totals",
       "title_size",
       "name_size",
+      "answers",
     ].sort(),
   );
   expect(props.paper_size).toBe("B4");

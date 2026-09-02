@@ -1,5 +1,5 @@
 import type { Block, EditorDoc, QNode, SectionNode } from "../model/types";
-import { defaultBlock } from "../model/types";
+import { defaultBlock, emptyAnswer } from "../model/types";
 import { filterQ, mapQ, newId } from "../model/tree";
 
 const CHILD_LABELS = "①②③④⑤⑥⑦⑧⑨⑩";
@@ -13,13 +13,14 @@ const q = (label: string, block?: Block): QNode => ({
 });
 
 // テンプレートから新規ブロックを作る。type/n/nStart/nEnd/count/colLen/kanten/points
-// は引き継ぎ(同じ配点の解答欄が続くことが多い)、設問固有・状態フィールドはリセットする。
+// は引き継ぎ(同じ配点の解答欄が続くことが多い)、設問固有・状態フィールド(模範解答を含む)はリセットする。
 const blockFromTemplate = (tpl: Block): Block => ({
   ...tpl,
   prefix: "",
   suffix: "",
   low: false,
   reviewed: false,
+  answer: emptyAnswer(),
 });
 
 // ツリーを深さ優先(末尾優先)で走査し、最後に現れる break 以外のブロックを返す。

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { BlockType, QNode, SectionNode } from "../model/types";
 import { countUnset, roundPoints, sumPoints } from "../model/points";
+import { isAnswerEmpty } from "../model/answers";
+import type { ViewMode } from "./Toolbar";
 
 // mock の TYPES マップ(表示名)。詳細ペインと共有する。
 // break は種類 select に出さない(TreeNode/DetailPane で特別扱い)ため除外する。
@@ -28,9 +30,10 @@ type NodeProps = {
   sel: string | null;
   onSelect: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
+  viewMode: ViewMode;
 };
 
-function TreeNode({ node, depth, sel, onSelect, onMove }: NodeProps) {
+function TreeNode({ node, depth, sel, onSelect, onMove, viewMode }: NodeProps) {
   const moveCtl = (
     <span style={{ display: "flex", flexDirection: "column", marginLeft: 4 }}>
       <button
@@ -81,7 +84,7 @@ function TreeNode({ node, depth, sel, onSelect, onMove }: NodeProps) {
           {moveCtl}
         </div>
         {node.children.map((c) => (
-          <TreeNode key={c.id} node={c} depth={depth + 1} sel={sel} onSelect={onSelect} onMove={onMove} />
+          <TreeNode key={c.id} node={c} depth={depth + 1} sel={sel} onSelect={onSelect} onMove={onMove} viewMode={viewMode} />
         ))}
       </div>
     );
@@ -127,7 +130,17 @@ function TreeNode({ node, depth, sel, onSelect, onMove }: NodeProps) {
         borderLeft: b.low ? "3px solid #c43c3c" : "3px solid transparent",
       }}
     >
-      <span>{node.label}</span>
+      <span>
+        {node.label}
+        {viewMode === "answers" && isAnswerEmpty(b) && (
+          <span
+            title="模範解答が未入力"
+            style={{ marginLeft: 6, fontSize: 10, color: "#9b6b1c", border: "1px solid #d9c39a", borderRadius: 3, padding: "0 3px" }}
+          >
+            未
+          </span>
+        )}
+      </span>
       <span style={{ display: "flex", alignItems: "center" }}>
         <span style={{ color: "#999" }}>
           {b.kanten === "thinking" ? "思 " : ""}
@@ -245,9 +258,10 @@ type Props = {
   onAddBlock: (sectionIndex: number) => void;
   onAddBreak: (sectionIndex: number) => void;
   onAddSection: () => void;
+  viewMode: ViewMode;
 };
 
-export function TreePane({ sections, sel, onSelect, onMove, onSectionLabel, onMoveSection, onAddBlock, onAddBreak, onAddSection }: Props) {
+export function TreePane({ sections, sel, onSelect, onMove, onSectionLabel, onMoveSection, onAddBlock, onAddBreak, onAddSection, viewMode }: Props) {
   const total = roundPoints(sections.reduce((sum, s) => sum + sumPoints(s.questions), 0));
   const unset = sections.reduce((n, s) => n + countUnset(s.questions), 0);
   return (
@@ -272,7 +286,7 @@ export function TreePane({ sections, sel, onSelect, onMove, onSectionLabel, onMo
               onMove={onMoveSection}
             />
             {s.questions.map((n) => (
-              <TreeNode key={n.id} node={n} depth={0} sel={sel} onSelect={onSelect} onMove={onMove} />
+              <TreeNode key={n.id} node={n} depth={0} sel={sel} onSelect={onSelect} onMove={onMove} viewMode={viewMode} />
             ))}
             <div style={{ display: "flex", gap: 4, marginTop: 3 }}>
               <button

@@ -26,6 +26,11 @@ import {
 import { seededSampleId } from "../model/bootstrap";
 import { SheetView } from "../render/SheetView";
 import { PrintSheet } from "../render/PrintSheet";
+import { countAnswerStatus } from "../model/answers";
+import type { ViewMode } from "./Toolbar";
+
+// 画面上の模範解答の文字色(固定印字と区別する)。印刷では使わない(黒)。
+const ANSWER_COLOR = "#1f4e9c";
 import { Toolbar } from "./Toolbar";
 import { TreePane } from "./TreePane";
 import { DetailPane } from "./DetailPane";
@@ -150,6 +155,9 @@ export default function App() {
   const [sel, setSel] = useState<string | null>(null);
   const [config, setConfig] = useState<LayoutConfig>(defaultLayoutConfig);
   const [aiState, setAiState] = useState<"idle" | "running" | "done">("idle");
+  // 生徒用 / 模範解答の表示。保存しない(開いた直後は必ず生徒用)。印刷は表示中の側を出す。
+  const [viewMode, setViewMode] = useState<ViewMode>("student");
+  const showAnswers = viewMode === "answers";
   // 抽出の失敗はアラートではなく画面に残す(押した瞬間に消えると読み返せない)。
   const [aiError, setAiError] = useState<string | null>(null);
 
@@ -219,7 +227,10 @@ export default function App() {
   // F10: 画面も印刷と同一の printScale(1unit=0.05mm)でレイアウトする(WYSIWYG)。
   // 表示は unit → px 変換(unit × 0.05mm × PX_PER_MM × zoom)で SVG 外形に px を与える。
   const scale = useMemo(() => printScale(config.cellSizeMm), [config.cellSizeMm]);
-  const layout = useMemo(() => layoutSheet(doc, config, scale), [doc, config, scale]);
+  const layout = useMemo(
+    () => layoutSheet(doc, config, scale, { showAnswers }),
+    [doc, config, scale, showAnswers],
+  );
 
   const paper = PAPERS[config.paperSize];
   const overflow = layout.meta.overflow.exceeded;
@@ -244,8 +255,9 @@ export default function App() {
       kanten_totals: config.showKantenTotals ?? false,
       title_size: config.titleSize ?? "m",
       name_size: config.nameSize ?? "m",
+      answers: showAnswers,
     }),
-    [config, doc, layout, overflow],
+    [config, doc, layout, overflow, showAnswers],
   );
   const printPropsRef = useRef(printProps);
   useEffect(() => {
@@ -259,6 +271,9 @@ export default function App() {
   const cardH = paper.h * PX_PER_MM * zoom;
   // シート内容域はカード内で marginMm ぶんインセットする(印刷の .print-sheet padding と一致)。
   const marginPx = DIMS.marginMm * PX_PER_MM * zoom;
+
+  // 模範解答側の集計(未入力・超過)。ツールバーに出す。
+  const answerStatus = useMemo(() => countAnswerStatus(doc.sections), [doc]);
 
   const selNode = useMemo(
     () => (sel ? doc.sections.map((s) => findQ(s.questions, sel)).find(Boolean) ?? null : null),
@@ -328,7 +343,8 @@ export default function App() {
     const original = document.title;
     const onBefore = () => {
       logEvent("print", printPropsRef.current, { testId: id, userId });
-      if (doc.title) document.title = doc.title;
+      // 模範解答入り(正解シート)は PDF のファイル名で見分けられるよう印を付ける。
+      if (doc.title) document.title = showAnswers ? `${doc.title}(模範解答)` : doc.title;
     };
     const onAfter = () => {
       document.title = original;
@@ -352,7 +368,7 @@ export default function App() {
       window.removeEventListener("beforeprint", onBefore);
       window.removeEventListener("afterprint", onAfter);
     };
-  }, [doc.title, id, status, userId]);
+  }, [doc.title, id, status, userId, showAnswers]);
 
   // ブロック追加後、新規ブロックを自動選択する(mock: addBlock 後の setSel(nq.id))。
   // reducer が id を生成するため、追加対象 section を控えて反映後に末尾を選ぶ。
@@ -507,6 +523,9 @@ export default function App() {
         onBack={() => navigate("/app")}
         saveState={saveState}
         onPrint={() => window.print()}
+        viewMode={viewMode}
+        onViewMode={setViewMode}
+        answerStatus={answerStatus}
       />
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
@@ -520,6 +539,7 @@ export default function App() {
           onAddBlock={addBlock}
           onAddBreak={addBreak}
           onAddSection={() => dispatch({ type: "addSection" })}
+          viewMode={viewMode}
         />
 
         {/* 中央: 紙。外側は浮かぶ操作(ズーム・ご意見)の基準、内側がスクロール領域。 */}
@@ -580,6 +600,22 @@ export default function App() {
               {config.paperSize}に収まりません。用紙を大きくするか、内容を調整してください。
             </div>
           )}
+          {showAnswers && (
+            <div
+              data-testid="answers-banner"
+              style={{
+                marginBottom: 8,
+                fontSize: 12,
+                color: "#1f4e9c",
+                background: "#eef3fb",
+                border: "1px solid #c5d3ea",
+                borderRadius: 6,
+                padding: "5px 12px",
+              }}
+            >
+              模範解答を表示中。このまま印刷すると模範解答入り(採点用)になります。
+            </div>
+          )}
           <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>
             {config.paperSize}・{paper.w}×{paper.h}mm ・ 1マス{config.cellSizeMm}mm ・ 列高{layout.meta.H}マス ・ 網掛け=知識・技能
           </div>
@@ -608,6 +644,7 @@ export default function App() {
                 toUnit={toPx}
                 selectedId={sel}
                 onSelect={setSel}
+                answerColor={ANSWER_COLOR}
               />
             </div>
           </div>
@@ -625,6 +662,7 @@ export default function App() {
 
         <DetailPane
           node={selNode}
+          viewMode={viewMode}
           onUpdate={(id, patch) => dispatch({ type: "update", id, label: patch.label, block: patch.block })}
           onAddChild={(id) => dispatch({ type: "addChild", id })}
           onMakeParent={(id) => dispatch({ type: "makeParent", id })}
@@ -638,7 +676,7 @@ export default function App() {
     {feedback && (
       <FeedbackCard trigger={feedback} testId={id} onClose={() => setFeedback(null)} />
     )}
-    <PrintSheet doc={doc} config={config} />
+    <PrintSheet doc={doc} config={config} showAnswers={showAnswers} />
     </>
   );
 }

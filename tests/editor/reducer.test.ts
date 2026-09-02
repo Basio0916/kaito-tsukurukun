@@ -248,3 +248,32 @@ describe("docReducer", () => {
     });
   });
 });
+
+describe("模範解答(answer)", () => {
+  it("update: answer を丸ごと差し替えられる(他のフィールドは不変)", () => {
+    const doc: EditorDoc = {
+      version: 1, title: "", sections: [{ id: "s", label: "一", questions: [
+        { id: "q", label: "問一", children: [], block: { ...defaultBlock(), n: 5 } },
+      ] }],
+    };
+    const answer = { text: "花", start: "", end: "", marks: [] };
+    const next = docReducer(doc, { type: "update", id: "q", block: { answer } });
+    expect(next.sections[0].questions[0].block!.answer).toEqual(answer);
+    expect(next.sections[0].questions[0].block!.n).toBe(5);
+    expect(doc.sections[0].questions[0].block!.answer).toEqual({ text: "", start: "", end: "", marks: [] });
+  });
+  it("addBlock / addChild: 前のブロックの模範解答は引き継がない", () => {
+    const doc: EditorDoc = {
+      version: 1, title: "", sections: [{ id: "s", label: "一", questions: [
+        { id: "q", label: "問一", children: [], block: { ...defaultBlock(), n: 5, answer: { text: "花", start: "", end: "", marks: [] } } },
+      ] }],
+    };
+    const added = docReducer(doc, { type: "addBlock", sectionIndex: 0 });
+    const nb = added.sections[0].questions[1].block!;
+    expect(nb.n).toBe(5);
+    expect(nb.answer).toEqual({ text: "", start: "", end: "", marks: [] });
+    const withChild = docReducer(doc, { type: "addChild", id: "q" });
+    const child = withChild.sections[0].questions[0].children.at(-1)!.block!;
+    expect(child.answer).toEqual({ text: "", start: "", end: "", marks: [] });
+  });
+});
