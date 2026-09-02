@@ -455,3 +455,34 @@ describe("layoutSheet 不変条件(case01)", () => {
     expect(stable).toMatchSnapshot();
   });
 });
+
+describe("自由枠の枠幅(widthFactor)", () => {
+  const wideDoc: EditorDoc = {
+    version: 1, title: "W",
+    sections: [{ id: "s1", label: "一", questions: [
+      { id: "qw", label: "問一", children: [],
+        block: { ...defaultBlock(), type: "box", n: 4, widthFactor: 2 } },
+      { id: "qn", label: "問二", children: [],
+        block: { ...defaultBlock(), n: 3 } },
+    ]}],
+  };
+  const L = layoutSheet(wideDoc, config, S);
+  const wide = L.regions.find((r) => r.blockId === "qw")!.rects[0];
+  const normal = L.regions.find((r) => r.blockId === "qn")!.rects[0];
+
+  it("2倍幅の自由枠の列はマス2つぶんの幅になり、通常列は従来どおり", () => {
+    expect(wide.w).toBe(2 * S.cell + 2 * S.line);
+    expect(normal.w).toBe(S.cell + 2 * S.line);
+  });
+  it("広い列の左に通常列が隙間なく続く(継ぎ目の縦線を共有)", () => {
+    expect(normal.x).toBe(wide.x + wide.w - S.line);
+  });
+  it("広い列の縦線は左右とも列高ぶん引かれ、横線は列幅いっぱいまで届く", () => {
+    const vs = L.segments.filter((g) => g.kind === "v" && g.style === "solid");
+    expect(vs.some((g) => g.x === wide.x)).toBe(true);
+    expect(vs.some((g) => g.x === wide.x + wide.w - S.line)).toBe(true);
+    // 上枠・ラベル下線は隣の列と y が揃って 1 本に畳まれるので、高さの違う底線で見る。
+    const bottom = L.segments.find((g) => g.kind === "h" && g.y === wide.y + wide.h && g.x === wide.x)!;
+    expect(bottom.x + bottom.len).toBe(wide.x + wide.w);
+  });
+});

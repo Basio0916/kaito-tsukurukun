@@ -160,3 +160,30 @@ describe("packSection", () => {
     ]);
   });
 });
+
+describe("自由枠の枠幅(widthFactor)による列の分離", () => {
+  it("幅の違うブロックは同じ列に積まず、幅ごとに列を分ける", () => {
+    const units = pack([
+      leaf("問一", { n: 2 }),
+      leaf("問二", { type: "box", n: 2, widthFactor: 2 }),
+      leaf("問三", { type: "box", n: 2, widthFactor: 2 }),
+      leaf("問四", { n: 2 }),
+    ], H);
+    // 問一 | 問二+問三(2倍幅) | 問四 の3列
+    expect(units.length).toBe(3);
+    expect(units.map((u) => (u as Col).pieces.length)).toEqual([1, 2, 1]);
+  });
+  it("幅の違うブロックはまたぎ最終列の余りにも積まない", () => {
+    const units = pack([
+      leaf("問一", { type: "box", n: 15, widthFactor: 1.5 }),
+      leaf("問二", { n: 2 }),
+    ], H);
+    expect(units[0].kind).toBe("span");
+    expect((units[0] as Span).tail.length).toBe(0);
+    expect(units.length).toBe(2);
+  });
+  it("自由枠以外の widthFactor は無視する(同じ列に積む)", () => {
+    const units = pack([leaf("問一", { n: 2, widthFactor: 2 }), leaf("問二", { n: 2 })], H);
+    expect(units.length).toBe(1);
+  });
+});

@@ -76,15 +76,13 @@ export function SheetView({
             // ~19px で大きすぎる(mock は 11px 相当)。氏名欄だけ w*0.38(≈12px@cell20)に落とす。
             // 横書きは矩形の高さ基準だが、文字数ぶんの幅が無ければ
             // そこまで縮めて 1 行に収める(「思・判・表」のような長いラベルを折り返さない)。
+            // 印字(1マス1文字)はマスの高さ基準。枠を広げても字は大きくしない。
             fontSize: u(
               Math.round(
-                t.vertical
-                  ? t.w *
-                    (t.kind === "nameBox"
-                      ? 0.38
-                      : t.kind === "printed"
-                        ? TEXT_RATIO * SIZE_FACTOR[t.size ?? "m"]
-                        : 0.6)
+                t.kind === "printed"
+                  ? t.h * TEXT_RATIO * SIZE_FACTOR[t.size ?? "m"]
+                  : t.vertical
+                  ? t.w * (t.kind === "nameBox" ? 0.38 : 0.6)
                   : Math.min(
                       t.h * (t.kind === "points" ? POINTS_RATIO : TEXT_RATIO),
                       t.w / Math.max(1, advanceEm(t.content)),

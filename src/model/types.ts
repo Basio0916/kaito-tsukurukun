@@ -6,6 +6,8 @@ export type BlockType =
   | "composition" // 作文: 総字数 n・行字数 colLen
   | "break";      // 改行(改列): pack が消費し、次ブロックを新しい列の先頭へ送る
 export type Kanten = "knowledge" | "thinking";
+/** 自由枠の幅の段階(標準 / 広め / 2倍)。 */
+export type WidthFactor = 1 | 1.5 | 2;
 
 export interface Block {
   type: BlockType;
@@ -15,6 +17,7 @@ export interface Block {
   prefix: string;           // 固定印字(書き出し)
   suffix: string;           // 固定印字(末尾。例: べからず。)
   printSize?: SizeStep;     // 固定印字の文字サイズ(書き出し・末尾で共通)。既定 "m"
+  widthFactor?: WidthFactor; // box: 枠の幅(マス幅の倍率)。既定 1。列は同じ幅のブロックだけで組む
   count: number;            // choice: 解答数
   colLen?: 15 | 20 | 25;    // composition の行字数
   kanten: Kanten;

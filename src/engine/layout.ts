@@ -2,6 +2,7 @@ import type { EditorDoc, LayoutConfig, Block, Kanten, SizeStep } from "../model/
 import { PAPERS } from "../model/types";
 import { pointsByKanten, sectionKantenTotals, totalPoints } from "../model/points";
 import { packSection } from "./pack";
+import { blockWidthFactor } from "./blocks";
 import type { Unit, Piece } from "./pack";
 import type { Scale } from "./scale";
 import { applyTextSizes, deriveH, DIMS } from "./scale";
@@ -42,9 +43,18 @@ export interface SheetLayout {
           overflow: { exceeded: boolean; byUnits: number } };
 }
 
-const colW = (s: Scale) => 2 * s.line + s.cell;
-const spanW = (s: Scale, n: number) => colW(s) + (n - 1) * (s.line + s.cell);
-const unitW = (u: Unit, s: Scale) => (u.kind === "col" ? colW(s) : spanW(s, u.chunks.length));
+// unit のマス幅(横)。自由枠の幅倍率を掛ける。列内は同じ幅(pack が保証)なので
+// 先頭ブロックの倍率を列全体に使う。縦方向(マス高)は常に s.cell のまま。
+const unitCellW = (u: Unit, s: Scale): number => {
+  const b = u.kind === "col" ? u.pieces[0].q.block! : u.leaf.q.block!;
+  return Math.round(s.cell * blockWidthFactor(b));
+};
+const colW = (s: Scale, cw: number) => 2 * s.line + cw;
+const spanW = (s: Scale, n: number, cw: number) => colW(s, cw) + (n - 1) * (s.line + cw);
+const unitW = (u: Unit, s: Scale) => {
+  const cw = unitCellW(u, s);
+  return u.kind === "col" ? colW(s, cw) : spanW(s, u.chunks.length, cw);
+};
 
 // ---- F7 Step3: 内側矩形の単一ソース(interior 系ヘルパ) ----
 // 「線の内縁から線の内縁まで」の内寸を1か所で導出する。網掛け(ラベル網掛け・観点マス
@@ -199,14 +209,16 @@ function runH(run: Run, s: Scale): number {
 // マーカーテキスト/実線下線・印字文字のみを出す。box は内部区切りを描かない。
 // hLen: マーカー実線h線の角重ね長。呼び出し元(emitCol)の実線h線と揃える
 // (section 最左 unit では左角も覆うため +line される)。
+// cw: この列のマス幅(自由枠の幅倍率込み)。hLen(横線長)もこれに合わせる。
 function emitRun(
   run: Run, b: Block, X: number, y: number, s: Scale, out: SheetLayout,
-  isFirst = false, hLen = s.cell + s.line,
+  cw: number, isFirst = false,
 ): void {
+  const hLen = cw + s.line;
   const xInner = innerX(X, s); // テキスト矩形の水平内寸(左右 v 線の内縁)
   if (run.kind === "marker") {
     out.texts.push({
-      x: xInner, y, w: s.cell, h: s.label, content: run.text,
+      x: xInner, y, w: cw, h: s.label, content: run.text,
       vertical: false, kind: "marker",
     });
     // マーカー帯の上線(要件§5.3: 始・終マーカーの境界線は上線をマーカー側が所有)。
@@ -230,7 +242,7 @@ function emitRun(
       // 1マス1文字でも縦書きで描く。横書きだと句読点・括弧が横書き字形
       // (、が左下、（ が横向き)になり、縦書きの解答用紙として位置がずれる。
       out.texts.push({
-        x: xInner, y: cy, w: s.cell, h: s.cell, content: ch,
+        x: xInner, y: cy, w: cw, h: s.cell, content: ch,
         vertical: true, kind: "printed", size: b.printSize ?? "m",
       });
     }
@@ -238,7 +250,7 @@ function emitRun(
     // セル区切り(点線)。最後のセルの下は描かない(底線が受ける)。box は区切りなし。
     // dashed は正規化対象外なので縦線間精度(innerX〜innerX+cell)を維持する。
     if (!isFree && i < n - 1) {
-      out.segments.push({ kind: "h", x: xInner, y: cy, len: s.cell, style: "dashed" });
+      out.segments.push({ kind: "h", x: xInner, y: cy, len: cw, style: "dashed" });
     }
   }
 }
@@ -261,7 +273,8 @@ function emitCol(
   u: Extract<Unit, { kind: "col" }>, X: number, y0: number, s: Scale, out: SheetLayout,
   leftNeighborH: number, isRightmost: boolean, showPoints: boolean,
 ): number {
-  const HW = s.cell + s.line;
+  const cw = unitCellW(u, s);
+  const HW = cw + s.line;
   const innerHs = u.pieces.map((p) => pieceInnerH(p, s));
   // 融合外形高: 上枠 line + 各 piece(innerH + 下線 line)。
   const fusedH = s.line + innerHs.reduce((a, ih) => a + ih + s.line, 0);
@@ -269,13 +282,13 @@ function emitCol(
   // 上枠(角重ね)
   out.segments.push({ kind: "h", x: X, y: y0, len: HW, style: "solid" });
   // 左縦線(継ぎ目 or 左端境界): 高い方の隣接高さまで伸ばす(Item C 所有者=右 unit)。
-  out.segments.push({ kind: "v", x: X + s.line + s.cell, y: y0, len: Math.max(fusedH, leftNeighborH), style: "solid" });
+  out.segments.push({ kind: "v", x: X + s.line + cw, y: y0, len: Math.max(fusedH, leftNeighborH), style: "solid" });
   // 右縦線: 最右 unit のみ自分で出す(それ以外は右隣 unit の左縦線が兼ねる)。
   if (isRightmost) {
     out.segments.push({ kind: "v", x: X, y: y0, len: fusedH, style: "solid" });
   }
 
-  emitPieces(u.pieces, X, y0 + s.line, s, out, showPoints);
+  emitPieces(u.pieces, X, y0 + s.line, s, out, cw, showPoints);
 
   return fusedH;
 }
@@ -285,10 +298,11 @@ function emitCol(
 // 所有し、ここではラベル帯・セル run・piece 境界の底線・HitRegion だけを出す。
 // col unit の本体と、span 最終列の tail(またぎの下に続く piece)で共用する。
 function emitPieces(
-  pieces: Piece[], X: number, cyTop0: number, s: Scale, out: SheetLayout, showPoints: boolean,
+  pieces: Piece[], X: number, cyTop0: number, s: Scale, out: SheetLayout,
+  cw: number, showPoints: boolean,
 ): void {
-  const W = colW(s);
-  const HW = s.cell + s.line;
+  const W = colW(s, cw);
+  const HW = cw + s.line;
   let cyTop = cyTop0;
   pieces.forEach((p) => {
     const b = p.q.block!;
@@ -316,7 +330,7 @@ function emitPieces(
 
     // セル run(点線区切り・マーカー・印字)。マーカー実線h線は枠のh線と同じ長さ。
     runs.forEach((run, i) => {
-      emitRun(run, b, X, cy, s, out, i === 0, HW);
+      emitRun(run, b, X, cy, s, out, cw, i === 0);
       cy += runH(run, s);
     });
 
@@ -362,9 +376,10 @@ function emitSpan(
 ): void {
   const { leaf, chunks } = u;
   const b = leaf.q.block!;
-  const w = spanW(s, chunks.length);
-  const step = s.line + s.cell;
-  const HW = s.cell + s.line; // Item A: 本体列の横線長(角重ね・平行重ねなし)
+  const cw = unitCellW(u, s);
+  const w = spanW(s, chunks.length, cw);
+  const step = s.line + cw;
+  const HW = cw + s.line; // Item A: 本体列の横線長(角重ね・平行重ねなし)
 
   // ラベル帯(横結合): 上枠+各行の下線(全幅・角重ね)。左右の帯縦線は本体外側縦線に融合する。
   // 祖先ラベルは col と同じく1行ずつ縦積み(帯幅は狭いので1行にマージしない)。
@@ -419,14 +434,14 @@ function emitSpan(
       kind: "cells",
       chars: chunkChars(b, chunks, ci, nCells),
     };
-    emitRun(chunkRun, b, colX, bodyY + s.line, s, out);
+    emitRun(chunkRun, b, colX, bodyY + s.line, s, out, cw);
     // 底線: 各列が自分の高さで打ち切る(角重ね)
     const bodyBottom = bodyY + s.line + nCells * s.cell;
     out.segments.push({ kind: "h", x: colX, y: bodyBottom, len: hw, style: "solid" });
-    rects.push({ x: colX, y: bodyY, w: colW(s), h: nCells * s.cell + 2 * s.line });
+    rects.push({ x: colX, y: bodyY, w: colW(s, cw), h: nCells * s.cell + 2 * s.line });
     // tail: 最終列(左端)の底線の下に後続 piece を続けて積む。境界線は本体の底線を共有。
     if (ci === chunks.length - 1 && u.tail.length) {
-      emitPieces(u.tail, colX, bodyBottom + s.line, s, out, showPoints);
+      emitPieces(u.tail, colX, bodyBottom + s.line, s, out, cw, showPoints);
     }
   });
   out.regions.push({ blockId: leaf.q.id, rects });
@@ -578,7 +593,7 @@ function emitRubricSection(
   // 無ければその 1 列に収める。
   const left = Math.max(...projs.map((p) => p.x + p.w));
   const secW = left - projs[0].x;
-  const w = Math.min(spanW(s, 2), secW);
+  const w = Math.min(spanW(s, 2, s.cell), secW);
   const kanten = new Set<Kanten>();
   projs.forEach((p) => p.kanten.forEach((k) => kanten.add(k)));
   const bundled: UnitProj = { x: left - w, w, kanten };

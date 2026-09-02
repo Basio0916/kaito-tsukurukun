@@ -1,6 +1,11 @@
 import type { Block } from "../model/types";
 import { LABEL_CELLS } from "./scale";
 
+// ブロックのマス幅の倍率。自由枠(漢字欄)だけが広い枠を持てる。
+export function blockWidthFactor(b: Block): number {
+  return b.type === "box" ? (b.widthFactor ?? 1) : 1;
+}
+
 export function blockCells(b: Block): number {
   // 改行は pack が先に消費するため、レイアウト emit 経路には到達しない(実行時到達なし)。
   if (b.type === "break") return 0;

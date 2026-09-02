@@ -1,6 +1,6 @@
 import type { QNode } from "../model/types";
 import { flattenLeaves } from "../model/tree";
-import { blockCells } from "./blocks";
+import { blockCells, blockWidthFactor } from "./blocks";
 import { LABEL_CELLS } from "./scale";
 
 // マス換算の高さは 0.5 刻み + 罫線ぶん(line/cell)なので二進小数の誤差が乗る。
@@ -25,6 +25,9 @@ export function packSection(questions: QNode[], H: number, lineCells: number): U
   const units: Unit[] = [];
   let cur: Piece[] = [];
   let used = 0;
+  // 開いている列(またぎ最終列の余りを含む)のマス幅の倍率。列は縦線を共有するため
+  // 幅の違うブロックは同じ列に積めない(幅が変わったら改列する)。
+  let curWidth = 1;
   // 非 null のとき、開いている列は「その span の最終列の余り」= piece は tail へ積む。
   let openSpan: Extract<Unit, { kind: "span" }> | null = null;
   const put = (p: Piece) => { (openSpan ? openSpan.tail : cur).push(p); };
@@ -43,6 +46,9 @@ export function packSection(questions: QNode[], H: number, lineCells: number): U
     // piece も unit も出さない(cur が空なら flush は no-op なので連続改行・
     // section 端の改行でも空列は生じない)。次リーフは used===0 で fullChain を再掲する。
     if (b.type === "break") { flush(); continue; }
+    const width = blockWidthFactor(b);
+    if (used > 0 && width !== curWidth) flush();
+    curWidth = width;
     const cells = blockCells(b);
     const isComp = b.type === "composition";
     // piece が食う高さ(マス換算)= ラベル帯(1行 0.5マス) + セル数 + 下境界の罫線。

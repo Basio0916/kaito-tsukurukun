@@ -1,4 +1,4 @@
-import type { Block, QNode, SizeStep } from "../model/types";
+import type { Block, QNode, SizeStep, WidthFactor } from "../model/types";
 import { sumPoints } from "../model/points";
 import { TYPES } from "./TreePane";
 
@@ -170,6 +170,20 @@ export function DetailPane({ node, onUpdate, onAddChild, onMakeParent, onRemove 
                 onChange={(e) => onUpdate(node.id, { block: { n: +e.target.value || 8 } })}
                 style={inp}
               />
+            </label>
+          )}
+          {block.type === "box" && (
+            <label>
+              枠の幅(同じ幅の枠どうしで列を組みます)
+              <select
+                value={block.widthFactor ?? 1}
+                onChange={(e) => onUpdate(node.id, { block: { widthFactor: +e.target.value as WidthFactor } })}
+                style={inp}
+              >
+                <option value={1}>標準</option>
+                <option value={1.5}>広め(1.5倍)</option>
+                <option value={2}>2倍</option>
+              </select>
             </label>
           )}
           {block.type === "cells" && (
