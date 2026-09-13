@@ -304,7 +304,6 @@ p {
   box-shadow:
     0 30px 60px -30px rgba(31, 29, 26, 0.55),
     0 0 0 1px rgba(31, 29, 26, 0.08);
-  transform: rotate(-0.6deg);
 }
 .video-frame video {
   width: 100%;
@@ -937,9 +936,6 @@ html.no-observer .reveal {
     opacity: 1;
     transform: none;
     transition: none;
-  }
-  .video-frame {
-    transform: none;
   }
 }
 
