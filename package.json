@@ -21,6 +21,8 @@
     "@supabase/supabase-js": "^2.112.3",
     "@vercel/analytics": "^2.0.1",
     "exceljs": "^4.4.0",
+    "fontkit": "^2.0.4",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.2.108",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
@@ -29,6 +31,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.61.1",
+    "@types/fontkit": "^2.0.9",
     "@types/node": "^24.13.2",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.2.17",

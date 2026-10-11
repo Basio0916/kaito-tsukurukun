@@ -14,6 +14,7 @@ export type UsageEventName =
   | "test_deleted"
   | "print"
   | "export_xlsx"
+  | "export_pdf"
   | "ai_extract";
 
 /**
@@ -90,6 +91,8 @@ export interface UsageEventProps {
   print: PrintProps;
   // Excel 出力(.xlsx)。印刷と同じ紙面の要約を添える。
   export_xlsx: PrintProps;
+  // PDF 出力。印刷と同じ紙面の要約を添える。
+  export_pdf: PrintProps;
   ai_extract: AiExtractProps;
 }
 
@@ -119,6 +122,7 @@ const ALLOWED_KEYS: Record<UsageEventName, readonly string[]> = {
   test_deleted: [],
   print: PRINT_KEYS,
   export_xlsx: PRINT_KEYS,
+  export_pdf: PRINT_KEYS,
   ai_extract: [
     "status",
     "reason",
