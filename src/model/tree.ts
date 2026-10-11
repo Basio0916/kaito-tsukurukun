@@ -43,3 +43,8 @@ export function flattenLeaves(questions: QNode[]): Leaf[] {
   questions.forEach((n) => walk(n, [], []));
   return out;
 }
+
+// 改行以外のリーフブロックの数(大問を消すときに「中のブロック N 個」として見せる)。
+// 親の問は子のブロックとして数えるので二重に数えない。
+export const countAnswerBlocks = (questions: QNode[]): number =>
+  flattenLeaves(questions).filter((l) => l.q.block!.type !== "break").length;

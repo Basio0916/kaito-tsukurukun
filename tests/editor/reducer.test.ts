@@ -97,6 +97,68 @@ describe("docReducer", () => {
     expect(findQ(d.sections[0].questions, brkId)).toBeNull();
     expect(d.sections[0].questions.length).toBe(2);
   });
+  describe("大問の削除と空の大問", () => {
+    // 3 大問: 一(問 2 個)・二(問 1 個)・三(問 1 個)。
+    const doc3 = (): EditorDoc => ({
+      version: 1, title: "T",
+      sections: [
+        { id: "s1", label: "一", questions: [
+          { id: "a", label: "問一", children: [], block: defaultBlock() },
+          { id: "b", label: "問二", children: [], block: defaultBlock() },
+        ]},
+        { id: "s2", label: "二", questions: [{ id: "c", label: "問一", children: [], block: defaultBlock() }] },
+        { id: "s3", label: "三", questions: [{ id: "d", label: "問一", children: [], block: defaultBlock() }] },
+      ],
+    });
+
+    it("removeSection: 対象の大問だけが中身ごと消え、残りのラベルと中身は変わらない", () => {
+      const d0 = doc3();
+      const d1 = docReducer(d0, { type: "removeSection", index: 1 });
+      expect(d1.sections.map((s) => s.label)).toEqual(["一", "三"]);
+      expect(d1.sections[0]).toBe(d0.sections[0]);
+      expect(d1.sections[1]).toBe(d0.sections[2]);
+    });
+
+    it("removeSection: 範囲外の index は無変更", () => {
+      const d0 = doc3();
+      expect(docReducer(d0, { type: "removeSection", index: 3 })).toBe(d0);
+      expect(docReducer(d0, { type: "removeSection", index: -1 })).toBe(d0);
+    });
+
+    it("removeNode: 他の大問は空でも消えず、そのままのオブジェクトで残る", () => {
+      const d0 = docReducer(doc3(), { type: "addSection" }); // 空の大問「四」
+      const d1 = docReducer(d0, { type: "removeNode", id: "a" });
+      expect(d1.sections.map((s) => s.label)).toEqual(["一", "二", "三", "四"]);
+      expect(d1.sections[0].questions.map((q) => q.id)).toEqual(["b"]);
+      expect(d1.sections[3]).toBe(d0.sections[3]);
+      expect(d1.sections[1]).toBe(d0.sections[1]);
+    });
+
+    it("removeNode: 大問の最後のブロックを消すと、その大問だけが消える", () => {
+      const d0 = docReducer(doc3(), { type: "addSection" });
+      const d1 = docReducer(d0, { type: "removeNode", id: "c" });
+      expect(d1.sections.map((s) => s.label)).toEqual(["一", "三", "四"]);
+    });
+
+    it("addSection: 間を消してから追加しても、ラベルは既存の最大の続き", () => {
+      const d1 = docReducer(docReducer(doc3(), { type: "removeSection", index: 1 }), { type: "addSection" });
+      expect(d1.sections.map((s) => s.label)).toEqual(["一", "三", "四"]);
+    });
+
+    it("addSection: 五・六 → 七 / 十 → 十一 / 十九 → 二十 / 漢数字として読めなければ数 + 1", () => {
+      expect(docReducer(doc2(), { type: "addSection" }).sections[2].label).toBe("七");
+      const withLabels = (...labels: string[]): EditorDoc => ({
+        version: 1, title: "T",
+        sections: labels.map((label, i) => ({ id: `s${i}`, label, questions: [] })),
+      });
+      expect(docReducer(withLabels("十"), { type: "addSection" }).sections[1].label).toBe("十一");
+      expect(docReducer(withLabels("十九"), { type: "addSection" }).sections[1].label).toBe("二十");
+      expect(docReducer(withLabels("二十三", "五"), { type: "addSection" }).sections[2].label).toBe("二十四");
+      expect(docReducer(withLabels("漢字", "読解"), { type: "addSection" }).sections[2].label).toBe("三");
+      expect(docReducer(withLabels(), { type: "addSection" }).sections[0].label).toBe("一");
+    });
+  });
+
   it("moveNode: break リーフを並べ替えできる", () => {
     let d = docReducer(doc(), { type: "addBreak", sectionIndex: 0 });
     const brkId = d.sections[0].questions[2].id;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { flattenLeaves, findQ, mapQ, filterQ } from "../../src/model/tree";
+import { countAnswerBlocks, flattenLeaves, findQ, mapQ, filterQ } from "../../src/model/tree";
 import { defaultBlock, type QNode } from "../../src/model/types";
 
 const leaf = (id: string, label: string): QNode =>
@@ -72,5 +72,15 @@ describe("tree utils", () => {
   it("filterQ は pred=false のノードを子ごと除く", () => {
     const out = filterQ(tree, (x) => x.id !== "p1");
     expect(out.map((x) => x.id)).toEqual(["c"]);
+  });
+});
+
+describe("countAnswerBlocks", () => {
+  it("改行以外のリーフブロックを数える(親の問は子だけ数え、改行は数えない)", () => {
+    const brk: QNode = { id: "br", label: "改行", children: [], block: { ...defaultBlock(), type: "break" } };
+    expect(countAnswerBlocks(tree)).toBe(3); // ①②(親の問一は数えない)+ 問二
+    expect(countAnswerBlocks([...tree, brk])).toBe(3);
+    expect(countAnswerBlocks([brk])).toBe(0);
+    expect(countAnswerBlocks([])).toBe(0);
   });
 });

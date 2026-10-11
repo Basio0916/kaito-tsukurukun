@@ -156,19 +156,21 @@ function TreeNode({ node, depth, sel, onSelect, onMove, viewMode }: NodeProps) {
 
 // 大問ヘッダ。「大問」接頭辞は固定表示で維持し、ラベル部分だけクリックで
 // インライン編集する(誤操作しにくいよう、常時 input でなくクリック開始方式)。
-// 右端に大問単位の上下移動 ↑↓。
+// 右端に大問の削除 × と、大問単位の上下移動 ↑↓。
 type SectionHeaderProps = {
   section: SectionNode;
   index: number;
   count: number;
   onLabel: (index: number, label: string) => void;
   onMove: (index: number, dir: -1 | 1) => void;
+  onRemove: (index: number) => void;
 };
 
-function SectionHeader({ section, index, count, onLabel, onMove }: SectionHeaderProps) {
+function SectionHeader({ section, index, count, onLabel, onMove, onRemove }: SectionHeaderProps) {
   const total = sumPoints(section.questions);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(section.label);
+  const [removeHover, setRemoveHover] = useState(false);
 
   const commit = () => {
     setEditing(false);
@@ -228,21 +230,32 @@ function SectionHeader({ section, index, count, onLabel, onMove }: SectionHeader
           小計 {total}
         </span>
       </span>
-      <span style={{ display: "flex", flexDirection: "column" }}>
+      <span style={{ display: "flex", alignItems: "center" }}>
         <button
-          style={{ ...arrowBtn, visibility: index === 0 ? "hidden" : "visible" }}
-          title="大問を上へ"
-          onClick={() => onMove(index, -1)}
+          style={{ ...arrowBtn, fontSize: 14, padding: "0 4px", color: removeHover ? "#9b1c1c" : arrowBtn.color }}
+          title="大問を削除"
+          onClick={() => onRemove(index)}
+          onMouseEnter={() => setRemoveHover(true)}
+          onMouseLeave={() => setRemoveHover(false)}
         >
-          ↑
+          ×
         </button>
-        <button
-          style={{ ...arrowBtn, visibility: index === count - 1 ? "hidden" : "visible" }}
-          title="大問を下へ"
-          onClick={() => onMove(index, 1)}
-        >
-          ↓
-        </button>
+        <span style={{ display: "flex", flexDirection: "column" }}>
+          <button
+            style={{ ...arrowBtn, visibility: index === 0 ? "hidden" : "visible" }}
+            title="大問を上へ"
+            onClick={() => onMove(index, -1)}
+          >
+            ↑
+          </button>
+          <button
+            style={{ ...arrowBtn, visibility: index === count - 1 ? "hidden" : "visible" }}
+            title="大問を下へ"
+            onClick={() => onMove(index, 1)}
+          >
+            ↓
+          </button>
+        </span>
       </span>
     </div>
   );
@@ -255,13 +268,14 @@ type Props = {
   onMove: (id: string, dir: -1 | 1) => void;
   onSectionLabel: (index: number, label: string) => void;
   onMoveSection: (index: number, dir: -1 | 1) => void;
+  onRemoveSection: (index: number) => void;
   onAddBlock: (sectionIndex: number) => void;
   onAddBreak: (sectionIndex: number) => void;
   onAddSection: () => void;
   viewMode: ViewMode;
 };
 
-export function TreePane({ sections, sel, onSelect, onMove, onSectionLabel, onMoveSection, onAddBlock, onAddBreak, onAddSection, viewMode }: Props) {
+export function TreePane({ sections, sel, onSelect, onMove, onSectionLabel, onMoveSection, onRemoveSection, onAddBlock, onAddBreak, onAddSection, viewMode }: Props) {
   const total = roundPoints(sections.reduce((sum, s) => sum + sumPoints(s.questions), 0));
   const unset = sections.reduce((n, s) => n + countUnset(s.questions), 0);
   return (
@@ -284,6 +298,7 @@ export function TreePane({ sections, sel, onSelect, onMove, onSectionLabel, onMo
               count={sections.length}
               onLabel={onSectionLabel}
               onMove={onMoveSection}
+              onRemove={onRemoveSection}
             />
             {s.questions.map((n) => (
               <TreeNode key={n.id} node={n} depth={0} sel={sel} onSelect={onSelect} onMove={onMove} viewMode={viewMode} />
