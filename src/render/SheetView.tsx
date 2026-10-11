@@ -2,8 +2,7 @@ import type { CSSProperties } from "react";
 import type { SheetLayout } from "../engine/layout";
 
 import { fontSizeUnits } from "./textSize";
-
-const INK = "#1f1d1a";
+import { DASH_INK, INK, SHADE, dashLength } from "./ink";
 
 type Props = {
   layout: SheetLayout;
@@ -150,7 +149,7 @@ function SvgInk({
           y={r.y}
           width={r.w}
           height={r.h}
-          fill="#d0d0d0"
+          fill={SHADE}
         />
       ))}
       {/* 実線: 太さ line の塗り矩形。h は [sheetW−x−len, y] から len×line、
@@ -190,9 +189,9 @@ function SvgInk({
             y1={cy}
             x2={cx1}
             y2={cy}
-            stroke="#999"
+            stroke={DASH_INK}
             strokeWidth={line}
-            strokeDasharray={`${line * 1.5} ${line * 1.5}`}
+            strokeDasharray={`${dashLength(line)} ${dashLength(line)}`}
           />
         );
       })}
