@@ -162,6 +162,8 @@ export default function App() {
   const [aiError, setAiError] = useState<string | null>(null);
   const [xlsxState, setXlsxState] = useState<"idle" | "running">("idle");
   const [xlsxError, setXlsxError] = useState<string | null>(null);
+  const [pdfState, setPdfState] = useState<"idle" | "running">("idle");
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   // 開いているテストを読み込む。存在しなければ管理画面へ戻す。
   // 前回保存できずに残った下書きの方が新しければ、そちらを採用する。
@@ -266,29 +268,52 @@ export default function App() {
     printPropsRef.current = printProps;
   }, [printProps]);
 
+  // 出力ファイルの保存。ファイル名は印刷の document.title と同じ規則(模範解答側は「(模範解答)」付き)。
+  const saveFile = (data: BlobPart, type: string, ext: string) => {
+    const url = URL.createObjectURL(new Blob([data], { type }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${doc.title || "解答用紙"}${showAnswers ? "(模範解答)" : ""}.${ext}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
   // Excel 出力: 表示中の側(生徒用 / 模範解答)の紙面を .xlsx にしてダウンロードする。
-  // ExcelJS(約 1MB)は必要になるまで読まない。ファイル名は印刷の document.title と同じ規則。
+  // ExcelJS(約 1MB)は必要になるまで読まない。
   const exportXlsx = async () => {
     setXlsxState("running");
     setXlsxError(null);
     try {
       const { buildXlsx } = await import("../render/xlsx/workbook");
       const buf = await buildXlsx(doc, config, { showAnswers });
-      const blob = new Blob([buf as BlobPart], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${doc.title || "解答用紙"}${showAnswers ? "(模範解答)" : ""}.xlsx`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      saveFile(buf as BlobPart, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx");
       logEvent("export_xlsx", printPropsRef.current, { testId: id, userId });
     } catch (err) {
       console.error(err);
       setXlsxError("Excel ファイルを作れませんでした。時間をおいてもう一度お試しください。");
     } finally {
       setXlsxState("idle");
+    }
+  };
+
+  // PDF 出力: 表示中の側の紙面を印刷と同じ実寸の 1 ページ PDF にしてダウンロードする。
+  // PDF の描画層と同梱フォント(約 2.8MB)は必要になるまで読まない。
+  const exportPdf = async () => {
+    setPdfState("running");
+    setPdfError(null);
+    try {
+      const [{ buildPdf }, { loadPdfFont }] = await Promise.all([
+        import("../render/pdf/document"),
+        import("../render/pdf/font"),
+      ]);
+      const { bytes } = await buildPdf(doc, config, { showAnswers, fontBytes: await loadPdfFont() });
+      saveFile(bytes as BlobPart, "application/pdf", "pdf");
+      logEvent("export_pdf", printPropsRef.current, { testId: id, userId });
+    } catch (err) {
+      console.error(err);
+      setPdfError("PDF ファイルを作れませんでした。時間をおいてもう一度お試しください。");
+    } finally {
+      setPdfState("idle");
     }
   };
 
@@ -553,6 +578,8 @@ export default function App() {
         onPrint={() => window.print()}
         onExportXlsx={exportXlsx}
         xlsxState={xlsxState}
+        onExportPdf={exportPdf}
+        pdfState={pdfState}
         viewMode={viewMode}
         onViewMode={setViewMode}
         answerStatus={answerStatus}
@@ -615,22 +642,25 @@ export default function App() {
               </button>
             </div>
           )}
-          {xlsxError && (
-            <div
-              role="alert"
-              data-testid="xlsx-error"
-              style={{
-                marginBottom: 10,
-                fontSize: 12,
-                color: "#8a1f1f",
-                background: "#fdf0f0",
-                border: "1px solid #e7c2c2",
-                borderRadius: 6,
-                padding: "6px 12px",
-              }}
-            >
-              {xlsxError}
-            </div>
+          {([["xlsx-error", xlsxError], ["pdf-error", pdfError]] as const).map(([testId, message]) =>
+            message && (
+              <div
+                key={testId}
+                role="alert"
+                data-testid={testId}
+                style={{
+                  marginBottom: 10,
+                  fontSize: 12,
+                  color: "#8a1f1f",
+                  background: "#fdf0f0",
+                  border: "1px solid #e7c2c2",
+                  borderRadius: 6,
+                  padding: "6px 12px",
+                }}
+              >
+                {message}
+              </div>
+            ),
           )}
           {overflow && (
             <div

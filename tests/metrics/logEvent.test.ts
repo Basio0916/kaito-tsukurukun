@@ -60,6 +60,17 @@ describe("logEvent", () => {
     expect(track).toHaveBeenCalledWith("export_xlsx", { paper_size: "A4", cell_mm: 8, answers: true });
   });
 
+  it("PDF 出力は印刷と同じ許可キーで記録される", () => {
+    logEvent(
+      "export_pdf",
+      { paper_size: "B4", cell_mm: 10, answers: false, title: "紛れ込み" } as never,
+      { testId: TEST_ID },
+    );
+    expect(row().event).toBe("export_pdf");
+    expect(row().props).toEqual({ paper_size: "B4", cell_mm: 10, answers: false });
+    expect(track).toHaveBeenCalledWith("export_pdf", { paper_size: "B4", cell_mm: 10, answers: false });
+  });
+
   it("同じブラウザなら anon_id は変わらない", () => {
     logEvent("app_opened");
     logEvent("app_opened");

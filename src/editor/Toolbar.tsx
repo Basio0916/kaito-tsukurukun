@@ -31,6 +31,9 @@ type Props = {
   // Excel 出力(.xlsx)。生成中はボタンを無効にする(ExcelJS の遅延読込と生成に数秒かかる)。
   onExportXlsx: () => void;
   xlsxState: "idle" | "running";
+  // PDF 出力。生成中はボタンを無効にする(フォントの初回取得と生成に数秒かかる)。
+  onExportPdf: () => void;
+  pdfState: "idle" | "running";
   viewMode: ViewMode;
   onViewMode: (v: ViewMode) => void;
   answerStatus: { unset: number; over: number };
@@ -86,7 +89,7 @@ function SizeSelect({ value, onChange, label }: { value: SizeStep; onChange: (v:
 
 export function Toolbar({
   title, onTitle, nameText, onNameText, config, onConfig, aiState, onRunAI, onBack, saveState, onPrint,
-  onExportXlsx, xlsxState, viewMode, onViewMode, answerStatus,
+  onExportXlsx, xlsxState, onExportPdf, pdfState, viewMode, onViewMode, answerStatus,
 }: Props) {
   const pdfRef = useRef<HTMLInputElement>(null);
 
@@ -204,6 +207,14 @@ export function Toolbar({
             title="Excel ファイル(.xlsx)で保存します。Windows の Excel で開いて手直し・印刷できます"
           >
             {xlsxState === "running" ? "作成中…" : "Excel"}
+          </button>
+          <button
+            style={{ ...ioBtn, cursor: pdfState === "running" ? "wait" : "pointer" }}
+            onClick={onExportPdf}
+            disabled={pdfState === "running"}
+            title="PDF ファイルで保存します。配る紙もこの PDF から「実際のサイズ」で印刷すると、採点ソフトに登録した PDF と寸法がそろいます"
+          >
+            {pdfState === "running" ? "作成中…" : "PDF"}
           </button>
         </div>
       </div>

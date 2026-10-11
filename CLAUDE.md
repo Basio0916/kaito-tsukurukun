@@ -29,8 +29,9 @@
 - `eval/case01/` — 検証データ。`teacher-made.pdf`(妻が手作りしたお手本) / `extraction-raw.json`(Sonnet生出力) / `extraction.json`(ラベル補正後)。
 - `src/model/` — データモデル(types/tree/schema/importExtraction)と保存層(testStore/localTestStore/remoteTestStore/bootstrap/draft/migrateLocalToRemote)。React に依存させない(eslint で禁止)。schema-v0.4 準拠の型と親子ツリー操作。保存単位は「テスト」= `EditorDoc` + `LayoutConfig` + メタ。`TestStore` は非同期インタフェースで、実装は localStorage 版のみ(将来アカウント保存を差し込む口)。
 - `src/engine/` — レイアウトエンジン(scale/blocks/pack/layout)。実寸導出→ブロック化→パッキング→線分リスト出力。
-- `src/render/` — 描画層(SheetView/PrintSheet/print.css)。線分リストを置くだけの縦書き・マス目・またぎ描画。字サイズの規則は `textSize.ts`(画面と Excel で共有)。
+- `src/render/` — 描画層(SheetView/PrintSheet/print.css)。線分リストを置くだけの縦書き・マス目・またぎ描画。字サイズの規則は `textSize.ts`(画面・Excel・PDF で共有)、インクの色と点線の刻みは `ink.ts`(画面と PDF で共有)。
 - `src/render/xlsx/` — Excel 出力(もう一つの描画層)。`grid.ts` が線幅 0 の Scale(`xlsxScale`)で組んだ線分・文字・網掛けを座標圧縮グリッド(線の位置と文字矩形の端をそのまま列・行境界にした不等間隔グリッド)に写し、`workbook.ts` が ExcelJS で罫線・結合セル・塗り・縦書き(@游明朝+90°回転、Windows 向け)・印刷設定を組む。ExcelJS は App から `import()` で遅延読込。
+- `src/render/pdf/` — PDF 出力(三つ目の描画層)。`document.ts` が印刷と同じ `printScale` で組んだ紙面を pdf-lib で 1 ページに置く(網掛けと実線はそれぞれ全矩形を 1 つのパスにして 1 回で塗る=原則6の接合)。`text.ts` が SheetView の CSS の見え方(寄せ・縦書き・折り返し・字間・半角英数の横倒し)を写して字形を並べ、文字は同梱フォントの字形の輪郭として描く(縦書き字形はフォントの vert 機能)。`coords.ts` がエンジン座標→PDF 座標。フォントは `public/fonts/`(Noto Serif JP を JIS X 0208/0212/0213+CP932 拡張に絞った woff2、OFL。生成は `scripts/make-pdf-font.py`)を `font.ts` が初回だけ取得。pdf-lib・fontkit・フォントは App から `import()` で遅延読込。
 - `index.html` + `src/lp/` — 紹介ページ(LP)。ルート `/` で配信する静的 HTML(本文・OGP・JSON-LD を直書き)+ `lp.css` + 少量の `main.ts`(Analytics・CTA計測・reduced-motion)。ログイン済みブラウザは `<head>` のインラインスクリプトで `/app` へ送る。React アプリの HTML エントリは `app.html`(Vite 複数ページ構成。`/` 以外の HTML 要求は `app.html` に rewrite: `vercel.json` / `vite.config.ts` の `appRoutes`)。サンプル PDF・動画・入出力画像・robots/sitemap は `public/`。入出力画像は `scripts/make-lp-assets.mjs` で再生成。
 - `src/library/` — テスト管理画面(LibraryPage)。アプリの入口(`/app`)。一覧・新規作成・開く・複製・削除・アカウント表示。
 - `src/auth/` — 認証(SessionProvider/session/LoginPage/SignupPage/ResetPasswordPage)。Supabase Auth(メール+パスワード / Google)。
@@ -42,8 +43,8 @@
 - `src/editor/` — 作成画面(App/Toolbar/TreePane/DetailPane/reducer)。3ペイン構成の手動エディタ。`/tests/:id` 配下で 1 件のテストの上で動く。
 - `src/server/` — AI抽出のフレームワーク非依存ハンドラ(extractHandler/prompts/extractors/normalize/vercelAdapter)。プロンプト正本は prompts.ts、モデル呼び出しは Strategy(extractors.ts): AnthropicExtractor=Sonnet 4.6×2フェーズ(既定) / GeminiExtractor=gemini-3.6-flash×1コール。環境変数 EXTRACT_PROVIDER(anthropic|gemini)・EXTRACT_MODEL・EXTRACT_MEDIA_RESOLUTION で切替。
 - `api/` — Vercel サーバーレス関数(`extract.ts` / `health.ts` / `account-delete.ts`)。`src/server/` を薄く公開する。service role キーを使うのはこの層だけ。
-- `scripts/` — 補助スクリプト(make-sample-pdf=合成問題用紙生成 / smoke-extract=ライブ疎通スモーク / make-lp-assets=紹介ページの入出力画像生成)。
-- `e2e/` — Playwright 検証(ink-check=全実線のインク照合 / compare=お手本との並置画像生成 / library=テスト管理画面 / extract-flow=PDF自動作成 / lp=紹介ページの静的本文・メタ情報・導線)。エディタを開く検証は `e2e/fixtures.ts` の `seedEditorTest` で localStorage に固定 id のテストを投入してから `/tests/<id>` へ遷移する。
+- `scripts/` — 補助スクリプト(make-sample-pdf=合成問題用紙生成 / smoke-extract=ライブ疎通スモーク / make-lp-assets=紹介ページの入出力画像生成 / make-pdf-font.py=PDF 出力の同梱フォント生成)。
+- `e2e/` — Playwright 検証(ink-check=全実線のインク照合 / compare=お手本との並置画像生成 / library=テスト管理画面 / extract-flow=PDF自動作成 / lp=紹介ページの静的本文・メタ情報・導線 / pdf-export=PDF 出力の実寸と全実線の照合。照合処理は `inkSampler.ts` で print-ink-check と共有)。エディタを開く検証は `e2e/fixtures.ts` の `seedEditorTest` で localStorage に固定 id のテストを投入してから `/tests/<id>` へ遷移する。
 
 ## 実装順序(推奨)
 
@@ -76,7 +77,7 @@
 
 ## PDF出力の方針
 
-一次方式はブラウザ印刷(CSS `@page` でサイズ指定)。縦書き・マス目・カラムまたぎは CSS で再現可能なことを確認済み。将来ピクセル精度や文字埋め込みが必要なら Playwright/Puppeteer のサーバー生成へ差し替える(インタフェースを分離しておく)。
+ブラウザ印刷と PDF 出力の 2 本立て。ブラウザ印刷は CSS `@page` でサイズを指定する一次方式で、縦書き・マス目・カラムまたぎは CSS で再現している。PDF 出力(change `pdf-export`、2026-10)は採点補助ソフト(リアテンダント等)に登録する PDF を、印刷ダイアログの余白・倍率の設定に左右されずに得るための出口で、ブラウザ内でエンジン出力から直接 1 ページの PDF を組む(`src/render/pdf/`)。紙面の構造と位置は印刷と同じで、差は字面だけ(画面・印刷はヒラギノ/游明朝、PDF は同梱の Noto Serif JP)。PDF には印刷倍率「実際のサイズ」(ViewerPreferences の PrintScaling: None)を入れ、登録した PDF と配る紙の寸法をそろえる。
 
 ## Excel出力の方針
 

@@ -120,6 +120,7 @@ supabase db push
 | `0002_tests.sql` | `tests` テーブル(アカウントに保存するテスト)。`feedback.user_id` を退会時 `set null` に変更 |
 | `0003_usage_events.sql` | `usage_events` テーブル(利用イベント。操作の種類と数値だけ) |
 | `0004_usage_events_export_xlsx.sql` | `usage_events.event` の CHECK 制約に Excel 出力(`export_xlsx`)を追加。未適用でも Excel 出力は動く(記録だけ落ちる) |
+| `0005_usage_events_export_pdf.sql` | `usage_events.event` の CHECK 制約に PDF 出力(`export_pdf`)を追加。未適用でも PDF 出力は動く(記録だけ落ちる) |
 
 共通する設計:
 
