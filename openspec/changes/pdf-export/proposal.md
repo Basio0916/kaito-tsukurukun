@@ -27,7 +27,7 @@
 - `public/fonts/`(新規): 同梱フォント(と必要なら字種を絞るスクリプト `scripts/`)。
 - `src/editor/App.tsx` / `Toolbar.tsx`: ボタン・ダウンロード・記録。
 - `src/metrics/events.ts` / `supabase/migrations/0005_usage_events_export_pdf.sql`: イベント追加(`event` の CHECK 制約を広げる)。`docs/deploy.md` に適用手順。
-- 依存: PDF 生成ライブラリとフォント解析ライブラリ(候補 `pdf-lib` + `@pdf-lib/fontkit`。spike で確定)。
+- 依存: `pdf-lib`(PDF 生成)と `fontkit`(フォント解析・字形の並べ方と輪郭)。いずれも遅延読込。
 - テスト: `tests/render/` に座標変換と PDF 構造の単体テスト、`e2e/pdf-export.spec.ts`(ボタン → ダウンロード → 用紙寸法と全実線のインク照合)。
 - `CLAUDE.md`: ディレクトリと「PDF出力の方針」を更新。
 - 前提(archive の順): `usage-metrics` の delta は `excel-export` の MODIFIED に PDF 出力を足した全文で書いている。`usage-metrics` → `excel-export` → この change の順で archive すること(逆にすると「PDF 出力」が上書きで消える)。
