@@ -6,7 +6,7 @@ import { useSession } from "../auth/session";
 import type { LayoutConfig } from "../model/types";
 import { PAPERS, defaultLayoutConfig } from "../model/types";
 import { docReducer } from "./reducer";
-import { findQ, flattenLeaves } from "../model/tree";
+import { countAnswerBlocks, findQ, flattenLeaves } from "../model/tree";
 import { layoutSheet } from "../engine/layout";
 import { printScale, PX_PER_MM, DIMS } from "../engine/scale";
 import { importExtraction } from "../model/importExtraction";
@@ -566,6 +566,14 @@ export default function App() {
           onMove={(id, dir) => dispatch({ type: "moveNode", id, dir })}
           onSectionLabel={(index, label) => dispatch({ type: "updateSectionLabel", index, label })}
           onMoveSection={(index, dir) => dispatch({ type: "moveSection", index, dir })}
+          onRemoveSection={(index) => {
+            // 中身(改行以外のブロック)がある大問だけ、件数を見せて確かめてから消す。
+            const section = doc.sections[index];
+            const n = countAnswerBlocks(section.questions);
+            if (n > 0 && !window.confirm(`大問${section.label}を削除します。中のブロック ${n} 個も一緒に消えます。`)) return;
+            if (sel && findQ(section.questions, sel)) setSel(null);
+            dispatch({ type: "removeSection", index });
+          }}
           onAddBlock={addBlock}
           onAddBreak={addBreak}
           onAddSection={() => dispatch({ type: "addSection" })}

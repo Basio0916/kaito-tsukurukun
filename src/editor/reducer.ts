@@ -1,9 +1,29 @@
 import type { Block, EditorDoc, QNode, SectionNode } from "../model/types";
 import { defaultBlock, emptyAnswer } from "../model/types";
-import { filterQ, mapQ, newId } from "../model/tree";
+import { filterQ, findQ, mapQ, newId } from "../model/tree";
 
 const CHILD_LABELS = "①②③④⑤⑥⑦⑧⑨⑩";
-const sectionLabel = (n: number): string => "一二三四五六七八九"[n] ?? "十";
+
+// 大問ラベルの漢数字(1〜99: 一〜九・十・十一〜十九・二十〜九十九)。
+const KANJI_DIGITS = "一二三四五六七八九";
+const toKanjiNumeral = (n: number): string => {
+  const tens = Math.floor(n / 10);
+  const ones = n % 10;
+  return (tens > 1 ? KANJI_DIGITS[tens - 1] : "") + (tens > 0 ? "十" : "") + (ones > 0 ? KANJI_DIGITS[ones - 1] : "");
+};
+// ラベル全体が漢数字のときだけ数に読む(「第一問」などは読まない)。書き方の表と突き合わせるので、
+// 読みと採番が食い違わない。
+const parseKanjiNumeral = (label: string): number | null => {
+  for (let n = 1; n <= 99; n++) if (toKanjiNumeral(n) === label) return n;
+  return null;
+};
+// 追加する大問のラベル: 既存のラベルのうち読める最大の数の次。削除で番号が空いても重複しない。
+// 読めるラベルが無ければ大問の数 + 1。
+const nextSectionLabel = (sections: SectionNode[]): string => {
+  const nums = sections.map((s) => parseKanjiNumeral(s.label)).filter((n): n is number => n !== null);
+  const next = nums.length ? Math.max(...nums) + 1 : sections.length + 1;
+  return next <= 99 ? toKanjiNumeral(next) : String(next);
+};
 
 const q = (label: string, block?: Block): QNode => ({
   id: newId(),
@@ -54,6 +74,7 @@ const templateForAddChild = (node: QNode): Block => {
 export type DocAction =
   | { type: "update"; id: string; label?: string; block?: Partial<Block> }
   | { type: "removeNode"; id: string }
+  | { type: "removeSection"; index: number }
   | { type: "addBlock"; sectionIndex: number }
   | { type: "addBreak"; sectionIndex: number }
   | { type: "addSection" }
@@ -109,17 +130,24 @@ export function docReducer(doc: EditorDoc, action: DocAction): EditorDoc {
         })),
       };
 
-    case "removeNode":
+    case "removeNode": {
+      // 後始末(中身の無くなった最上位の問を刈り、空になった大問を消す)は、削除したノードが
+      // あった大問だけにかける。他の大問は空でも消さない(追加したばかりの大問を巻き込まない)。
+      const si = doc.sections.findIndex((s) => findQ(s.questions, action.id));
+      if (si === -1) return doc;
+      const questions = filterQ(doc.sections[si].questions, (x) => x.id !== action.id)
+        .filter((x) => x.block || x.children.length);
       return {
         ...doc,
-        sections: doc.sections
-          .map((s) => ({ ...s, questions: filterQ(s.questions, (x) => x.id !== action.id) }))
-          .map((s) => ({
-            ...s,
-            questions: s.questions.filter((x) => x.block || (x.children && x.children.length)),
-          }))
-          .filter((s) => s.questions.length),
+        sections: questions.length
+          ? doc.sections.map((s, i) => (i === si ? { ...s, questions } : s))
+          : doc.sections.filter((_, i) => i !== si),
       };
+    }
+
+    case "removeSection":
+      if (action.index < 0 || action.index >= doc.sections.length) return doc;
+      return { ...doc, sections: doc.sections.filter((_, i) => i !== action.index) };
 
     case "addBlock": {
       const nq = q("問", templateForAddBlock(doc.sections, action.sectionIndex));
@@ -147,7 +175,7 @@ export function docReducer(doc: EditorDoc, action: DocAction): EditorDoc {
     case "addSection": {
       const s: SectionNode = {
         id: newId(),
-        label: sectionLabel(doc.sections.length),
+        label: nextSectionLabel(doc.sections),
         questions: [],
       };
       return { ...doc, sections: [...doc.sections, s] };
